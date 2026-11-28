@@ -1,6 +1,24 @@
 {
  "issues": [
   {
+   "kind": "sun",
+   "date": "2026-11-29",
+   "issue": 8,
+   "title": "米半導体高を映して始まる雇用統計の週",
+   "first": "来週は上寄り。",
+   "chars": 3007,
+   "view": "up",
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sat",
    "date": "2026-11-28",
    "issue": null,
@@ -744,5 +762,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-11-28T08:13:01+09:00"
+ "updated": "2026-11-29T07:01:49+09:00"
 }
