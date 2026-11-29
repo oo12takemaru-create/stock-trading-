@@ -13,7 +13,7 @@
      その下に「あなたの銘柄」の節。出来事の無い日は「今日は登録銘柄に予定・大きな動きはありません」の1行。
      件名は出来事がある日だけ銘柄に触れる。地合いも AI朝刊も出来事も無い日は送らない
      切り替えの案内: 1通型の最初の1通（last_sent が無いか ONE_MAIL_SINCE より前）だけ、冒頭に一言とすぐ止められるリンク
-  4. 確認されないまま7日たった申込みを消す
+  4. 確認されないまま7日たった申込みを消す（順番待ちの行は除く）
 
 ■ 出来事（1銘柄1〜2行。3つ目からは「ほか n 件」）
   P1 = 前営業日、P2 = その前の営業日、P3 = さらに前の営業日（東証の営業日・jp_bizday.py）
@@ -34,8 +34,12 @@
 ■ 守り
   - prices.json の trade_date が前営業日でなければ**誰にも送らない**（古いデータで届けない・exit 1 で気づく）
   - 同じ日に二重に送らない（last_sent が今日の人は飛ばす）
-  - 1日の上限 DAILY_CAP=60 通（Resend の無料枠 100通/日はルールトレードの通知・ログインメールと共用）。50通を超えた日は警告、超える分は送らない
-    1通型（2026-11-15）で確認済みの人は全員が毎営業日1通＝1日の通数は確認済みの人数（受付の上限 50 人＝api/board.js の NOTIFY.max）
+  - 1日の上限 DAILY_CAP 通（上の「送信の設定」。今は60＝Resend の無料枠 100通/日をルールトレードの通知・ログインメールと共用）。
+    WARN_AT（DAILY_CAP−10）を超えた日は警告、超える分は送らない
+    1通型（2026-11-15）で確認済みの人は全員が毎営業日1通＝1日の通数は確認済みの人数（受付の上限＝api/board.js の NOTIFY.max）
+  - 送り方（2026-11-29）: Resend のまとめ送り（/emails/batch・1回100通・1通ごとに List-Unsubscribe）。送れた組はすぐ last_sent を書く。
+    Idempotency-Key（今日＋宛先の行の番号）で、やり直し・走り直しでも同じ組は二重に届かない。確認済みの読み込みは1,000行ずつ分けて全員
+  - 順番待ち（api/board.js が上限を超えた申込みを未確認のまま last_sent=1970-01-01 で残す）は消さない（WAIT_DAYS 日で消す）
   - 表（kr_notify）が無い・RESEND_API_KEY が無いときは、何もせずに理由を出して終わる（exit 0）
   - 文面は事実だけ（推奨の言葉なし・「リアルタイム」なし）。BANNED に当たる行は落とす
 
@@ -48,6 +52,7 @@
   --preview に --notice を足すと、切り替えの案内つき（1通型の最初の1通）の文面
 """
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -66,9 +71,24 @@ HERE = Path(__file__).resolve().parent
 DOCS = HERE / "docs"
 SITE = "https://kaburadar.jp"
 JST = timezone(timedelta(hours=9))
+# ■ 送信の設定（2026-11-29・上限を外す準備）。Resend を Pro に上げた日に変えるのはここだけ
+#   DAILY_CAP: 1日に送る上限。今は 60（Resend 無料枠 100通/日はルールトレードの通知・掲示板のログインメールと共用。統括 11/10）
+#              Pro（1日の上限なし・月5万通）に上げた日に 2200（api/board.js の NOTIFY.max=2000 に余裕を足した数）にする
+#   FROM:      送信元。kaburadar.jp を Resend で Verified にした日に "株レーダー <noreply@kaburadar.jp>" にする（api/board.js の MAIL_FROM も同じ日に）
+#   SENDER_URL: 送信者の住所を載せたページ（about.html#sender）。住所を公開するまでは空＝メールにリンクを出さない
+DAILY_CAP = 60
 FROM = "株レーダー <noreply@ruletrade.jp>"
-DAILY_CAP = 60           # 1日に送る上限（Resend 無料枠 100通/日はルールトレードの通知・掲示板のログインメールと共用。統括 11/10）
-WARN_AT = 50             # これを超えた日は Actions に警告（メール・銘柄は出さない）
+SENDER_URL = ""
+WARN_AT = DAILY_CAP - 10  # これを超えた日は Actions に警告（メール・銘柄は出さない）
+SENDER_NAME = "株レーダー（kaburadar.jp）運営 らいでぃん"
+CONTACT_URL = f"{SITE}/contact.html"
+BATCH = 100              # Resend のまとめ送り（/emails/batch）の1回の上限（公式: 1回100通まで）
+BATCH_GAP = 0.3          # まとめ送りの間の待ち（秒）。Resend は1チーム10リクエスト/秒（ルールトレードと共用なので余裕を残す）
+PAGE = 1000              # kr_notify を読む1回の行数（Supabase の上限に合わせて分けて読む）
+# 順番待ち（api/board.js・2026-11-29）: 未確認の行で last_sent が 1970-01-01（WAIT_MARK）＝確認メールをまだ送っていない人。
+#   順番が来て確認メールを送った行は last_sent＝送った日時（未確認のまま）。確認したら api/board.js が last_sent を空に戻す
+WAIT_MARK = "1970-01-02T00:00:00Z"   # これより前の last_sent は「順番待ち」の印
+WAIT_DAYS = 90           # 順番待ちのまま、この日数たった申込みは消す
 MOVE_PCT = 5.0           # 値動きの閾値（前日比の絶対値）
 MAX_LINES = 2            # 1銘柄の行数
 UNCONFIRMED_DAYS = 7
@@ -393,6 +413,22 @@ def rows_html(rows):
             f'<div style="margin-top:6px"><a href="{u}" {A}>開く →</a></div></div>' for a, b, u, n in rows]
 
 
+def sender_text():
+    """末尾の送信者の表示（特定電子メール法: 送信者の名称・問合せ先。住所は SENDER_URL のページに載せたらリンクを出す）"""
+    out = [f"送信者：{SENDER_NAME}", f"お問い合わせ：{CONTACT_URL}"]
+    if SENDER_URL:
+        out.append(f"送信者の情報（住所）：{SENDER_URL}")
+    return out
+
+
+def sender_html():
+    s = (f'<p style="color:#666;font-size:13px">送信者：{escape(SENDER_NAME)} https://kaburadar.jp<br>'
+         f'<a href="{CONTACT_URL}" style="color:#666">お問い合わせ</a>')
+    if SENDER_URL:
+        s += f'／<a href="{SENDER_URL}" style="color:#666">送信者の情報（住所）→</a>'
+    return s + '</p>'
+
+
 def compose_market(F, token):
     """銘柄を登録していない人の1通（2026-11-13）: 温度計の判定と今朝の AI朝刊の結論だけ。どちらも無い日は None"""
     if not F.regime and not F.ai:
@@ -409,7 +445,7 @@ def compose_market(F, token):
     text.append("―――")
     text += [f"{a}：{b}  {u}" for a, b, u in tail]
     text += ["", note, "このメールは株レーダーの「朝の1通」（地合いと AI朝刊の結論だけ）を申し込んだ方に送っています。",
-             f"配信を止める（押すとすぐ止まり、メールアドレスを消します）：{stop}"]
+             f"配信を止める（押すとすぐ止まり、メールアドレスを消します）：{stop}"] + sender_text()
     h = ['<div style="max-width:600px;margin:0 auto;padding:0 16px;font-size:15px;line-height:1.7;color:#1f2933">',
          f'<p style="margin:16px 0 10px">{escape(head)}</p>']
     h += rows_html(rows)
@@ -417,7 +453,7 @@ def compose_market(F, token):
     h += [f'<div style="margin:4px 0">{escape(a)}：{escape(b)} <a href="{u}" {A}>開く →</a></div>' for a, b, u in tail]
     h.append(f'<p style="color:#666;font-size:13px;margin-top:16px">{escape(note)}<br>このメールは株レーダーの「朝の1通」（地合いと AI朝刊の結論だけ）を申し込んだ方に送っています。<br>'
              f'<a href="{stop}" style="color:#666">配信を止める</a>（押すとすぐ止まり、メールアドレスを消します）</p>'
-             '<p style="color:#666;font-size:13px">株レーダー https://kaburadar.jp</p></div>')
+             + sender_html() + '</div>')
     subject = f"株レーダー 朝の1通（{md(F.today.isoformat())}）" + "・".join(market_parts(F))
     return {"subject": subject, "text": "\n".join(text), "html": "\n".join(h), "n": 0, "stop": stop}
 
@@ -506,7 +542,7 @@ def compose(F, codes, token, notice=None):
     text += [f"{a}：{b}  {u}" for a, b, u in tail]
     text += ["", note, "このメールは株レーダーのマイボードで「朝の1通」を申し込んだ方に送っています。",
              f"通知の銘柄を変える（マイボードで「通知の銘柄を更新」）：{HOLD_URL}",
-             f"{stop_label}：{stop}"]
+             f"{stop_label}：{stop}"] + sender_text()
 
     # スマホの Gmail で読みやすく: 本文 15px・行間 1.7・最大 600px・左右の余白 16px・銘柄名 16px 太字
     h = ['<div style="max-width:600px;margin:0 auto;padding:0 16px;font-size:15px;line-height:1.7;color:#1f2933">',
@@ -533,7 +569,7 @@ def compose(F, codes, token, notice=None):
     h.append(f'<p style="color:#666;font-size:13px;margin-top:16px">{escape(note)}<br>このメールは株レーダーのマイボードで「朝の1通」を申し込んだ方に送っています。<br>'
              f'<a href="{HOLD_URL}" style="color:#666">通知の銘柄を変える</a>（マイボードで「通知の銘柄を更新」）<br>'
              f'<a href="{stop}" style="color:#666">配信を止める</a>（押すとすぐ止まり、メールアドレスと銘柄コードを消します）</p>'
-             '<p style="color:#666;font-size:13px">株レーダー https://kaburadar.jp</p></div>')
+             + sender_html() + '</div>')
     if blocks:
         subject = f"【株レーダー】{md(today)} の地合い｜登録銘柄に{ev_summary(F, [c for c, _, _ in blocks])}"
     else:
@@ -577,20 +613,114 @@ def sb(path, method="GET", body=None, prefer=None):
     return json.loads(t) if t.strip() else None
 
 
-def send_mail(api_key, to, m):
-    body = {"from": FROM, "to": [to], "subject": m["subject"], "text": m["text"], "html": m["html"],
+def mail_body(to, m):
+    """1通分の中身。まとめ送り（/emails/batch）でも1通ずつでも同じ形（公式: batch でも headers を1通ごとに付けられる）"""
+    return {"from": FROM, "to": [to], "subject": m["subject"], "text": m["text"], "html": m["html"],
             "headers": {"List-Unsubscribe": f"<{m['stop']}>", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"}}
-    req = urllib.request.Request("https://api.resend.com/emails", method="POST",
-                                 headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json",
-                                          "User-Agent": "kaburadar-notify"},
+
+
+def resend_post(api_key, path, body, idem=None):
+    """Resend へ POST。戻り値 (HTTP の番号, 本文の先頭, 待つ秒)。0＝通信できなかった。秘密の値はログに出さない"""
+    h = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json", "User-Agent": "kaburadar-notify"}
+    if idem:
+        h["Idempotency-Key"] = idem   # 同じ鍵の再送は24時間 Resend が1回として扱う（やり直しで二重に届かない）
+    req = urllib.request.Request("https://api.resend.com" + path, method="POST", headers=h,
                                  data=json.dumps(body, ensure_ascii=False).encode("utf-8"))
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return 200 <= r.status < 300, ""
+        with urllib.request.urlopen(req, timeout=60) as r:
+            return r.status, r.read().decode("utf-8")[:300], 0
     except urllib.error.HTTPError as e:
-        return False, f"{e.code} {e.read().decode('utf-8')[:200]}"
+        ra = e.headers.get("retry-after") if e.headers else None
+        try:
+            wait = float(ra) if ra else 0
+        except ValueError:
+            wait = 0
+        return e.code, e.read().decode("utf-8")[:300], wait
     except Exception as e:
-        return False, str(e)[:200]
+        return 0, str(e)[:200], 0
+
+
+def send_mail(api_key, to, m):
+    st, msg, _ = resend_post(api_key, "/emails", mail_body(to, m))
+    return 200 <= st < 300, ("" if 200 <= st < 300 else f"{st} {msg}")
+
+
+def idem_key(tstr, ids):
+    """まとめ送りの Idempotency-Key（今日の日付＋宛先の行の番号）。途中で止まって走り直しても同じ組なら二重に届かない"""
+    return f"kr-morning-{tstr}-" + hashlib.sha256(",".join(str(i) for i in ids).encode()).hexdigest()[:40]
+
+
+def send_all(api_key, todo, tstr, post=None, mark=None, sleep=time.sleep):
+    """まとめ送り（1回 BATCH 通）。送れた組はすぐ last_sent を書く（途中で止まっても、走り直しは残りの人からになる）。
+    429・5xx・通信の失敗は同じ鍵で3回までやり直す。1日の枠を使い切った（daily_quota_exceeded・monthly_quota_exceeded）ら止める。
+    組の中に1通でも受け付けられない宛先があると組ごと断られる（422 など）ので、その組だけ1通ずつに分けて送る。
+    post / mark / sleep はテストで偽物に差し替える。戻り値 (送った数, 失敗の数)"""
+    post = post or resend_post
+    mark = mark or (lambda ids: sb(f"kr_notify?id=in.({','.join(str(i) for i in ids)})", "PATCH",
+                                   {"last_sent": datetime.now(timezone.utc).isoformat()}, "return=minimal"))
+    sent = failed = 0
+    for k in range(0, len(todo), BATCH):
+        part = todo[k:k + BATCH]
+        ids = [r["id"] for r, _, _ in part]
+        body = [mail_body(r["email"], m) for r, m, _ in part]
+        st = msg = None
+        for tr in range(4):
+            st, msg, wait = post(api_key, "/emails/batch", body, idem_key(tstr, ids))
+            if 200 <= st < 300 or "quota" in (msg or "") or (400 <= st < 500 and st != 429):
+                break
+            sleep(max(wait, 1.0 * (tr + 1)))
+        if 200 <= st < 300:
+            mark(ids)
+            sent += len(part)
+        elif "quota" in (msg or ""):
+            failed += len(todo) - k
+            print(f"::error::Resend の送信の枠を使い切った（{st}）。残り {len(todo) - k} 通は送らない")
+            break
+        elif 400 <= st < 500 and st != 429:
+            print(f"::warning::まとめ送りを断られた（{st}）。この組 {len(part)} 通を1通ずつ送る")
+            for (r, m, _), i in zip(part, ids):
+                s1, m1, _ = post(api_key, "/emails", mail_body(r["email"], m), idem_key(tstr, [i]))
+                if 200 <= s1 < 300:
+                    mark([i])
+                    sent += 1
+                else:
+                    failed += 1
+                    print(f"::warning::送れなかった {who(r)}: {s1} {m1[:120]}")
+                sleep(0.15)
+        else:
+            failed += len(part)
+            print(f"::warning::まとめ送りに失敗（{st}）。{who(part[0][0])} から {len(part)} 通。次に走らせたときに送り直す")
+        sleep(BATCH_GAP)
+    return sent, failed
+
+
+def read_confirmed():
+    """確認済みの人を全員読む（1回 PAGE 行ずつ・id の順）。1,000人を超えても切れない"""
+    out = []
+    for off in range(0, 1_000_000, PAGE):
+        r = sb(f"kr_notify?select=id,email,codes,token,last_sent,confirmed_at&confirmed=eq.true&order=id.asc&limit={PAGE}&offset={off}")
+        out += r or []
+        if not r or len(r) < PAGE:
+            break
+    return out
+
+
+def cleanup(now=None, run=None):
+    """確認されない申込みを消す。順番待ち（api/board.js）の行は消さない。戻り値は流した DELETE の条件（テスト用）
+      - 普通の申込み（last_sent が空）: 申込みから7日
+      - 順番が来て確認メールを送った行（last_sent＝送った日時）: 送ってから7日
+      - 順番待ち（last_sent が WAIT_MARK より前）: 申込みから WAIT_DAYS 日"""
+    now = now or datetime.now(timezone.utc)
+    run = run or (lambda q: sb(q, "DELETE", prefer="return=minimal"))
+    q7 = urllib.parse.quote((now - timedelta(days=UNCONFIRMED_DAYS)).isoformat())
+    qw = urllib.parse.quote((now - timedelta(days=WAIT_DAYS)).isoformat())
+    mk = urllib.parse.quote(WAIT_MARK)
+    qs = [f"kr_notify?confirmed=eq.false&last_sent=is.null&created_at=lt.{q7}",
+          f"kr_notify?confirmed=eq.false&last_sent=gt.{mk}&last_sent=lt.{q7}",
+          f"kr_notify?confirmed=eq.false&last_sent=lt.{mk}&created_at=lt.{qw}"]
+    for q in qs:
+        run(q)
+    return qs
 
 
 def who(r):
@@ -633,7 +763,7 @@ def main():
         return 1
 
     try:
-        rows = sb("kr_notify?select=id,email,codes,token,last_sent,confirmed_at&confirmed=eq.true&order=id.asc&limit=1000")
+        rows = read_confirmed()
     except NoTable:
         print("kr_notify がまだ無い（SQL を流す前）。何もしない")
         return 0
@@ -655,7 +785,7 @@ def main():
             todo.append((r, m, nt))
     print(f"確認済み {len(rows)} 人（うち地合いだけ {sum(1 for r in rows if not r.get('codes'))} 人）・今日送る {len(todo)} 人（1通型: 銘柄ありの人も毎朝。うち切り替えの案内つき {sum(1 for _, _, nt in todo if nt)} 人）")
     if len(todo) > WARN_AT:
-        print(f"::warning::今日送るのは {len(todo)} 通（{WARN_AT} 通超え）。上限 {DAILY_CAP} 通・Resend の無料枠 100通/日はルールトレードの通知・ログインメールと共用")
+        print(f"::warning::今日送るのは {len(todo)} 通（{WARN_AT} 通超え）。上限 {DAILY_CAP} 通（notify_morning.py の DAILY_CAP）・Resend の枠はルールトレードの通知・ログインメールと共用")
     if len(todo) > DAILY_CAP:
         print(f"::warning::今日送る {len(todo)} 人のうち {len(todo) - DAILY_CAP} 人は上限で送らない")
         todo = todo[:DAILY_CAP]
@@ -673,22 +803,14 @@ def main():
     if not api_key:
         print("::warning::RESEND_API_KEY が無い（GitHub の Secrets に未登録）。送らずに終わる")
         return 0
-    sent = failed = 0
-    for r, m, _ in todo:
-        ok, why = send_mail(api_key, r["email"], m)
-        if ok:
-            sent += 1
-            sb(f"kr_notify?id=eq.{r['id']}", "PATCH", {"last_sent": datetime.now(timezone.utc).isoformat()}, "return=minimal")
-        else:
-            failed += 1
-            print(f"::warning::送れなかった {who(r)}: {why}")
-        time.sleep(0.6)                                # Resend の 2通/秒 に合わせる
-    print(f"送った {sent} 通・失敗 {failed} 通")
+    # 2026-11-29: 1通ずつ 0.6 秒待つ形（2,000人で約20分＝時間切れ15分を超える）から、まとめ送り（1回100通）に
+    t0 = time.time()
+    sent, failed = send_all(api_key, todo, tstr)
+    print(f"送った {sent} 通・失敗 {failed} 通（{time.time() - t0:.1f} 秒）")
 
-    # 確認されないまま7日たった申込みを消す
+    # 確認されない申込みを消す（順番待ちの行は残す）
     if not a.only:
-        old = (datetime.now(timezone.utc) - timedelta(days=UNCONFIRMED_DAYS)).isoformat()
-        sb(f"kr_notify?confirmed=eq.false&created_at=lt.{urllib.parse.quote(old)}", "DELETE", prefer="return=minimal")
+        cleanup()
     return 1 if failed and not sent else 0
 
 

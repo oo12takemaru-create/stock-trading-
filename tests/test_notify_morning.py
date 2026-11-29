@@ -201,5 +201,109 @@ for g in (go, gn):
     eq([w for w in ("買い", "売り", "推奨", "おすすめ", "必ず", "リアルタイム", "予想", "狙い目", "有望", "チャンス", "面白い") if w in b], [],
        "案内つきの1通に使わない言葉")
 
+# ─── 送信者の表示（特定電子メール法・2026-11-29）
+for g, lab in ((mk, "銘柄なし"), (g1, "銘柄あり")):
+    ok("送信者：株レーダー（kaburadar.jp）運営 らいでぃん" in g["text"] and "株レーダー（kaburadar.jp）運営 らいでぃん" in g["html"], f"{lab}: 送信者の名称")
+    ok("https://kaburadar.jp/contact.html" in g["text"] and "https://kaburadar.jp/contact.html" in g["html"], f"{lab}: 問合せ先")
+    ok("住所" not in g["text"] and "住所" not in g["html"], f"{lab}: 住所のページを公開するまではリンクを出さない")
+N.SENDER_URL = "https://kaburadar.jp/about.html#sender"
+g2 = N.compose(G2, ["1111"], "f" * 64)
+ok("送信者の情報（住所）：https://kaburadar.jp/about.html#sender" in g2["text"] and 'href="https://kaburadar.jp/about.html#sender"' in g2["html"],
+   "SENDER_URL を入れたら住所のページへのリンクが出る")
+N.SENDER_URL = ""
+
+
+# ─── まとめ送り（2026-11-29）: Resend を偽物に差し替え（本当には送らない）
+def todo_of(n):
+    m = N.compose(G2, ["1111"], "f" * 64)
+    return [({"id": i + 1, "email": f"u{i + 1}@example.invalid"}, m, None) for i in range(n)]
+
+
+class FakeResend:
+    def __init__(self, plan=None):
+        self.calls, self.plan = [], list(plan or [])
+
+    def __call__(self, key, path, body, idem=None):
+        self.calls.append((path, len(body) if isinstance(body, list) else 1, idem, body))
+        return self.plan.pop(0) if self.plan else (200, '{"data":[]}', 0)
+
+
+def nosleep(x):
+    return None
+
+
+fr, marked = FakeResend(), []
+s, f = N.send_all("k", todo_of(250), "2026-11-11", post=fr, mark=marked.extend, sleep=nosleep)
+eq((s, f), (250, 0), "250人は全員送る")
+eq([c[1] for c in fr.calls], [100, 100, 50], "1回100通ずつ3回")
+ok(all(c[0] == "/emails/batch" for c in fr.calls), "まとめ送りの口")
+eq(sorted(marked), list(range(1, 251)), "送れた人は全員 last_sent を書く")
+b0 = fr.calls[0][3][0]
+ok(b0["headers"]["List-Unsubscribe-Post"] == "List-Unsubscribe=One-Click"
+   and b0["headers"]["List-Unsubscribe"].startswith("<https://kaburadar.jp/api/board?a=nstop&t="), "1通ごとにワンクリック解除のヘッダー")
+ok(b0["to"] == ["u1@example.invalid"] and b0["from"] == N.FROM, "宛先は1通に1人・送信元は設定の FROM")
+eq(len({c[2] for c in fr.calls}), 3, "組ごとに違う Idempotency-Key")
+eq(N.idem_key("2026-11-11", [1, 2]), N.idem_key("2026-11-11", [1, 2]), "同じ日・同じ組なら同じ鍵（走り直しで二重に届かない）")
+ok(N.idem_key("2026-11-12", [1, 2]) != N.idem_key("2026-11-11", [1, 2]), "日が変われば別の鍵")
+ok(len(N.idem_key("2026-11-11", list(range(100)))) <= 256, "鍵は256字まで")
+
+# 429 と 500 はやり直す（同じ鍵）
+fr, marked = FakeResend([(429, "rate", 0), (500, "x", 0), (200, "ok", 0), (200, "ok", 0)]), []
+s, f = N.send_all("k", todo_of(150), "2026-11-11", post=fr, mark=marked.extend, sleep=nosleep)
+eq((s, f), (150, 0), "429・500 はやり直して送る")
+eq(len({c[2] for c in fr.calls[:3]}), 1, "やり直しは同じ鍵")
+
+# 1日の枠を使い切ったら止める（残りは送らない・やり直さない）
+fr, marked = FakeResend([(200, "ok", 0), (429, '{"name":"daily_quota_exceeded"}', 0)]), []
+s, f = N.send_all("k", todo_of(250), "2026-11-11", post=fr, mark=marked.extend, sleep=nosleep)
+eq((s, f, len(fr.calls)), (100, 150, 2), "枠を使い切ったら止める")
+eq(len(marked), 100, "送れなかった人の last_sent は書かない")
+
+# 組の中に受け付けられない宛先 → その組だけ1通ずつ
+fr, marked = FakeResend([(422, "invalid to", 0), (200, "", 0), (422, "bad", 0), (200, "", 0)]), []
+s, f = N.send_all("k", todo_of(3), "2026-11-11", post=fr, mark=marked.extend, sleep=nosleep)
+eq((s, f), (2, 1), "1通ずつに分けて、送れない1通だけ失敗")
+eq([c[0] for c in fr.calls], ["/emails/batch", "/emails", "/emails", "/emails"], "分けて送る口")
+eq(sorted(marked), [1, 3], "送れた2人だけ last_sent")
+
+# 通信がやり直しても通らない組は失敗（last_sent を書かない＝次の走りで送り直す）
+fr, marked = FakeResend([(0, "timeout", 0)] * 4), []
+s, f = N.send_all("k", todo_of(5), "2026-11-11", post=fr, mark=marked.extend, sleep=nosleep)
+eq((s, f, len(fr.calls), marked), (0, 5, 4, []), "通信の失敗は4回で諦めて次に回す")
+
+# 宛先0件
+fr = FakeResend()
+eq(N.send_all("k", [], "2026-11-11", post=fr, mark=nosleep, sleep=nosleep), (0, 0), "宛先0件")
+eq(fr.calls, [], "宛先0件は Resend を呼ばない")
+
+# 2,000人: 20組・待ちは 0.3秒×20＝6秒（前は 0.6秒×2,000＝20分）
+waits = []
+N.send_all("k", todo_of(2000), "2026-11-11", post=FakeResend(), mark=nosleep, sleep=waits.append)
+eq((len(waits), round(sum(waits), 1)), (20, 6.0), "2,000人は20回・待ちは合計6秒")
+
+# 読み込みは1,000行ずつ分けて全員
+pages = []
+
+
+def fake_sb(path, *a, **k):
+    off = int(re.search(r"offset=(\d+)", path).group(1))
+    pages.append(off)
+    return [{"id": i} for i in range(off, min(off + N.PAGE, 2345))]
+
+
+real_sb, N.sb = N.sb, fake_sb
+eq(len(N.read_confirmed()), 2345, "1,000行を超えても全員読む")
+eq(pages, [0, 1000, 2000], "1,000行ずつ3回")
+N.sb = real_sb
+
+# 後始末: 順番待ちの行は7日で消さない
+from datetime import datetime as _dt, timezone as _tz   # noqa: E402
+qs = N.cleanup(now=_dt(2026, 11, 29, tzinfo=_tz.utc), run=nosleep)
+ok("last_sent=is.null&created_at=lt.2026-11-22" in qs[0], "普通の申込みは申込みから7日")
+ok("last_sent=gt.1970-01-02" in qs[1] and "last_sent=lt.2026-11-22" in qs[1], "順番が来た人は確認メールから7日")
+ok("last_sent=lt.1970-01-02" in qs[2] and "created_at=lt.2026-08-31" in qs[2], "順番待ちは90日")
+ok(all("confirmed=eq.false" in q for q in qs), "確認済みの行は消さない")
+eq((N.DAILY_CAP, N.WARN_AT), (60, 50), "今の上限は60通のまま")
+
 print("OK" if not NG else f"{NG} 件 NG")
 sys.exit(1 if NG else 0)
