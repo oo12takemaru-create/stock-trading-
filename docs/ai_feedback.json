@@ -1,6 +1,26 @@
 {
  "issues": [
   {
+   "kind": "morning",
+   "date": "2026-11-30",
+   "issue": 36,
+   "title": "米株高の翌朝、59,000円に届くか",
+   "stance": "defense",
+   "machine": "defense",
+   "first": "今日は守りを続ける構え。",
+   "watch": "9:00の寄りは58,970円近辺の想定で、そこから59,000円に乗せて引ければ戻りが続く形、58,711円を割れば先週末の上げの反動と読みます。",
+   "chars": 1750,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sun",
    "date": "2026-11-29",
    "issue": 8,
@@ -762,5 +782,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-11-29T07:01:49+09:00"
+ "updated": "2026-11-30T06:18:28+09:00"
 }
