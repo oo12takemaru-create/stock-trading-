@@ -2,7 +2,7 @@
 """AI朝刊の新しい形（試し・2026-12-01〜）: next_stats.json から5段の文を組み、検査して、別の公開 JSON に出す。
 
 ■ いまの朝刊とは完全に別
-  読むのは next_stats.json（morning_stats.py）と、あれば ai_next_answer.json（routine が書いた段2の文。今はまだ無い）だけ。
+  読むのは next_stats.json（morning_stats.py）と、あれば ai_next_answer.json（ニュース3つの routine が ai-next/日付 に書いた段2の文。ai-next-ingest.yml が渡す）だけ。
   書くのは docs/ai_next.json・docs/ai_next/日付.json・docs/ai_next/index.json・docs/ai_next_log.json だけ。
   docs/ai_analysis.json・inputs.txt・PROMPT.txt・ai_record.json・成績のページの JSON には触らない（tests/test_ai_next.py で確かめる）。
 
@@ -19,6 +19,8 @@
 使い方:
   python ai_next.py build next_stats.json --docs docs [--answer ai_next_answer.json] [--sample]
   python ai_next.py guard        # 今が日本時間の営業日の 4:30〜8:50 でなければ exit 3（遅れて走った定時で書かない）
+  python ai_next.py prompt next_stats.json --out NEXT_PROMPT.txt   # ニュース3つの routine への材料
+  python ai_next.py build next_stats.json --answer ai_next_answer.json --check-urls   # ingest（URL が開けるかも確かめる）
 """
 import argparse
 import json
@@ -122,7 +124,7 @@ def build_sections(st):
     else:
         for m in mv:
             it = {"name": m["name"], "move": f"{nm(m['name'])} {move_text(m)}", "ratio": f"ふだんの{abs(m['ratio']):.1f}倍",
-                  "what": None, "url": None,
+                  "what": None, "url": None, "urls": [],
                   "related": [f"{s['sector']}（市場平均より{'高く' if s['dir'] > 0 else '安く'}始まった朝が{s['n']}回のうち{s['hit']}回）"
                               for s in m.get("sectors", [])]}
             secs_ = it["related"]
@@ -133,7 +135,7 @@ def build_sections(st):
             s2["more"] = f"ほかにも、ふだんの2倍以上動いたものが{st['movers_all'] - len(mv)}個ありました（倍率の大きい3つまで）。"
         if len(mv) < 3:
             s2["few"] = f"今朝は{len(mv)}つだけです。"
-        s2["note"] = "「何があったか」は、出どころのリンクを付けられる文だけを書きます。この版（機械で組んだ版）では書いていません。"
+        s2["note"] = "「何があったか」は、出どころのリンクを付けられる文だけを書きます。今朝は、出どころを付けられた文がまだありません（朝のうちに、別の routine が調べて足します）。"
     secs.append(s2)
 
     # 段3
@@ -278,44 +280,175 @@ def check_sections(secs, st):
     bad = []
     for obj, k, i, t in list(iter_texts(secs)):
         why = check_text(t, allowed)
+        if k == "what":
+            # routine の1行は merge_answer で「月日時のほかに数字が無い」ことを確かめ済み（月日の数字は next_stats に無くてよい）
+            why = [w for w in why if not w.startswith("next_stats に無い数字")]
         if why:
             bad.append({"text": t, "why": why})
     return bad
 
 
-def merge_answer(secs, st, ans):
+# 出どころの URL で落とすドメイン（ひと目で質の低いもの・個人の投稿・まとめ・転載の集まり）。
+# 許す一覧で縛ると検索の結果が通らないので、禁止の一覧＋https＋開けること（ingest で確かめる）にした（2026-11-30）
+DENY_DOMAINS = [
+    # SNS の個別投稿・動画
+    "twitter.com", "x.com", "t.co", "facebook.com", "fb.com", "instagram.com", "threads.net", "tiktok.com",
+    "youtube.com", "youtu.be", "linkedin.com", "bsky.app", "truthsocial.com", "weibo.com", "line.me",
+    # 掲示板・Q&A
+    "reddit.com", "5ch.net", "2ch.net", "2ch.sc", "bakusai.com", "quora.com", "chiebukuro.yahoo.co.jp", "stocktwits.com",
+    "textream.yahoo.co.jp",
+    # 個人のブログ・投稿サービス・まとめ
+    "note.com", "ameblo.jp", "hatenablog.com", "hatenablog.jp", "hateblo.jp", "livedoor.blog", "blog.livedoor.jp", "fc2.com",
+    "medium.com", "substack.com", "seekingalpha.com", "matome.naver.jp", "togetter.com", "wordpress.com", "blogspot.com",
+    # 転載・集まり（元の記事を直接リンクする）
+    "news.google.com", "news.yahoo.co.jp", "msn.com", "smartnews.com", "newspicks.com", "gunosy.com", "flipboard.com",
+]
+DENY_WORDS = ["matome", "antenna", "affiliate"]     # ドメイン名にこの語を含むもの（まとめ・アンテナ・アフィリエイト）
+DIGIT_OK = re.compile(r"\d{1,2}(?:月|日|時)")
+WHAT_MAX = 70          # 1行（指示は60字以内。少し超えたものまでは通す）
+
+
+def url_domain(u):
+    from urllib.parse import urlparse
+    try:
+        return (urlparse(u).hostname or "").lower()
+    except Exception:
+        return ""
+
+
+def denied(u):
+    h = url_domain(u)
+    for d in DENY_DOMAINS:
+        if h == d or h.endswith("." + d):
+            return d
+    for w in DENY_WORDS:
+        if w in h:
+            return w
+    return None
+
+
+def check_urls(urls, timeout=12):
+    """URL が開けるかを HEAD（駄目なら GET の先頭1バイト）で確かめる。本文は読まない・保存しない。
+    通す: 2xx・3xx（転送の先まで）と、401/403/429（ページはあるが機械の取得を断るサイト。ロイター・日経などに多い）
+    落とす: 404・410・5xx・名前が引けない・時間切れ"""
+    import urllib.error
+    import urllib.request
+    res = {}
+    for u in urls:
+        ok, code = False, None
+        for method in ("HEAD", "GET"):
+            try:
+                req = urllib.request.Request(u, method=method, headers={
+                    "User-Agent": "Mozilla/5.0 (compatible; kaburadar-link-check/1.0)", "Range": "bytes=0-0"})
+                with urllib.request.urlopen(req, timeout=timeout) as r:
+                    code = r.status
+                ok = 200 <= code < 400
+            except urllib.error.HTTPError as e:
+                code = e.code
+                ok = code in (401, 403, 429)
+            except Exception as e:
+                code = type(e).__name__
+            if ok:
+                break
+        res[u] = {"ok": ok, "code": code}
+    return res
+
+
+def answer_urls(ans):
+    out = []
+    for a in (ans or {}).get("three") or []:
+        us = a.get("urls") or ([a["url"]] if a.get("url") else [])
+        out += [u.strip() for u in us if isinstance(u, str) and u.strip().startswith("https://") and not denied(u.strip())][:2]
+    return out
+
+
+def merge_answer(secs, st, ans, reach=None):
     """routine の段2の文（「何があったか」）を、検査に通ったものだけ載せる。
-    ans = {"three": [{"name": "銅", "what": "自分の言葉の1行", "url": "https://..."}]}
-    落とす: URL が無い・http でない・next_stats の手がかり（news_hints）に無い URL・使わない言葉・言い切り・数字の不一致"""
-    dropped = []
+    ans = {"date": "YYYY-MM-DD", "three": [{"ref": 1, "what": "自分の言葉の1行", "urls": ["https://..."]}]}
+      ref = next_stats.json の movers の番号（1から）。数字（何倍・業種の記録）は routine に書かせず、next_stats から入れる
+    落とす: 日付違い・番号違い・同じ番号の2つ目・URL が無い／https でない／禁止のドメイン／開けない（reach）・文が空／長すぎる・
+            月日時のほかに数字がある（routine が作った数字は通さない）・使わない言葉・言い切り・銘柄コード
+    reach: {url: {"ok": bool}}（ingest で check_urls を通したもの）。None なら開けるかは見ない（テスト・手元）
+    返り値: (落とした答え, 注意)"""
+    dropped, warn = [], []
     if not ans:
-        return dropped
-    hint_urls = {x["url"] for x in (st.get("news_hints") or {}).get("items", [])}
-    allowed = _allowed_numbers(st)
+        return dropped, warn
     s2 = next(s for s in secs if s["key"] == "three")
-    by = {it["name"]: it for it in s2.get("items", [])}
+    items = s2.get("items", [])
+    if ans.get("date") and ans["date"] != st.get("date"):
+        dropped.append({"ref": None, "what": "", "urls": [], "why": [f"日付が違う（{ans['date']}）"]})
+        return dropped, warn
+    allowed = _allowed_numbers(st)
+    seen = set()
     for a in (ans.get("three") or [])[:3]:
-        it = by.get(a.get("name"))
-        what, url = (a.get("what") or "").strip(), (a.get("url") or "").strip()
+        ref = a.get("ref")
+        it = None
+        if isinstance(ref, int) and not isinstance(ref, bool) and 1 <= ref <= len(items):
+            it = items[ref - 1]
+        elif a.get("name"):
+            it = next((x for x in items if x["name"] == a["name"]), None)
+        what = (a.get("what") or "").strip() if isinstance(a.get("what"), str) else ""
+        urls = a.get("urls") or ([a["url"]] if a.get("url") else [])
+        urls = [u.strip() for u in urls if isinstance(u, str) and u.strip()][:2]
         why = []
         if it is None:
-            why.append("今朝の動きに無い名前")
-        if not url.startswith("https://") and not url.startswith("http://"):
+            why.append("今朝の動きの番号に無い")
+        elif id(it) in seen:
+            why.append("同じ動きの2つ目")
+        good, bad_u = [], []
+        for u in urls:
+            if not u.startswith("https://"):
+                bad_u.append(f"https でない URL {u[:60]}")
+            elif denied(u):
+                bad_u.append(f"使わない出どころ（{denied(u)}）")
+            elif reach is not None and not (reach.get(u) or {}).get("ok"):
+                bad_u.append(f"開けない URL（{(reach.get(u) or {}).get('code')}）")
+            else:
+                good.append(u)
+        if not good:
             why.append("出どころの URL が無い")
-        elif hint_urls and url not in hint_urls:
-            why.append("prep が渡した URL ではない")
+            why += bad_u
         if not what:
             why.append("文が空")
-        if len(what) > 90:
-            why.append("長すぎる（1行まで）")
-        why += check_text(what, allowed)
+        if len(what) > WHAT_MAX:
+            why.append(f"長すぎる（{len(what)}字・{WHAT_MAX}字まで）")
+        if re.search(r"[0-9０-９]", DIGIT_OK.sub("", what)):
+            why.append("月日時のほかに数字がある（数字は next_stats から入れる）")
+        why += [w for w in check_text(what, allowed) if not w.startswith("next_stats に無い数字")]
         if why:
-            dropped.append({"name": a.get("name"), "what": what, "url": url, "why": why})
+            dropped.append({"ref": ref, "name": a.get("name"), "what": what, "urls": urls, "why": why})
             continue
-        it["what"], it["url"] = what, url
-    if any(it.get("what") for it in s2.get("items", [])):
+        seen.add(id(it))
+        it["what"], it["urls"], it["url"] = what, good, good[0]
+        if bad_u:
+            warn.append(f"{it['name']}: URL を{len(bad_u)}本落とした（" + "・".join(bad_u) + "）")
+    doms = [url_domain(it["url"]) for it in items if it.get("what")]
+    if len(doms) >= 2 and len(set(doms)) == 1:
+        warn.append(f"出どころが同じドメインばかり（{doms[0]}・{len(doms)}つ）")
+    if any(it.get("what") for it in items):
         s2["note"] = "「何があったか」は、出どころのリンクを付けられた文だけです。原因の言い切りではなく、時刻が重なった出来事です。"
-    return dropped
+    return dropped, warn
+
+
+def next_prompt(st):
+    """routine（ニュース3つ）に渡す今朝の材料（NEXT_PROMPT.txt）。数字は見せるが、routine には書かせない"""
+    D = st["date"]
+    prev = st.get("prev_date", "")
+    L = [f"# AI朝刊の新しい形（試し）: 今朝のニュース3つの材料 {D}", "",
+         f"- 日本の今日: {D}（前営業日 {prev}）",
+         f"- 調べる時間の窓: {prev} の日本時間16時ごろ 〜 {D} の日本時間6時ごろ（米国の {prev} の取引時間を含む）", ""]
+    mv = st.get("movers") or []
+    if not mv:
+        L += ["## 夜にふだんの2倍以上動いたもの", "", "なし（今朝は検索しない。three は空のまま）"]
+    else:
+        L += ["## 夜にふだんの2倍以上動いたもの（ref の番号で指す）", ""]
+        for i, m in enumerate(mv, 1):
+            L.append(f"{i}. {m['name']}: {move_text(m)}（ふだんの{abs(m['ratio']):.1f}倍・{m['date']} の値）")
+    L += ["", "## 書くもの（ai_next_answer.json）", "",
+          '{"date": "' + D + '", "three": [{"ref": 1, "what": "自分の言葉で1行（60字以内・数字を書かない）", "urls": ["https://..."]}], "searched": 0}',
+          "", "- 数字（何%・何倍・何回・金額）は書かない。数字はあとで機械が next_stats.json から入れる（月・日・時刻だけは可）",
+          "- 出どころが見つからない番号は書かない。0〜3つ。水増ししない"]
+    return "\n".join(L) + "\n"
 
 
 # ────────────────────────── 答え合わせ（貯めるだけ）
@@ -364,9 +497,9 @@ def update_log(log, st, sample=False):
     return log
 
 
-def build(st, ans=None, sample=False):
+def build(st, ans=None, sample=False, reach=None):
     secs = build_sections(st)
-    dropped = merge_answer(secs, st, ans)
+    dropped, warn = merge_answer(secs, st, ans, reach)
     bad = check_sections(secs, st)
     if bad:
         # 機械の文が検査に落ちるのは作りの誤り。落ちた行は消して出す（いまの朝刊とは無関係）
@@ -378,10 +511,11 @@ def build(st, ans=None, sample=False):
             for it in s.get("items", []):
                 if it.get("what") in texts:
                     it["what"] = it["url"] = None
+                    it["urls"] = []
     out = {"date": st["date"], "made_at": st.get("made_at"), "sample": sample,
            "kind": "routine+machine" if any(it.get("what") for s in secs for it in s.get("items", [])) else "machine",
            "live": st.get("live"), "prev_date": st.get("prev_date"), "missing": st.get("missing", []),
-           "sections": secs, "checks": {"dropped_answer": dropped, "dropped_lines": bad},
+           "sections": secs, "checks": {"dropped_answer": dropped, "dropped_lines": bad, "warn": warn},
            "news_hints": st.get("news_hints"), "tables_made": st.get("tables_made")}
     if sample:
         out["sample_note"] = "手元で作った見本（その朝より前の日足だけで作り直したもの。先物・米国は日足の最後の値）"
@@ -423,17 +557,24 @@ def guard(now=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["build", "guard"])
+    ap.add_argument("cmd", choices=["build", "guard", "prompt"])
     ap.add_argument("stats", nargs="?")
     ap.add_argument("--docs", default="docs")
     ap.add_argument("--answer")
     ap.add_argument("--sample", action="store_true")
+    ap.add_argument("--check-urls", action="store_true", help="ingest: 出どころの URL が開けるかを確かめる")
+    ap.add_argument("--out", default="NEXT_PROMPT.txt")
+    ap.add_argument("--keep-routine", action="store_true", help="prep: その日の分に routine の文がもう入っていれば書き直さない")
     a = ap.parse_args()
     if a.cmd == "guard":
         ok = guard()
         print("guard:", "OK（朝の時間内）" if ok else "時間外か休場日（新しい形は書かない）")
         sys.exit(0 if ok else 3)
     st = json.loads(Path(a.stats).read_text(encoding="utf-8"))
+    if a.cmd == "prompt":
+        Path(a.out).write_text(next_prompt(st), encoding="utf-8")
+        print(f"{a.out}: 動き{len(st.get('movers') or [])}個")
+        return
     if "n225" in st.get("missing", []):
         print("::warning::日経平均の日足が取れなかった（新しい形は書かない）")
         sys.exit(1)
@@ -443,9 +584,30 @@ def main():
             ans = json.loads(Path(a.answer).read_text(encoding="utf-8"))
         except Exception as e:
             print(f"::warning::ai_next_answer.json が読めない（{e}）。機械の版で出す")
-    out = build(st, ans, sample=a.sample)
+    day = Path(a.docs) / "ai_next" / f"{st['date']}.json"
+    if a.keep_routine and day.exists():
+        try:
+            if json.loads(day.read_text(encoding="utf-8")).get("kind", "").startswith("routine"):
+                print(f"{st['date']} は routine の文が入った版がもうあるので、書き直さない")
+                return
+        except Exception:
+            pass
+    reach = None
+    if ans and a.check_urls:
+        reach = check_urls(answer_urls(ans))
+        for u, r in reach.items():
+            print(f"  URL {r['code']} {'通す' if r['ok'] else '落とす'} {u}")
+    out = build(st, ans, sample=a.sample, reach=reach)
+    if ans is not None:
+        out["answer_at"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
+        out["answer_searched"] = ans.get("searched")
     write_docs(out, st, a.docs, sample=a.sample)
-    print(f"ai_next: {out['date']} kind={out['kind']} 欠け={out['missing']} 落とした行={len(out['checks']['dropped_lines'])} 落とした答え={len(out['checks']['dropped_answer'])}")
+    ck = out["checks"]
+    print(f"ai_next: {out['date']} kind={out['kind']} 欠け={out['missing']} 落とした行={len(ck['dropped_lines'])} 落とした答え={len(ck['dropped_answer'])}")
+    for d in ck["dropped_answer"]:
+        print(f"  落とした: ref={d.get('ref')} {d.get('what')} → {'・'.join(d['why'])}")
+    for w in ck.get("warn", []):
+        print(f"::warning::{w}")
 
 
 if __name__ == "__main__":

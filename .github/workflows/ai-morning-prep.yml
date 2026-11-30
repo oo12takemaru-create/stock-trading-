@@ -147,7 +147,7 @@ jobs:
           rm -rf /tmp/nx
           git clone --depth 1 --filter=blob:none --sparse --single-branch -b main "git@github.com:${GITHUB_REPOSITORY}.git" /tmp/nx
           git -C /tmp/nx sparse-checkout set docs/ai_next
-          python -X utf8 ai_next.py build next_stats.json --docs /tmp/nx/docs
+          python -X utf8 ai_next.py build next_stats.json --docs /tmp/nx/docs --keep-routine
           cd /tmp/nx
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -161,3 +161,35 @@ jobs:
           done
           rm -f ~/.ssh/nx_key
           [ "$ok" = 1 ] || { echo "::warning::新しい形を main に入れられなかった（いまの朝刊には影響なし）"; exit 1; }
+
+      # 2026-12-01〜 ニュース3つを書く別の routine（6:25 JST）への材料。ブランチ ai-next-prompt/日付 に
+      #   next_stats.json と NEXT_PROMPT.txt だけを載せる（親の無い1コミット。いまの朝刊の ai-prompt/日付 には触らない）。
+      #   routine は ai_next_answer.json を ai-next/日付 に push → ai-next-ingest.yml が next_stats.json（このブランチの方）と合わせて取り込む。
+      #   7日より古い ai-next-prompt/*・ai-next/* はここで消す。失敗しても、いまの朝刊にも新しい形の機械の版にも影響しない
+      - name: Next form - material for the news routine
+        if: always() && steps.nx.outputs.go == '1' && hashFiles('next_stats.json') != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
+        run: |
+          set -e
+          D=$(TZ='Asia/Tokyo' date +%Y-%m-%d)
+          python -X utf8 ai_next.py prompt next_stats.json --out NEXT_PROMPT.txt
+          B1=$(git hash-object -w next_stats.json)
+          B2=$(git hash-object -w NEXT_PROMPT.txt)
+          T=$(printf '100644 blob %s\tNEXT_PROMPT.txt\n100644 blob %s\tnext_stats.json\n' "$B2" "$B1" | git mktree)
+          C=$(git commit-tree "$T" -m "next-prompt: $D")
+          git push -f origin "$C:refs/heads/ai-next-prompt/$D"
+          echo "push: ai-next-prompt/$D"
+          head -20 NEXT_PROMPT.txt
+          CUT=$(TZ='Asia/Tokyo' date -d '7 days ago' +%Y-%m-%d)
+          git ls-remote --heads origin 'ai-next-prompt/*' 'ai-next/*' | awk '{print $2}' | sed 's#refs/heads/##' | while read -r br; do
+            d=$(printf '%s' "$br" | sed -n 's#^ai-next[a-z-]*/\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\).*#\1#p')
+            if [ -n "$d" ] && [ "$d" \< "$CUT" ]; then
+              echo "削除: $br"; git push origin --delete "$br" || true
+            fi
+          done
