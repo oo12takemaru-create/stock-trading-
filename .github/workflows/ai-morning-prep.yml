@@ -109,3 +109,55 @@ jobs:
               echo "削除: $br"; git push origin --delete "$br" || true
             fi
           done
+
+      # ── 2026-12-01〜 AI朝刊の新しい形（試し）。いまの朝刊とは別の出力（docs/ai_next.json・docs/ai_next/・docs/ai_next_log.json）
+      #   ここから下の3つは、どれが失敗しても・時間切れでも、いまの朝刊（上の ai-prompt ブランチ・routine・ingest）には
+      #   影響しない: 上の手順がすべて終わったあとに動き（if: always() で上が失敗した朝も動く）、
+      #   continue-on-error で job を落とさず、いまの朝刊のファイル（PROMPT.txt・inputs.txt・ai_analysis.json）を読まない・書かない。
+      #   遅れて走った GitHub の定時（昼など）では書かない（ai_next.py guard: 営業日の 4:30〜8:50 だけ）。
+      #   文は prep の数字から機械で組む（routine はまだ書いていない）。検査は ai_next.py build の中。
+      - name: Next form - time guard
+        id: nx
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          if python -X utf8 ai_next.py guard; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "go=0" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Next form - stats
+        if: always() && steps.nx.outputs.go == '1'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          python -X utf8 tests/test_ai_next.py
+          python -X utf8 morning_stats.py next_stats.json --news --score3 docs/score3.json
+
+      - name: Next form - build, check and publish
+        if: always() && steps.nx.outputs.go == '1' && hashFiles('next_stats.json') != ''
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_KEY" > ~/.ssh/nx_key
+          chmod 600 ~/.ssh/nx_key
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/nx_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          rm -rf /tmp/nx
+          git clone --depth 1 --filter=blob:none --sparse --single-branch -b main "git@github.com:${GITHUB_REPOSITORY}.git" /tmp/nx
+          git -C /tmp/nx sparse-checkout set docs/ai_next
+          python -X utf8 ai_next.py build next_stats.json --docs /tmp/nx/docs
+          cd /tmp/nx
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/ai_next.json docs/ai_next docs/ai_next_log.json
+          if git diff --staged --quiet; then echo "変更なし"; rm -f ~/.ssh/nx_key; exit 0; fi
+          git commit -m "🗞 AI朝刊の新しい形（試し）を更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then ok=1; break; fi
+            sleep 5
+          done
+          rm -f ~/.ssh/nx_key
+          [ "$ok" = 1 ] || { echo "::warning::新しい形を main に入れられなかった（いまの朝刊には影響なし）"; exit 1; }

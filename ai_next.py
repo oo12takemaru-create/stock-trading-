@@ -1,0 +1,452 @@
+# -*- coding: utf-8 -*-
+"""AI朝刊の新しい形（試し・2026-12-01〜）: next_stats.json から5段の文を組み、検査して、別の公開 JSON に出す。
+
+■ いまの朝刊とは完全に別
+  読むのは next_stats.json（morning_stats.py）と、あれば ai_next_answer.json（routine が書いた段2の文。今はまだ無い）だけ。
+  書くのは docs/ai_next.json・docs/ai_next/日付.json・docs/ai_next/index.json・docs/ai_next_log.json だけ。
+  docs/ai_analysis.json・inputs.txt・PROMPT.txt・ai_record.json・成績のページの JSON には触らない（tests/test_ai_next.py で確かめる）。
+
+■ 5段
+  1 今日の寄り付き（先物の事実＋夜に2倍以上動いたものと、寄り付きまでの業種の記録）
+  2 今朝の3つ（ふだんの何倍か。何があったかは、出どころの URL がある文だけ。無ければ書かない）
+  3 寄ったあと（同じ形の朝の記録。ほぼ五分五分と正直に）
+  4 2週間の見立て（5・10営業日後の終値の帯と、途中で−3%以上下げた割合。答え合わせつき）
+  5 数週間の地合い（機械の3軸の構え。当日の○×からは外す）
+
+■ 検査（check）: 使わない言葉・言い切り・銘柄・数字が next_stats の値と合うか・URL の無いニュースの行。
+  落ちた行は捨てて、その段は機械で組んだ文に戻す（いまの朝刊には何も起きない）。
+
+使い方:
+  python ai_next.py build next_stats.json --docs docs [--answer ai_next_answer.json] [--sample]
+  python ai_next.py guard        # 今が日本時間の営業日の 4:30〜8:50 でなければ exit 3（遅れて走った定時で書かない）
+"""
+import argparse
+import json
+import re
+import sys
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+JST = timezone(timedelta(hours=9))
+WD = "月火水木金土日"
+
+BANNED = ["買い", "売り", "おすすめ", "オススメ", "狙い目", "チャンス", "必ず", "予想", "確実", "推奨", "銘柄"]
+# 先のことの言い切り（文末）
+ASSERT_END = re.compile(r"(上がる|下がる|上昇する|下落する|反発する|反落する|続伸する|続落する|戻す|崩れる|高くなる|安くなる|でしょう)[。！]?$")
+CODE = re.compile(r"[（(]\s*\d{4}\s*[)）]|\d{4}\.T\b")
+NAMES_WITH_DIGITS = ["S&P500", "米10年金利", "10年金利", "3軸"]
+NUM = re.compile(r"[+−\-]?\d[\d,]*(?:\.\d+)?")
+
+
+def fmt_yen(v):
+    return f"{v:,.0f}円"
+
+
+def sgn(v, nd=2):
+    s = f"{abs(v):.{nd}f}"
+    return ("+" if v > 0 else "−" if v < 0 else "±") + s
+
+
+def mdj(s):
+    d = date.fromisoformat(s)
+    return f"{d.month}月{d.day}日（{WD[d.weekday()]}）"
+
+
+def isgn(v):
+    return f"+{v}" if v > 0 else (f"−{abs(v)}" if v < 0 else "0")
+
+
+def nm(name):
+    """文の中の名前（「香港ハンセン(前日)」→「香港ハンセン（前日）」）"""
+    return name.replace("(前日)", "（前日）")
+
+
+def move_text(m):
+    if m["unit"] == "pt":
+        return f"{sgn(m['value'])}ポイント"
+    return f"{sgn(m['value'], 1)}%"
+
+
+def sector_line(m, s):
+    up = m["value"] > 0
+    verb = "大きく上がった" if up else "大きく下がった"
+    side = "高く" if s["dir"] > 0 else "安く"
+    return (f"{nm(m['name'])}が{verb}朝は、{s['sector']}が市場平均より{side}始まった朝が、"
+            f"過去{s['n']}回のうち{s['hit']}回でした（2021年11月から・寄り付きまで）。")
+
+
+# ────────────────────────── 5段を組む（機械の版）
+def build_sections(st):
+    miss = set(st.get("missing", []))
+    secs = []
+
+    # 段1
+    s1 = {"key": "open", "title": "今日の寄り付き", "lines": [], "sectors": []}
+    if "n225" in miss or "n225_prev" in miss:
+        s1["missing"] = True
+        s1["lines"].append("今朝は、前日の日経平均の終値が取れませんでした。寄り付きの数字は出しません。")
+    elif "fut" in miss:
+        s1["missing"] = True
+        s1["lines"].append("今朝は、先物の値が取れませんでした（米国の祝日明けなど）。寄り付きの数字は出しません。")
+    else:
+        f, g = st["fut"], st["gap_stat"]
+        s1["big"] = {"label": "前日の終値から", "value": f"{sgn(f['gap'])}%", "sub": f"先物 {fmt_yen(f['value'])}"}
+        s1["lines"].append(f"今朝の先物は{fmt_yen(f['value'])}。前日の終値（{fmt_yen(st['prev_close'])}）より{sgn(f['gap'])}%です。")
+        rng = f"{g['lo']}〜{g['hi']}%" if g["hi"] < 99 else f"{g['lo']}%以上"
+        s1["lines"].append(f"先物の差がこの大きさ（{rng}）の朝は、{g['period_from']}年からの{g['n']:,}回のうち{g['same']:,}回（{g['pct']}%）で、"
+                           f"その日の終値も先物と同じ向きでした。")
+    mv = st.get("movers", [])
+    if "night" in miss:
+        s1["lines"].append("夜の値動きが取れなかったので、業種の記録は出しません。")
+    elif "spx" in miss:
+        s1["lines"].append("米国の市場が休みだったので（祝日など）、米国の値動きはありません。業種の記録は出しません。")
+    elif not mv:
+        s1["lines"].append("夜に、ふだんの2倍以上動いたものはありません。業種の記録は出しません。")
+    else:
+        s1["lines"].append("夜に、ふだんの2倍以上動いたもの: " + "・".join(f"{nm(m['name'])} {move_text(m)}（{abs(m['ratio']):.1f}倍）" for m in mv) + "。")
+        for m in mv:
+            for s in m.get("sectors", [])[:1]:     # 段1は1つの動きにつき、記録の強い1業種（2つ目は段2に）
+                s1["sectors"].append(sector_line(m, s))
+        if not s1["sectors"]:
+            s1["lines"].append("この動きでは、寄り付きまでに業種の差が出た記録はありません。")
+    secs.append(s1)
+
+    # 段2
+    s2 = {"key": "three", "title": "今朝の3つ", "items": []}
+    if "night" in miss:
+        s2["empty"] = "今朝は、夜の値動きが取れませんでした。"
+    elif not mv and "spx" in miss:
+        s2["empty"] = "今朝は、米国の市場が休みで、ふだんより大きく動いたものはありません（取れたのは香港・上海などだけです）。"
+    elif not mv:
+        s2["empty"] = "今朝は、ふだんより大きく動いたものはありません。"
+    else:
+        for m in mv:
+            it = {"name": m["name"], "move": f"{nm(m['name'])} {move_text(m)}", "ratio": f"ふだんの{abs(m['ratio']):.1f}倍",
+                  "what": None, "url": None,
+                  "related": [f"{s['sector']}（市場平均より{'高く' if s['dir'] > 0 else '安く'}始まった朝が{s['n']}回のうち{s['hit']}回）"
+                              for s in m.get("sectors", [])]}
+            secs_ = it["related"]
+            if not secs_:
+                it["related"] = ["寄り付きまでに業種の差が出た記録はありません"]
+            s2["items"].append(it)
+        if st.get("movers_all", 0) > len(mv):
+            s2["more"] = f"ほかにも、ふだんの2倍以上動いたものが{st['movers_all'] - len(mv)}個ありました（倍率の大きい3つまで）。"
+        if len(mv) < 3:
+            s2["few"] = f"今朝は{len(mv)}つだけです。"
+        s2["note"] = "「何があったか」は、出どころのリンクを付けられる文だけを書きます。この版（機械で組んだ版）では書いていません。"
+    secs.append(s2)
+
+    # 段3
+    s3 = {"key": "after", "title": "寄ったあと", "lines": []}
+    b = st.get("box")
+    if not b:
+        s3["missing"] = True
+        s3["lines"].append("今朝は、米国株か先物の値が取れなかったので、寄ったあとの記録は出しません。")
+    elif b["n"] < 30:
+        s3["lines"].append(f"{b['us']}・{b['fg']}の朝は、2004年から{b['n']}回しかありません。割合は出しません。")
+    else:
+        if 45 <= b["pct"] <= 55:
+            s3["big"] = {"label": "寄ったあと上がった朝", "value": f"{b['pct']}%", "sub": f"{b['n']:,}回のうち"}
+            s3["lines"].append(f"{b['us']}・{b['fg']}の朝は、2004年から{b['n']:,}回。朝の先物の水準から引けまで上がったのは{b['up']:,}回（{b['pct']}%）、"
+                               f"TOPIX連動ETFの寄り付きから引けでは{b['n_e']:,}回のうち{b['pct_e']}%でした。")
+            s3["lines"].append("同じ形の朝、寄り付いたあとの向きは、過去ほぼ五分五分でした。")
+        else:
+            s3["big"] = {"label": "同じ形の朝", "value": f"{b['n']:,}回", "sub": "2004年から"}
+            s3["lines"].append(f"{b['us']}・{b['fg']}の朝は、2004年から{b['n']:,}回。寄り付いたあとの向きの割合は五分五分から少し離れていますが、"
+                               "検証では、2016年からの知らなかった期間で、寄り付いたあとの向きを当てる力は確かめられませんでした。今朝の向きの手がかりにはしません。")
+    secs.append(s3)
+
+    # 段4
+    s4 = {"key": "horizon", "title": "2週間の見立て", "rows": [], "lines": []}
+    hz = st.get("horizon")
+    if not hz:
+        s4["missing"] = True
+        s4["lines"].append("今朝は、値幅の材料が取れませんでした。")
+    else:
+        s4["lines"].append(f"起点は{hz['start_kind'].split('（')[0]}の{fmt_yen(hz['start'])}"
+                           + ("（先物が取れなかったため）" if "先物が取れなかった" in hz["start_kind"] else "") + f"。前20日の1日の値幅の平均は{hz['prng20']:.2f}%"
+                           + (f"、VIX は{hz['vix']:.1f}" if hz.get("vix") is not None else "") + "。")
+        for h in ("5", "10"):
+            x = hz[h]
+            dl = [f"前20日の値幅が5段のうち{x['deep_prng']['q']}段目（小さい方から）の朝は、{x['deep_prng']['n']:,}回のうち{x['deep_prng']['k']:,}回（{x['deep_prng']['pct']}%）"]
+            if x.get("deep_vix"):
+                dl.append(f"VIX {x['deep_vix']['bin']}の朝は、{x['deep_vix']['n']:,}回のうち{x['deep_vix']['k']:,}回（{x['deep_vix']['pct']}%）")
+            dl.append(f"すべての朝では{x['deep_all']['pct']}%")
+            s4["rows"].append({"h": int(h), "end": mdj(x["end_date"]), "end_date": x["end_date"],
+                               "band80": f"{fmt_yen(x['lo80'])}〜{fmt_yen(x['hi80'])}", "band50": f"{fmt_yen(x['lo50'])}〜{fmt_yen(x['hi50'])}",
+                               "deep_line": fmt_yen(x["deep_line"]), "deep": dl,
+                               "text": f"{h}営業日後の{mdj(x['end_date'])}の終値の8割の帯は{fmt_yen(x['lo80'])}〜{fmt_yen(x['hi80'])}"
+                                       f"（真ん中の5割は{fmt_yen(x['lo50'])}〜{fmt_yen(x['hi50'])}）。"})
+        s4["lines"].append("向きは読めないので見立てにしません。帯の広さと、途中で−3%以上下げた割合だけを出します。")
+        s4["lines"].append("8割の帯は、2016年からの知らなかった期間で、5営業日で81%・10営業日で82%が収まった作り（前20日の値幅×√日数）です。"
+                           "荒れ始めの局面では、帯の外に出やすくなります。")
+        s4["answer_note"] = f"答え合わせ: {mdj(hz['5']['end_date'])}と{mdj(hz['10']['end_date'])}の引けのあと（帯に入ったか・途中で{fmt_yen(hz['5']['deep_line'])}以下まで下げたか）。"
+    secs.append(s4)
+
+    # 段5
+    s5 = {"key": "stance", "title": "数週間の地合い", "lines": []}
+    sc = st.get("stance")
+    if not sc:
+        s5["lines"].append("今朝は、構えの材料が取れませんでした。")
+    else:
+        ax = sc.get("axes") or {}
+        parts = [f"{lab}{isgn(ax[k])}" for k, lab in (("trend", "トレンド"), ("risk", "短期リスク"), ("flow", "需給")) if isinstance(ax.get(k), int)]
+        s5["big"] = {"label": "機械の3軸の構え", "value": sc["jp"], "sub": f"合計{isgn(sc['total'])}" if isinstance(sc.get("total"), int) else ""}
+        s5["lines"].append(f"機械の3軸の構えは「{sc['jp']}」" + (f"（{'・'.join(parts)}）" if parts else "") + "。")
+    s5["lines"].append("数週間の地合いの目安です。今日1日の向きの見立てではないので、当日の○×には入れません。")
+    s5["lines"].append("検証では、この構えで今日1日の向きを当てる力は確かめられませんでした（構えと先物の向きが逆の朝に外れが集まっていた）。")
+    secs.append(s5)
+    return secs
+
+
+# ────────────────────────── 検査
+def _allowed_numbers(st, extra=()):
+    vals = set()
+
+    def walk(o):
+        if isinstance(o, bool):
+            return
+        if isinstance(o, (int, float)):
+            for v in (o, abs(o)):
+                vals.add(round(float(v), 0)); vals.add(round(float(v), 1)); vals.add(round(float(v), 2))
+                vals.add(float(f"{v:.1f}")); vals.add(float(f"{v:.2f}")); vals.add(float(f"{v:.0f}"))
+        elif isinstance(o, dict):
+            for v in o.values():
+                walk(v)
+        elif isinstance(o, (list, tuple)):
+            for v in o:
+                walk(v)
+        elif isinstance(o, str):
+            for m in re.findall(r"\d{4}-\d{2}-\d{2}", o):
+                y, mo, d = m.split("-")
+                vals.update({float(y), float(int(mo)), float(int(d))})
+    walk(st)
+    walk(list(extra))
+    # 文の決まりで使う定数（8割・5割・2倍・−3%・5段・営業日・年・60日・20日・30回・3つ・3軸・○段目）
+    vals.update(float(x) for x in (1, 2, 3, 4, 5, 8, 10, 20, 30, 45, 55, 60, 80, 81, 82, 2004, 2016, 2021, 11, 0.3, 100))
+    return vals
+
+
+def check_text(text, allowed):
+    """文1つの検査。理由（落とす理由）のリスト。空なら通る"""
+    why = []
+    for w in BANNED:
+        if w in text:
+            why.append(f"使わない言葉「{w}」")
+    for sent in re.split(r"(?<=。)", text):
+        if ASSERT_END.search(sent.strip()):
+            why.append(f"言い切り「{sent.strip()[-12:]}」")
+    if CODE.search(text):
+        why.append("銘柄コード")
+    plain = text
+    for w in NAMES_WITH_DIGITS:
+        plain = plain.replace(w, "")
+    for tok in NUM.findall(plain):
+        v = float(tok.replace(",", "").replace("−", "-").replace("+", ""))
+        if v not in allowed and abs(v) not in allowed:
+            why.append(f"next_stats に無い数字 {tok}")
+    return why
+
+
+def iter_texts(secs):
+    for s in secs:
+        for k in ("lines", "sectors"):
+            for i, t in enumerate(s.get(k, [])):
+                yield s, k, i, t
+        for k in ("empty", "more", "few", "note", "answer_note"):
+            if s.get(k):
+                yield s, k, None, s[k]
+        for it in s.get("items", []):
+            for k in ("move", "ratio", "what"):
+                if it.get(k):
+                    yield it, k, None, it[k]
+            for i, t in enumerate(it.get("related", [])):
+                yield it, "related", i, t
+        for r in s.get("rows", []):
+            for k in ("text", "band80", "band50", "deep_line", "end"):
+                yield r, k, None, r[k]
+            for i, t in enumerate(r.get("deep", [])):
+                yield r, "deep", i, t
+        if s.get("big"):
+            for k in ("value", "sub"):
+                if s["big"].get(k):
+                    yield s["big"], k, None, s["big"][k]
+
+
+def check_sections(secs, st):
+    allowed = _allowed_numbers(st)
+    bad = []
+    for obj, k, i, t in list(iter_texts(secs)):
+        why = check_text(t, allowed)
+        if why:
+            bad.append({"text": t, "why": why})
+    return bad
+
+
+def merge_answer(secs, st, ans):
+    """routine の段2の文（「何があったか」）を、検査に通ったものだけ載せる。
+    ans = {"three": [{"name": "銅", "what": "自分の言葉の1行", "url": "https://..."}]}
+    落とす: URL が無い・http でない・next_stats の手がかり（news_hints）に無い URL・使わない言葉・言い切り・数字の不一致"""
+    dropped = []
+    if not ans:
+        return dropped
+    hint_urls = {x["url"] for x in (st.get("news_hints") or {}).get("items", [])}
+    allowed = _allowed_numbers(st)
+    s2 = next(s for s in secs if s["key"] == "three")
+    by = {it["name"]: it for it in s2.get("items", [])}
+    for a in (ans.get("three") or [])[:3]:
+        it = by.get(a.get("name"))
+        what, url = (a.get("what") or "").strip(), (a.get("url") or "").strip()
+        why = []
+        if it is None:
+            why.append("今朝の動きに無い名前")
+        if not url.startswith("https://") and not url.startswith("http://"):
+            why.append("出どころの URL が無い")
+        elif hint_urls and url not in hint_urls:
+            why.append("prep が渡した URL ではない")
+        if not what:
+            why.append("文が空")
+        if len(what) > 90:
+            why.append("長すぎる（1行まで）")
+        why += check_text(what, allowed)
+        if why:
+            dropped.append({"name": a.get("name"), "what": what, "url": url, "why": why})
+            continue
+        it["what"], it["url"] = what, url
+    if any(it.get("what") for it in s2.get("items", [])):
+        s2["note"] = "「何があったか」は、出どころのリンクを付けられた文だけです。原因の言い切りではなく、時刻が重なった出来事です。"
+    return dropped
+
+
+# ────────────────────────── 答え合わせ（貯めるだけ）
+def update_log(log, st, sample=False):
+    """今朝の見立てを足し、5・10営業日が過ぎたものに答えを付ける。n225_recent（日付・始値・高値・安値・終値）を使う"""
+    items = {x["date"]: x for x in log.get("items", [])}
+    hz = st.get("horizon")
+    if hz:
+        e = {"date": st["date"], "start": hz["start"], "start_kind": hz["start_kind"], "sample": sample,
+             "fut_gap": (st.get("fut") or {}).get("gap"), "prev_close": st.get("prev_close")}
+        for h in ("5", "10"):
+            x = hz[h]
+            e[h] = {"end_date": x["end_date"], "lo80": x["lo80"], "hi80": x["hi80"], "lo50": x["lo50"], "hi50": x["hi50"],
+                    "deep_line": x["deep_line"], "deep_pct_prng": x["deep_prng"]["pct"],
+                    "deep_pct_vix": (x.get("deep_vix") or {}).get("pct")}
+        old = items.get(st["date"])
+        if old and not old.get("sample") and sample:
+            pass                      # 本番の記録を見本で上書きしない
+        else:
+            items[st["date"]] = e
+    bars = sorted(st.get("n225_recent", []))
+    for d, e in items.items():
+        ses = [b for b in bars if b[0] >= d]
+        if e.get("fut_gap") is not None and "day1" not in e and ses and ses[0][0] == d and e.get("prev_close"):
+            same = (ses[0][4] - e["prev_close"]) * e["fut_gap"] > 0
+            e["day1"] = {"close": ses[0][4], "same_dir": bool(same)}
+        for h in ("5", "10"):
+            x = e.get(h)
+            if not x or "result" in x:
+                continue
+            if len(ses) >= int(h) and ses[0][0] == d:
+                w = ses[:int(h)]
+                c = w[-1][4]; low = min(b[3] for b in w)
+                x["result"] = {"close": c, "close_date": w[-1][0], "in80": x["lo80"] <= c <= x["hi80"], "in50": x["lo50"] <= c <= x["hi50"],
+                               "low": low, "deep": low <= x["deep_line"]}
+    log["items"] = [items[k] for k in sorted(items)]
+    done = [x for x in log["items"] if not x.get("sample")]
+    summ = {}
+    for h in ("5", "10"):
+        r = [x[h]["result"] for x in done if x.get(h, {}).get("result")]
+        summ[h] = {"n": len(r), "in80": sum(1 for y in r if y["in80"]), "deep": sum(1 for y in r if y["deep"])}
+    d1 = [x["day1"] for x in done if x.get("day1")]
+    summ["day1"] = {"n": len(d1), "same": sum(1 for y in d1 if y["same_dir"])}
+    log["summary"] = summ
+    log["note"] = "AI朝刊の新しい形（試し）の答え合わせの控え。貯めるだけで、成績のページには出していない。sample=true は手元で作った見本で、集計に入れない"
+    return log
+
+
+def build(st, ans=None, sample=False):
+    secs = build_sections(st)
+    dropped = merge_answer(secs, st, ans)
+    bad = check_sections(secs, st)
+    if bad:
+        # 機械の文が検査に落ちるのは作りの誤り。落ちた行は消して出す（いまの朝刊とは無関係）
+        texts = {b["text"] for b in bad}
+        for s in secs:
+            for k in ("lines", "sectors"):
+                if k in s:
+                    s[k] = [t for t in s[k] if t not in texts]
+            for it in s.get("items", []):
+                if it.get("what") in texts:
+                    it["what"] = it["url"] = None
+    out = {"date": st["date"], "made_at": st.get("made_at"), "sample": sample,
+           "kind": "routine+machine" if any(it.get("what") for s in secs for it in s.get("items", [])) else "machine",
+           "live": st.get("live"), "prev_date": st.get("prev_date"), "missing": st.get("missing", []),
+           "sections": secs, "checks": {"dropped_answer": dropped, "dropped_lines": bad},
+           "news_hints": st.get("news_hints"), "tables_made": st.get("tables_made")}
+    if sample:
+        out["sample_note"] = "手元で作った見本（その朝より前の日足だけで作り直したもの。先物・米国は日足の最後の値）"
+    return out
+
+
+def write_docs(out, st, docs, sample=False):
+    docs = Path(docs)
+    (docs / "ai_next").mkdir(parents=True, exist_ok=True)
+    js = json.dumps(out, ensure_ascii=False, indent=1)
+    (docs / "ai_next" / f"{out['date']}.json").write_text(js, encoding="utf-8")
+    latest = docs / "ai_next.json"
+    cur = None
+    if latest.exists():
+        try:
+            cur = json.loads(latest.read_text(encoding="utf-8"))
+        except Exception:
+            cur = None
+    if cur is None or cur.get("date", "") <= out["date"] or cur.get("sample"):
+        latest.write_text(js, encoding="utf-8")
+    idx_p = docs / "ai_next" / "index.json"
+    idx = json.loads(idx_p.read_text(encoding="utf-8")) if idx_p.exists() else {"items": []}
+    items = {x["date"]: x for x in idx["items"]}
+    if not (sample and items.get(out["date"]) and not items[out["date"]].get("sample")):
+        items[out["date"]] = {"date": out["date"], "sample": sample, "kind": out["kind"], "made_at": out["made_at"]}
+    idx["items"] = sorted(items.values(), key=lambda x: x["date"], reverse=True)
+    idx_p.write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
+    log_p = docs / "ai_next_log.json"
+    log = json.loads(log_p.read_text(encoding="utf-8")) if log_p.exists() else {}
+    log_p.write_text(json.dumps(update_log(log, st, sample), ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def guard(now=None):
+    from jp_bizday import is_bizday
+    now = now or datetime.now(JST)
+    t = now.hour * 60 + now.minute
+    return is_bizday(now.date()) and 4 * 60 + 30 <= t <= 8 * 60 + 50
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("cmd", choices=["build", "guard"])
+    ap.add_argument("stats", nargs="?")
+    ap.add_argument("--docs", default="docs")
+    ap.add_argument("--answer")
+    ap.add_argument("--sample", action="store_true")
+    a = ap.parse_args()
+    if a.cmd == "guard":
+        ok = guard()
+        print("guard:", "OK（朝の時間内）" if ok else "時間外か休場日（新しい形は書かない）")
+        sys.exit(0 if ok else 3)
+    st = json.loads(Path(a.stats).read_text(encoding="utf-8"))
+    if "n225" in st.get("missing", []):
+        print("::warning::日経平均の日足が取れなかった（新しい形は書かない）")
+        sys.exit(1)
+    ans = None
+    if a.answer and Path(a.answer).exists():
+        try:
+            ans = json.loads(Path(a.answer).read_text(encoding="utf-8"))
+        except Exception as e:
+            print(f"::warning::ai_next_answer.json が読めない（{e}）。機械の版で出す")
+    out = build(st, ans, sample=a.sample)
+    write_docs(out, st, a.docs, sample=a.sample)
+    print(f"ai_next: {out['date']} kind={out['kind']} 欠け={out['missing']} 落とした行={len(out['checks']['dropped_lines'])} 落とした答え={len(out['checks']['dropped_answer'])}")
+
+
+if __name__ == "__main__":
+    main()
