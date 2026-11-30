@@ -1,0 +1,328 @@
+# -*- coding: utf-8 -*-
+"""AI朝刊の新しい形（試し・2026-12-01〜）の数字を作る。いまの朝刊とは別の出力（next_stats.json）。
+
+いまの朝刊（ai_analysis.py の inputs.txt・PROMPT.txt・ai_analysis.json）には何も書かない・読まない。
+数え方は検証（kaburadar/_検証_AI朝刊）と同じ。過去の割合は data/asakan_next/tables.json（asakan_next_tables.py が作る）。
+
+■ 朝6時の時点で確定している値だけを使う
+- 米国・先物・VIX・商品は「米国の日付 < 日本の日付」の最後の足。前営業日より古い足（米国の祝日明けなど）は使わない
+- ドル円・ビットコインは日足の締めが朝9時なので使わない（検証と同じ）
+- 日経平均の始値は寄り付きの値として使わない。起点は朝の先物（CME日経先物 NIY=F）の水準
+- 冬は VIX の確定が6時15分なので、6時05分の値は確定前（影響は小さい・検証の§1-1）
+
+使い方:
+  python morning_stats.py next_stats.json                 # 今朝（日本時間の今日）
+  python morning_stats.py next_stats.json --asof 2026-11-30   # 手元の見本（その朝より前の足だけを使う）
+  --news で GDELT の手がかりを取る（取れなければ空のまま。朝刊は止めない）
+"""
+import argparse
+import json
+import math
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+
+import pandas as pd
+
+HERE = Path(__file__).resolve().parent
+TABLES = HERE / "data" / "asakan_next" / "tables.json"
+JST = timezone(timedelta(hours=9))
+
+US_LAB = ["米国株（S&P500）−1%以下", "米国株（S&P500）±1%以内", "米国株（S&P500）+1%以上"]
+FG_LAB = ["先物−1%以下", "先物−1〜0%", "先物0〜+1%", "先物+1%以上"]
+STANCE_JP = {"attack": "強気", "lean_attack": "やや強気", "neutral": "中立", "lean_defense": "やや守り", "defense": "守り"}
+
+# GDELT の手がかりの語（値段が大きく動いたものに関係する語。英語の報道の見出しの集まりを数えるだけ）
+NEWS_KW = {"米10年金利": "Treasury yields", "S&P500": "Wall Street stocks", "ナスダック": "Nasdaq",
+           "ダウ": "Dow Jones", "SOX": "chip stocks", "VIX": "stock market selloff", "原油WTI": "oil prices",
+           "金": "gold prices", "銅": "copper prices", "米金融XLF": "bank stocks", "米地銀KRE": "regional banks",
+           "米エネルギーXLE": "energy stocks", "米ヘルスケアXLV": "healthcare stocks", "米ハイテクXLK": "tech stocks",
+           "米公益XLU": "utilities stocks", "米航空JETS": "airline stocks", "香港ハンセン(前日)": "Hang Seng",
+           "上海総合(前日)": "China stocks"}
+
+
+def prev_bizday(d):
+    from jp_bizday import is_bizday
+    cur = d
+    for _ in range(30):
+        cur -= timedelta(days=1)
+        if is_bizday(cur):
+            return cur
+    raise ValueError(d)
+
+
+def nth_bizday(d, n):
+    """d を1日目として n 日目の営業日"""
+    from jp_bizday import next_bizday
+    cur = d
+    for _ in range(n - 1):
+        cur = next_bizday(cur)
+    return cur
+
+
+def _flat(df):
+    if df is None or len(df) == 0:
+        return None
+    if isinstance(df.columns, pd.MultiIndex):
+        df.columns = df.columns.get_level_values(0)
+    idx = pd.to_datetime(df.index)
+    if getattr(idx, "tz", None) is not None:
+        idx = idx.tz_localize(None)
+    df = df.copy()
+    df.index = idx.normalize()
+    return df[~df.index.duplicated(keep="last")].sort_index()
+
+
+def daily(ticker, period, live):
+    """日足（Open/High/Low/Close）。今朝の実行なら最新日の終値の空欄を取引所の確定値で埋める（yf_latest）"""
+    import yfinance as yf
+    try:
+        df = _flat(yf.download(ticker, period=period, progress=False, auto_adjust=False, threads=False))
+    except Exception as e:
+        print(f"  {ticker}: 取得失敗 {e}", file=sys.stderr)
+        return None
+    if df is None:
+        return None
+    if live and len(df) and pd.isna(df["Close"].iloc[-1]):
+        try:
+            from yf_latest import fill_latest
+            c = fill_latest(ticker, df["Close"])
+            df.loc[c.index, "Close"] = c
+        except Exception as e:
+            print(f"  {ticker}: 最新日の補完に失敗 {e}", file=sys.stderr)
+    return df
+
+
+def before(df, D):
+    """日本の日付 D より前の行（米国の日付 < 日本の日付）"""
+    if df is None:
+        return None
+    z = df[df.index < pd.Timestamp(D)]
+    return z if len(z) else None
+
+
+def fut_intraday(D, prevJ):
+    """日足に先物の足が無い朝の代わり: 15分足の最後の値（前営業日の15時30分より後・D の朝6時30分まで）"""
+    import yfinance as yf
+    try:
+        h = yf.download("NIY=F", period="5d", interval="15m", progress=False, auto_adjust=False, threads=False)
+    except Exception:
+        return None
+    if h is None or len(h) == 0:
+        return None
+    if isinstance(h.columns, pd.MultiIndex):
+        h.columns = h.columns.get_level_values(0)
+    idx = pd.to_datetime(h.index)
+    if idx.tz is None:
+        idx = idx.tz_localize("UTC")
+    h.index = idx.tz_convert("Asia/Tokyo")
+    lo = pd.Timestamp(f"{prevJ} 15:30", tz="Asia/Tokyo")
+    hi = pd.Timestamp(f"{D} 06:30", tz="Asia/Tokyo")
+    z = h[(h.index > lo) & (h.index <= hi)]["Close"].dropna()
+    if not len(z):
+        return None
+    return float(z.iloc[-1]), z.index[-1].strftime("%Y-%m-%d %H:%M")
+
+
+def gdelt_hints(movers, D, prevJ, timeout=40):
+    """GDELT DOC 2.0 で、前日の夕方〜当日の朝の英語の記事を少数（1回だけ。429・時間切れなら空）。
+    見出しの文は持たない（URL・ドメイン・時刻・手がかりの語だけ）"""
+    kws = [NEWS_KW[m["name"]] for m in movers if m["name"] in NEWS_KW][:3]
+    if not kws:
+        return {"tried": False, "items": [], "note": "大きく動いたものが無いので取らない"}
+    q = "(" + " OR ".join(f'"{k}"' for k in kws) + ") sourcelang:english"
+    st = (datetime.combine(prevJ, datetime.min.time()) + timedelta(hours=18) - timedelta(hours=9)).strftime("%Y%m%d%H%M%S")
+    en = (datetime.combine(D, datetime.min.time()) + timedelta(hours=6) - timedelta(hours=9)).strftime("%Y%m%d%H%M%S")
+    url = ("https://api.gdeltproject.org/api/v2/doc/doc?" + urllib.parse.urlencode(
+        {"query": q, "mode": "artlist", "maxrecords": "8", "format": "json", "startdatetime": st, "enddatetime": en, "sort": "hybridrel"}))
+    for attempt in range(2):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "kaburadar-morning/1.0"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                txt = r.read().decode("utf-8", "replace")
+            js = json.loads(txt) if txt.strip().startswith("{") else {}
+            items = []
+            for a in (js.get("articles") or [])[:8]:
+                u = a.get("url") or ""
+                if not u.startswith("http"):
+                    continue
+                items.append({"url": u, "domain": a.get("domain") or urllib.parse.urlparse(u).netloc,
+                              "seen": a.get("seendate"), "kw": next((k for k in kws if k.split()[0].lower() in (a.get("title") or "").lower()), kws[0])})
+            return {"tried": True, "items": items, "query": q, "note": "" if items else "記事が返らなかった"}
+        except urllib.error.HTTPError as e:
+            if e.code == 429 and attempt == 0:
+                time.sleep(20)
+                continue
+            return {"tried": True, "items": [], "note": f"GDELT の返事が {e.code}（この朝はニュース無しで出す）"}
+        except Exception as e:
+            if attempt == 0:
+                time.sleep(20)
+                continue
+            return {"tried": True, "items": [], "note": f"GDELT が返事をしなかった（{type(e).__name__}）"}
+    return {"tried": True, "items": [], "note": "GDELT が返事をしなかった"}
+
+
+def pct(k, n):
+    return round(k / n * 100) if n else None
+
+
+def build(D, live, news=False, score3_path=None):
+    T = json.loads(TABLES.read_text(encoding="utf-8"))
+    prevJ = prev_bizday(D)
+    st = {"date": D.isoformat(), "prev_date": prevJ.isoformat(), "live": live,
+          "made_at": datetime.now(JST).strftime("%Y-%m-%d %H:%M"), "missing": [],
+          "tables_made": T["made"]}
+
+    # ── 日経平均の日足（前日終値・前20日の値幅・答え合わせ用の直近の足）
+    n = before(daily("^N225", "6mo", live), D)
+    if n is None or len(n) < 21:
+        st["missing"].append("n225")
+        return st
+    n = n.dropna(subset=["Close"])
+    pC = float(n["Close"].iloc[-1]); pC_d = n.index[-1].date()
+    st["prev_close"] = round(pC, 2); st["prev_close_date"] = pC_d.isoformat()
+    if pC_d != prevJ:
+        st["missing"].append("n225_prev")      # 前営業日の終値が取れていない（古い値で書かない）
+    ok = n.dropna(subset=["Open", "High", "Low"])
+    ok = ok[(ok.Open > 0) & (ok.High > ok.Low)]
+    rng = ((ok.High - ok.Low) / ok.Open * 100).tail(20)
+    prng20 = float(rng.mean())
+    st["prng20"] = round(prng20, 3)
+    st["n225_recent"] = [[i.date().isoformat(), round(float(r.Open), 2), round(float(r.High), 2), round(float(r.Low), 2), round(float(r.Close), 2)]
+                         for i, r in ok.tail(15).iterrows()]
+
+    # ── 段1: 朝の先物
+    fut = None
+    if "n225_prev" not in st["missing"]:
+        f = before(daily("NIY=F", "1mo", live), D)
+        if f is not None:
+            f = f.dropna(subset=["Close"])
+            if len(f) and f.index[-1].date() >= prevJ:
+                fut = (float(f["Close"].iloc[-1]), f.index[-1].date().isoformat(), "CME日経先物（円建て・日足の最後の値）")
+        if fut is None and live:
+            x = fut_intraday(D, prevJ)
+            if x:
+                fut = (x[0], x[1], "CME日経先物（円建て・15分足の最後の値）")
+    if fut is None:
+        st["missing"].append("fut")
+    else:
+        g = (fut[0] / pC - 1) * 100
+        st["fut"] = {"value": round(fut[0]), "date": fut[1], "source": fut[2], "gap": round(g, 2)}
+        a = abs(g)
+        cell = next(c for c in T["gap"] if c["lo"] <= a < c["hi"])
+        st["gap_stat"] = {"lo": cell["lo"], "hi": cell["hi"], "n": cell["n"], "same": cell["same"], "pct": pct(cell["same"], cell["n"]),
+                          "period_from": T["period"][:4]}
+
+    # ── 夜の動き（ふだんの何倍か = その夜の動き ÷ その前の60日の動きの大きさの平均。b3 と同じ）
+    night = []
+    raw = {}
+    for v in T["night"]:
+        df = before(daily(v["ticker"], "8mo", live), D)
+        if df is None:
+            continue
+        s = df["Close"].dropna()
+        raw[v["name"]] = s
+        if len(s) < 62:
+            continue
+        ch = s.diff() if v["chg"] == "diff" else s.pct_change() * 100
+        norm = ch.abs().rolling(60).mean().shift(1)
+        last_d = s.index[-1].date()
+        # 米国の日付が前営業日より古い（祝日で動いていない）ものは使わない。香港・上海は前日の値（c2 と同じ）
+        if last_d < prevJ and not v["name"].startswith(("香港", "上海")):
+            continue
+        r = float(ch.iloc[-1] / norm.iloc[-1]) if norm.iloc[-1] else float("nan")
+        if math.isnan(r):
+            continue
+        night.append({"name": v["name"], "date": last_d.isoformat(), "value": round(float(ch.iloc[-1]), 2), "unit": v["unit"],
+                      "ratio": round(r, 2), "level": round(float(s.iloc[-1]), 2)})
+    st["night"] = night
+    movers = sorted([x for x in night if abs(x["ratio"]) >= 2], key=lambda x: -abs(x["ratio"]))
+    for m in movers:
+        m["sectors"] = T["sector"].get(f"{m['name']}|{1 if m['value'] > 0 else -1}", [])
+    st["movers_all"] = len(movers)
+    st["movers"] = movers[:3]
+    if not night:
+        st["missing"].append("night")
+
+    # ── 段3: 寄ったあと（米国3段 × 先物4段の箱）
+    spx = next((x for x in night if x["name"] == "S&P500"), None)
+    if spx is None:
+        st["missing"].append("spx")
+    if fut is not None and spx is not None:
+        ue, fe = T["box"]["us_edges"], T["box"]["fg_edges"]
+        ui = int(pd.cut([spx["value"]], ue, labels=False)[0]); fi = int(pd.cut([st["fut"]["gap"]], fe, labels=False)[0])
+        c = next(c for c in T["box"]["cells"] if c["us"] == ui and c["fg"] == fi)
+        st["box"] = {"us": US_LAB[ui], "fg": FG_LAB[fi], "spx": spx["value"], "n": c["n"], "up": c["up"], "pct": pct(c["up"], c["n"]),
+                     "med": c["med"], "n_e": c["n_e"], "up_e": c["up_e"], "pct_e": pct(c["up_e"], c["n_e"])}
+
+    # ── 段4: 2週間の見立て（帯 = 起点 ×（1 + 前20日の値幅 × √h × k）。深い下げ = 前20日の値幅の段・VIX の段で分けた過去の割合）
+    vix = next((x for x in night if x["name"] == "VIX"), None)
+    H = T["horizon"]
+    if fut is not None:
+        start, kind = float(fut[0]), "朝の先物の水準"
+    else:
+        start, kind = pC, "前日の終値（先物が取れなかったため）"
+    hz = {"start": round(start), "start_kind": kind, "prng20": round(prng20, 2), "vix": vix["level"] if vix else None}
+    qi = sum(prng20 > c for c in H["prng20_cuts"])
+    hz["prng20_q"] = qi + 1
+    vi = None if vix is None else sum(vix["level"] >= c for c in H["vix_cuts"])
+    VLAB = ["15未満", "15〜20", "20〜30", "30以上"]
+    for h in (5, 10):
+        k = H["band"][str(h)]
+        sig = prng20 * math.sqrt(h)
+        b = {"lo80": round(start * (1 + sig * k["10"] / 100)), "hi80": round(start * (1 + sig * k["90"] / 100)),
+             "lo50": round(start * (1 + sig * k["25"] / 100)), "hi50": round(start * (1 + sig * k["75"] / 100)),
+             "end_date": nth_bizday(D, h).isoformat(), "deep_line": round(start * 0.97)}
+        dp = H["deep"][str(h)]
+        pq = dp["prng20"][qi]
+        b["deep_prng"] = {"q": qi + 1, "n": pq["n"], "k": pq["deep3"], "pct": pct(pq["deep3"], pq["n"])}
+        if vi is not None:
+            pv = dp["vix"][vi]
+            b["deep_vix"] = {"bin": VLAB[vi], "n": pv["n"], "k": pv["deep3"], "pct": pct(pv["deep3"], pv["n"])}
+        b["deep_all"] = {"n": dp["all"]["n"], "k": dp["all"]["deep3"], "pct": pct(dp["all"]["deep3"], dp["all"]["n"])}
+        hz[str(h)] = b
+    hz["period"] = H["period"]
+    st["horizon"] = hz
+
+    # ── 段5: 数週間の地合い（機械の3軸の構え。いまの朝刊の prep が作った docs/score3.json を読むだけ）
+    s3 = None
+    if score3_path and Path(score3_path).exists():
+        try:
+            s3 = json.loads(Path(score3_path).read_text(encoding="utf-8"))
+        except Exception:
+            s3 = None
+    s3_day = (s3 or {}).get("updated", "")[:10] or (s3 or {}).get("d", "")
+    if s3 and s3_day != D.isoformat():
+        s3 = None              # 今朝の score3.py が失敗して古い値が残っているときは使わない
+    if s3 and s3.get("stance"):
+        st["stance"] = {"key": s3["stance"], "jp": STANCE_JP.get(s3["stance"], s3["stance"]), "total": s3.get("total"),
+                        "axes": {a.get("key"): a.get("score") for a in s3.get("axes", [])} if s3.get("axes") else
+                        {k: s3.get(k) for k in ("trend", "risk", "flow")},
+                        "trade_date": s3.get("trade_date")}
+    else:
+        st["missing"].append("stance")
+
+    if news:
+        st["news_hints"] = gdelt_hints(movers[:3], D, prevJ)
+    return st
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out")
+    ap.add_argument("--asof")
+    ap.add_argument("--news", action="store_true")
+    ap.add_argument("--score3", default=str(HERE / "docs" / "score3.json"))
+    a = ap.parse_args()
+    live = a.asof is None
+    D = date.fromisoformat(a.asof) if a.asof else datetime.now(JST).date()
+    st = build(D, live, news=a.news, score3_path=a.score3)
+    Path(a.out).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"next_stats: {D} 欠け={st['missing']} 夜の動き{len(st.get('night', []))}個・2倍以上{st.get('movers_all', 0)}個")
+
+
+if __name__ == "__main__":
+    main()
