@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-01",
+   "issue": 37,
+   "title": "60,000円台を保てるかが分かれ目の朝",
+   "stance": "defense",
+   "machine": "defense",
+   "first": "今日も守りを固める構え。",
+   "watch": "9:00の寄りは60,070円近辺の想定で、60,000円台を保てば戻りが続く形、割り込めば昨日の+2.3%の反動と読みます。",
+   "chars": 1873,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-11-30",
    "issue": 36,
    "title": "米株高の翌朝、59,000円に届くか",
@@ -782,5 +802,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-11-30T06:18:28+09:00"
+ "updated": "2026-12-01T06:19:10+09:00"
 }
