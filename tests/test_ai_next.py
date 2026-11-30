@@ -6,13 +6,14 @@ python -X utf8 tests/test_ai_next.py
   2. 先物が取れない朝（米国の祝日明け）: 段1・段3は「取れませんでした」、段4は前日の終値を起点に
   3. 大きく動いたものが無い朝: 段2は水増ししない
   4. 検査: 使わない言葉・言い切り・銘柄コード・next_stats に無い数字
-  5. routine の段2の文: URL が無い・手がかりに無い URL・使わない言葉は落とし、通ったものだけ載せる
+  5. routine の段2の文: URL（https・禁止のドメイン・開けるか）・使わない言葉・言い切り・銘柄・routine の数字・長さ・番号・日付で落とし、通ったものだけ載せる
   6. 書き出し: docs/ai_next* だけを書く（いまの朝刊の ai_analysis.json などは作らない・触らない）。見本は本番を上書きしない
   7. 答え合わせ: 5・10営業日が過ぎた見立てに「帯に入ったか」「深い下げ」を付ける
   8. 時刻の見張り: 営業日の 4:30〜8:50 だけ
   9. workflow: 新しい手順は最後にあり、すべて continue-on-error・if: always()（いまの朝刊の手順より前に無い）
 """
 import copy
+import re
 import json
 import sys
 import tempfile
@@ -118,23 +119,58 @@ ok(A.check_text("先物は59,999円でした。", al), "next_stats に無い数�
 ok(not A.check_text("先物は58,970円でした。", al), "next_stats にある数字は通す")
 ok(not A.check_text("S&P500が+1.6%の朝でした。", al), "名前の中の数字（S&P500）は数えない")
 
-# 5. routine の段2の文
+# 5. routine の段2の文（ニュース3つ・別の routine が ai-next/日付 に push する ai_next_answer.json）
 b = copy.deepcopy(BASE)
-ans = {"three": [
-    {"name": "銅", "what": "南米の鉱山の操業停止の報道と時刻が重なります。", "url": "https://example.org/a"},
-    {"name": "米10年金利", "what": "雇用の指標の発表のあとに動きました。", "url": ""},
-    {"name": "香港ハンセン(前日)", "what": "景気対策の発表と時刻が重なります。", "url": "https://other.example/x"},
+ans = {"date": "2026-11-30", "three": [
+    {"ref": 1, "what": "南米の大きな鉱山が操業を止めたと報じられている。", "urls": ["https://www.example-news.com/a", "https://x.com/someone/status/1"]},
+    {"ref": 2, "what": "米国の雇用の指標が発表された。", "urls": []},
+    {"ref": 3, "what": "中国が景気対策を発表した。", "urls": ["http://www.example-news.com/b"]},
 ]}
 o6 = A.build(b, ans)
-items = {it["name"]: it for it in o6["sections"][1]["items"]}
-ok(items["銅"]["what"] and items["銅"]["url"] == "https://example.org/a", "URL つきの文は載る")
-ok(items["米10年金利"]["what"] is None, "URL の無い文は落とす")
-ok(items["香港ハンセン(前日)"]["what"] is None, "手がかりに無い URL は落とす")
+its = o6["sections"][1]["items"]
+ok(its[0]["what"] and its[0]["urls"] == ["https://www.example-news.com/a"] and its[0]["url"] == "https://www.example-news.com/a",
+   "URL つきの文は載る（禁止のドメインの URL だけ外す）")
+ok(any("x.com" in w for w in o6["checks"]["warn"]), "外した URL は注意に残す")
+ok(its[1]["what"] is None, "URL の無い文は落とす")
+ok(its[2]["what"] is None, "https でない URL の文は落とす")
 ok(len(o6["checks"]["dropped_answer"]) == 2 and o6["kind"] == "routine+machine", "落とした数と種類")
-o7 = A.build(copy.deepcopy(BASE), {"three": [{"name": "銅", "what": "非鉄金属は買いのチャンスです。", "url": "https://example.org/a"}]})
-ok(o7["sections"][1]["items"][0]["what"] is None and o7["kind"] == "machine", "使わない言葉の文は落とし、機械の版に戻る")
-o8 = A.build(copy.deepcopy(BASE), {"three": [{"name": "銅", "what": "銅は3.9%上げた。", "url": "https://example.org/a"}]})
-ok(o8["sections"][1]["items"][0]["what"] is None, "next_stats に無い数字の文は落とす")
+ok("ふだんの2.7倍" == its[0]["ratio"] and its[0]["related"][0].startswith("非鉄金属"), "数字は next_stats から（routine は書かない）")
+
+
+def one(what, urls=("https://www.example-news.com/a",), ref=1, reach=None, date="2026-11-30"):
+    o = A.build(copy.deepcopy(BASE), {"date": date, "three": [{"ref": ref, "what": what, "urls": list(urls)}]}, reach=reach)
+    return o["sections"][1]["items"][0]["what"], o
+
+
+ok(one("非鉄金属は買いのチャンスと報じられている。")[0] is None, "使わない言葉の文は落とす")
+ok(one("銅の値段は明日も上がる。")[0] is None, "言い切りは落とす")
+ok(one("住友金属鉱山（5713）の増産が報じられている。")[0] is None, "銘柄コードは落とす")
+ok(one("銅は3.9%上げたと報じられている。")[0] is None, "routine が書いた数字は落とす")
+ok(one("ＦＲＢ高官が２回の利下げに触れた。")[0] is None, "全角の数字も落とす")
+ok(one("11月28日に南米の鉱山が操業を止めたと報じられている。")[0] is not None, "月日は書いてよい")
+ok(one("あ" * 71)[0] is None and one("あ" * 60 + "と報じられている。")[0] is not None, "長さの上限（70字）")
+ok(one("鉱山の操業停止が報じられている。", urls=["https://news.google.com/x"])[0] is None, "転載の集まりは出どころにしない")
+ok(one("鉱山の操業停止が報じられている。", urls=["https://kabu-matome.example.jp/x"])[0] is None, "まとめのドメインは落とす")
+ok(one("鉱山の操業停止が報じられている。", ref=9)[0] is None and one("鉱山の操業停止が報じられている。", ref=True)[0] is None, "番号に無い ref は落とす")
+ok(one("鉱山の操業停止が報じられている。", date="2026-11-27")[0] is None, "日付の違う答えは使わない")
+reach = {"https://www.example-news.com/a": {"ok": False, "code": 404}}
+ok(one("鉱山の操業停止が報じられている。", reach=reach)[0] is None, "開けない URL（404）は落とす")
+reach = {"https://www.example-news.com/a": {"ok": True, "code": 403}}
+ok(one("鉱山の操業停止が報じられている。", reach=reach)[0] is not None, "開ける URL は通す")
+o9 = A.build(copy.deepcopy(BASE), {"date": "2026-11-30", "three": [
+    {"ref": 1, "what": "鉱山の操業停止が報じられている。", "urls": ["https://same.example.com/a"]},
+    {"ref": 1, "what": "別の記事で同じ話が報じられている。", "urls": ["https://same.example.com/b"]},
+    {"ref": 2, "what": "米国債の入札が低調だったと報じられている。", "urls": ["https://same.example.com/c"]},
+    {"ref": 3, "what": "四つ目は読まない。", "urls": ["https://same.example.com/d"]}]})
+ok(sum(1 for it in o9["sections"][1]["items"] if it["what"]) == 2, "同じ番号の2つ目は落とす・3つまでしか読まない")
+ok(any("同じドメインばかり" in w for w in o9["checks"]["warn"]), "同じドメインばかりは注意だけ")
+ok(A.denied("https://www.reuters.com/x") is None and A.denied("https://m.facebook.com/x") == "facebook.com"
+   and A.denied("https://www.boj.or.jp/x") is None, "禁止の一覧の当たり方")
+ok(A.answer_urls(ans) == ["https://www.example-news.com/a"], "確かめに行く URL は https で禁止のドメインでないものだけ")
+p = A.next_prompt(BASE)
+ok("1. 銅: +3.5%（ふだんの2.7倍" in p and "2026-11-27 の日本時間16時ごろ" in p and '"ref": 1' in p, "NEXT_PROMPT の材料")
+b0 = copy.deepcopy(BASE); b0["movers"] = []
+ok("今朝は検索しない" in A.next_prompt(b0), "動きの無い朝は検索しない")
 
 # 6. 書き出し
 with tempfile.TemporaryDirectory() as td:
@@ -181,10 +217,10 @@ try:
     names = [s["name"] for s in steps]
     k = names.index("Push prompt branch")
     nx = [s for s in steps if s["name"].startswith("Next form")]
-    ok(len(nx) == 3 and all(names.index(s["name"]) > k for s in nx), "新しい手順はいまの朝刊の手順のあと")
+    ok(len(nx) == 4 and all(names.index(s["name"]) > k for s in nx), "新しい手順はいまの朝刊の手順のあと")
     ok(all(s.get("continue-on-error") is True and "always()" in str(s.get("if", "")) for s in nx), "新しい手順は失敗しても job を落とさない")
-    ok(names[-3:] == [s["name"] for s in nx], "新しい手順は最後")
-    ok(all("ai_analysis.json" not in str(s.get("run", "")) and "PROMPT.txt" not in str(s.get("run", "")) and "inputs.txt" not in str(s.get("run", ""))
+    ok(names[-len(nx):] == [s["name"] for s in nx], "新しい手順は最後")
+    ok(all("ai_analysis.json" not in str(s.get("run", "")) and not re.search(r"(?<!NEXT_)PROMPT\.txt", str(s.get("run", ""))) and "inputs.txt" not in str(s.get("run", ""))
            for s in nx), "新しい手順はいまの朝刊のファイルに触らない")
 except ImportError:
     print("（yaml が無いので workflow の確かめは飛ばした）")
