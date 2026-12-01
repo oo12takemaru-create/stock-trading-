@@ -12,6 +12,16 @@ name: AI Next Ingest (news routine → docs/ai_next)
 #     いまの朝刊（ai_analysis.json・ai-morning-ingest.yml）とは別の concurrency で、互いに待たない
 #   - ai-next/日付 は消さない（routine の重複防止に使う）。7日より古いものは prep が消す
 #   新しい cron は無い（push と手動だけ）。
+#
+# ■ 2026-12-01 朝: routine の push で、ここが1回も起動しなかった
+#   GitHub は「push されたコミットの木にある workflow の定義」で起動を決める。12/1 の routine は、workflow の
+#   ファイルを含まない親なしのコミット（ai-next-prompt/日付）の上に答えを積んだので、起動しなかった（統括が手で動かして成功）。
+#   直し（2つ重ね。二重に走っても同じ結果: ai_next.py が answer_sha で「同じ答えは取り込み済み」と書き直さない）:
+#   (a) routine の指示文 v2: 答えを origin/main の上に積んで push する（いまの朝刊の routine と同じ形。
+#       いまの朝刊は ai-prompt/日付＝main＋3ファイルの上に積んで ai-morning/日付 に push し、毎朝その push で ingest が起動している）
+#   (b) 拾い直し: pipeline-morning.yml（7:00 JST・Cloudflare の Worker から workflow_dispatch）の別の job が、
+#       今日の ai-next/日付 があれば、ここを workflow_dispatch（branch つき）で起こす。GITHUB_TOKEN の workflow_dispatch は起動する
+#       （GitHub の決まりで、GITHUB_TOKEN のイベントのうち workflow_dispatch・repository_dispatch だけは新しい実行を作る）
 on:
   push:
     branches: ['ai-next/**']

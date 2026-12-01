@@ -165,11 +165,71 @@ def gdelt_hints(movers, D, prevJ, timeout=40):
     return {"tried": True, "items": [], "note": "GDELT が返事をしなかった"}
 
 
+def day_context(D, prevJ, docs, n225_chg=None):
+    """2026-12-01 夜〜 ニュース3つの routine への材料（NEXT_PROMPT.txt に書くだけ。文には機械が使わない）。
+    prep がもう持っている公開 JSON だけを読む（ネットに出ない）。読めないものは入れないだけで、止めない。
+      events: docs/event_score.json の schedule（日銀・FOMC・米CPI・米雇用統計・SQ など）を
+              夜の窓（前営業日の日本時間16時〜今日の6時）・今日・この先1週間に分ける
+      kessan: docs/kessan.json の今日の決算の予定（社数・大きな会社の名前）
+      jp_prev: 前営業日の日本株（日経平均の騰落・docs/sector_moves.json の 1306 と業種の上位・docs/stophigh.json のストップ高の数）。
+               対象日が前営業日でないものは使わない"""
+    docs = Path(docs)
+    out = {}
+
+    def rd(name):
+        try:
+            return json.loads((docs / name).read_text(encoding="utf-8"))
+        except Exception:
+            return None
+    Ds, Ps = D.isoformat(), prevJ.isoformat()
+    lo, hi = f"{Ps}T16:00", f"{Ds}T06:00"
+    wk = (D + timedelta(days=7)).isoformat()
+    es = rd("event_score.json")
+    if es and es.get("schedule"):
+        ev = {"night": [], "today": [], "week": []}
+        for x in es["schedule"]:
+            iso = (x.get("iso") or "")[:16]
+            row = {"d": x.get("d"), "time": x.get("time", ""), "t": x.get("t", ""), "k": x.get("k")}
+            if lo <= iso <= hi:
+                ev["night"].append(row)
+            elif x.get("d") == Ds:
+                ev["today"].append(row)
+            elif Ds < (x.get("d") or "") <= wk:
+                ev["week"].append(row)
+        ev["week"] = ev["week"][:6]
+        out["events"] = ev
+    ks = rd("kessan.json")
+    if ks and ks.get("days"):
+        day = next((x for x in ks["days"] if x.get("d") == Ds), None)
+        if day is not None:
+            out["kessan"] = {"n": day.get("n", 0), "major": day.get("major", 0),
+                             "major_names": [i.get("n") for i in day.get("items", []) if i.get("maj")][:6]}
+    jp = {"date": Ps}
+    if n225_chg is not None:
+        jp["n225"] = n225_chg
+    sm = rd("sector_moves.json")
+    if sm and (sm.get("dates") or [None])[-1] == Ps:
+        try:
+            jp["topix_etf"] = sm["mkt"]["etf"][-1]
+            secs = sorted(({"s": i["s"], "v": i["w"][-1]} for i in sm["items"] if i.get("w")), key=lambda x: -x["v"])
+            jp["up"] = [x for x in secs[:3] if x["v"] > 0]
+            jp["down"] = [x for x in secs[::-1][:3] if x["v"] < 0]
+        except Exception:
+            pass
+    sh = rd("stophigh.json")
+    if sh and isinstance(sh.get("days"), dict) and Ps in sh["days"]:
+        jp["stop_high"] = sh["days"][Ps].get("close_high", 0)
+        jp["stop_low"] = sh["days"][Ps].get("close_low", 0)
+    if len(jp) > 1:
+        out["jp_prev"] = jp
+    return out
+
+
 def pct(k, n):
     return round(k / n * 100) if n else None
 
 
-def build(D, live, news=False, score3_path=None):
+def build(D, live, news=False, score3_path=None, docs_dir=None):
     T = json.loads(TABLES.read_text(encoding="utf-8"))
     prevJ = prev_bizday(D)
     st = {"date": D.isoformat(), "prev_date": prevJ.isoformat(), "live": live,
@@ -307,6 +367,13 @@ def build(D, live, news=False, score3_path=None):
 
     if news:
         st["news_hints"] = gdelt_hints(movers[:3], D, prevJ)
+    # ニュース3つの routine への材料（今日の予定・前日の日本株）。失敗しても新しい形は止めない
+    try:
+        cl = n["Close"]
+        chg = round(float(cl.iloc[-1] / cl.iloc[-2] - 1) * 100, 2) if len(cl) >= 2 and pC_d == prevJ else None
+        st["context"] = day_context(D, prevJ, docs_dir or (HERE / "docs"), chg)
+    except Exception as e:
+        print(f"  材料（予定・前日の日本株）が作れなかった: {e}", file=sys.stderr)
     return st
 
 
@@ -316,10 +383,11 @@ def main():
     ap.add_argument("--asof")
     ap.add_argument("--news", action="store_true")
     ap.add_argument("--score3", default=str(HERE / "docs" / "score3.json"))
+    ap.add_argument("--docs", default=str(HERE / "docs"), help="予定・前日の日本株の材料を読む公開 JSON の場所")
     a = ap.parse_args()
     live = a.asof is None
     D = date.fromisoformat(a.asof) if a.asof else datetime.now(JST).date()
-    st = build(D, live, news=a.news, score3_path=a.score3)
+    st = build(D, live, news=a.news, score3_path=a.score3, docs_dir=a.docs)
     Path(a.out).write_text(json.dumps(st, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"next_stats: {D} 欠け={st['missing']} 夜の動き{len(st.get('night', []))}個・2倍以上{st.get('movers_all', 0)}個")
 
