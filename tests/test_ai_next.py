@@ -355,8 +355,32 @@ try:
         cx2 = MS.day_context(_d(2026, 12, 2), _d(2026, 12, 1), dd)
         ok("jp_prev" not in cx2, "対象日が前営業日でない JSON は使わない")
         ok(MS.day_context(_d(2026, 12, 1), _d(2026, 11, 30), dd / "nothing") == {}, "JSON が無くても止まらない")
+    # 12. 朝の先物（pick_fut）: 15分足・朝6時05分までに閉じた足・米国の最後の取引日の足・前日終値との取り違え
+    import pandas as pd
+    J = "Asia/Tokyo"
+
+    def bars(rows):
+        return pd.Series([v for _, v in rows], index=pd.DatetimeIndex([pd.Timestamp(t, tz=J) for t, _ in rows]))
+    h = bars([("2026-11-30 15:00", 60070.0), ("2026-12-01 05:30", 59960.0), ("2026-12-01 05:45", 59955.0), ("2026-12-01 06:00", 59970.0)])
+    x, why = MS.pick_fut(h, _d(2026, 12, 1), _d(2026, 11, 30), 60070.75)
+    ok(x and x["value"] == 59955.0 and x["time"] == "2026-12-01 06:00" and x["bar_ct"] == "2026-11-30 15:00",
+       f"6時05分までに閉じた最後の15分足（12/1 の朝は 59,955円）{x} {why}")
+    x, why = MS.pick_fut(bars([("2026-11-30 15:00", 60070.0)]), _d(2026, 12, 1), _d(2026, 11, 30), 60070.75)
+    ok(x is None and "古い" in why, f"前日15時の足（夜の値が無い）は使わない {why}")
+    x, why = MS.pick_fut(bars([("2026-12-01 05:45", 60070.0)]), _d(2026, 12, 1), _d(2026, 11, 30), 60070.75)
+    ok(x is None and "取り違え" in why, f"前日の日経平均の終値と同じ値は使わない {why}")
+    x, why = MS.pick_fut(bars([("2026-11-26 13:45", 57500.0)]), _d(2026, 11, 27), _d(2026, 11, 26), 57499.16)
+    ok(x is None and "古い" in why, "米国の祝日（感謝祭）で、前の取引日の足しか無い朝は使わない")
+    x, why = MS.pick_fut(bars([("2026-11-28 02:45", 58995.0)]), _d(2026, 11, 30), _d(2026, 11, 27), 58711.11)
+    ok(x and x["value"] == 58995.0, f"月曜の朝は金曜（米国）の短縮取引の最後の足 {why}")
+    x, why = MS.pick_fut(bars([("2026-07-01 05:45", 40000.0)]), _d(2026, 7, 1), _d(2026, 6, 30), 39000.0)
+    ok(x and x["bar_ct"] == "2026-06-30 16:00", f"夏時間: 6時の足はシカゴの16時 {x} {why}")
+    ok(MS.pick_fut(None, _d(2026, 12, 1), _d(2026, 11, 30), 1.0)[0] is None, "15分足が取れなければ使わない")
+    ok(MS.pick_fut(bars([("2026-12-01 06:00", 59970.0)]), _d(2026, 12, 1), _d(2026, 11, 30), 1.0)[0] is None, "6時05分より後に閉じる足は使わない")
+    src = (ROOT / "morning_stats.py").read_text(encoding="utf-8")
+    ok("CME日経先物（円建て・日足の最後の値）" not in src, "本番の朝に日足の終値を先物として使わない")
 except ImportError as e:
-    print(f"（{e} が無いので day_context の確かめは飛ばした）")
+    print(f"（{e} が無いので day_context・先物の確かめは飛ばした）")
 
 print("NG" if NG else "OK", f"(不一致 {NG})")
 sys.exit(1 if NG else 0)
