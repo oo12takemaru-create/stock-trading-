@@ -1,16 +1,16 @@
 {
  "v": 1,
  "date": "2026-12-02",
- "made_at": "2026-12-02 05:37",
+ "made_at": "2026-12-02 06:07",
  "sample": false,
  "missing": [],
  "tables_made": "2026-12-01",
  "inputs": {
-  "tc": -5.0,
+  "tc": -4.0,
   "treg": "BEARISH",
   "treg_jp": "弱気",
   "thermo_date": "2026-12-01",
-  "vix": 19.31,
+  "vix": 19.36,
   "norm": 1.676,
   "prng20": 2.574,
   "prng5": 2.033,
@@ -23,7 +23,7 @@
   "norm_pct": 1.68,
   "thr_pct": 2.51,
   "thr_yen": 1540,
-  "base": 61215,
+  "base": 61190,
   "base_kind": "朝の先物の水準",
   "stage_cuts": [
    0.8,
@@ -46,8 +46,8 @@
    "stage_i": 1,
    "stage": "ふつう",
    "exp_rng": 1.94,
-   "t_lo": -7,
-   "t_hi": -3,
+   "t_lo": -6,
+   "t_hi": -2,
    "events": [],
    "this_week": true
   },
@@ -59,21 +59,21 @@
    "stage_i": 1,
    "stage": "ふつう",
    "exp_rng": 1.97,
-   "t_lo": -8,
-   "t_hi": -1,
+   "t_lo": -7,
+   "t_hi": 0,
    "events": [],
    "this_week": true
   },
   {
    "d": "2026-12-04",
    "wd": "金",
-   "p": 0.258,
+   "p": 0.257,
    "ratio": 1.18,
    "stage_i": 1,
    "stage": "ふつう",
    "exp_rng": 1.98,
-   "t_lo": -8,
-   "t_hi": 0,
+   "t_lo": -7,
+   "t_hi": 1,
    "events": [],
    "this_week": true
   },
@@ -85,8 +85,8 @@
    "stage_i": 1,
    "stage": "ふつう",
    "exp_rng": 1.99,
-   "t_lo": -9,
-   "t_hi": 2,
+   "t_lo": -8,
+   "t_hi": 3,
    "events": [
     {
      "k": "payroll",
@@ -105,8 +105,8 @@
    "stage_i": 1,
    "stage": "ふつう",
    "exp_rng": 1.98,
-   "t_lo": -9,
-   "t_hi": 3,
+   "t_lo": -8,
+   "t_hi": 4,
    "events": [],
    "this_week": false
   }
@@ -144,8 +144,8 @@
  "temp_end": {
   "d": "2026-12-11",
   "h": 8,
-  "t_lo": -10,
-  "t_hi": 7
+  "t_lo": -9,
+  "t_hi": 8
  },
  "events_next": [
   {
@@ -180,11 +180,11 @@
  "events_this": [],
  "n225": {
   "end_date": "2026-12-08",
-  "lo80": 56562,
-  "hi80": 65794,
-  "lo50": 59095,
-  "hi50": 63804,
-  "start": 61215,
+  "lo80": 56539,
+  "hi80": 65767,
+  "lo50": 59071,
+  "hi50": 63778,
+  "start": 61190,
   "start_kind": "朝の先物の水準",
   "checked80": 81,
   "checked50": 54
