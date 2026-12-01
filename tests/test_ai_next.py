@@ -295,7 +295,9 @@ try:
     nx = [s for s in steps if s["name"].startswith("Next form")]
     ok(len(nx) == 4 and all(names.index(s["name"]) > k for s in nx), "新しい手順はいまの朝刊の手順のあと")
     ok(all(s.get("continue-on-error") is True and "always()" in str(s.get("if", "")) for s in nx), "新しい手順は失敗しても job を落とさない")
-    ok(names[-len(nx):] == [s["name"] for s in nx], "新しい手順は最後")
+    # 2026-12-02〜 そのあとに相場の風予報（Kaze）の1手順（tests/test_kaze.py で確かめる）
+    tail = [n for n in names if n.startswith(("Next form", "Kaze"))]
+    ok(names[-len(tail):] == tail and tail[:len(nx)] == [s["name"] for s in nx], "新しい手順は最後（風予報はさらにそのあと）")
     ok(all("ai_analysis.json" not in str(s.get("run", "")) and not re.search(r"(?<!NEXT_)PROMPT\.txt", str(s.get("run", ""))) and "inputs.txt" not in str(s.get("run", ""))
            for s in nx), "新しい手順はいまの朝刊のファイルに触らない")
     # 2026-12-01 夜〜 拾い直し（pipeline-morning.yml の別の job）。朝の関門の job はそのまま・関門を赤くしない・いまの朝刊に触らない

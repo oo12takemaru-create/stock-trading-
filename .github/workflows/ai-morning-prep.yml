@@ -193,3 +193,39 @@ jobs:
               echo "削除: $br"; git push origin --delete "$br" || true
             fi
           done
+
+      # 2026-12-02〜 相場の風予報（温度計の週間予報）。書くのは docs/kaze.json・docs/kaze/・docs/kaze_log.json・docs/kaze_record.json だけ。
+      #   いちばん最後（いまの朝刊・新しい形のあと）。if: always()・continue-on-error で、失敗しても他を止めない。
+      #   新しい形の next_stats.json（朝の先物＝#982 の15分足・VIX・日経平均の幅）を共用する。無い朝は VIX を自分で取り、日経平均の幅は出さない。
+      #   遅れて走った定時では書かない（上の time guard と同じ）。係数は data/kaze/tables.json（kaze_tables.py・年1回）
+      - name: Kaze forecast - build and publish
+        if: always() && steps.nx.outputs.go == '1'
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          trap 'rm -f ~/.ssh/kz_key' EXIT
+          echo "$DEPLOY_KEY" > ~/.ssh/kz_key
+          chmod 600 ~/.ssh/kz_key
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/kz_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          python -X utf8 tests/test_kaze.py
+          rm -rf /tmp/kz
+          git clone --depth 1 --filter=blob:none --sparse --single-branch -b main "git@github.com:${GITHUB_REPOSITORY}.git" /tmp/kz
+          git -C /tmp/kz sparse-checkout set docs/kaze
+          S=""; [ -f next_stats.json ] && S=next_stats.json
+          python -X utf8 kaze.py forecast $S --docs /tmp/kz/docs --src docs
+          cd /tmp/kz
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/kaze.json docs/kaze docs/kaze_log.json docs/kaze_record.json
+          if git diff --staged --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "🌬 相場の風予報を更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then ok=1; break; fi
+            sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "::warning::風予報を main に入れられなかった（いまの朝刊には影響なし）"; exit 1; }
