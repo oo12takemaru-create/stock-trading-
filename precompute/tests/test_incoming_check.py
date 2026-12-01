@@ -59,13 +59,33 @@ def fake_store(stored):
     supabase_io._request = req
 
 
-def run(panel, stored):
+#: 分割の記録の偽物（銘柄 -> {日付: k}）。試験では yfinance に聞かない
+FAKE_SPLITS = {}
+
+
+def _fake_yf_splits(t):
+    v = FAKE_SPLITS.get(t, {})
+    if isinstance(v, Exception):
+        raise v
+    return v
+
+
+um._yf_splits = _fake_yf_splits
+
+
+def run(panel, stored, splits=None, hint_file=None):
     fake_store(stored)
+    FAKE_SPLITS.clear()
+    FAKE_SPLITS.update(splits or {})
+    if hint_file:
+        os.environ["SPLIT_HINT_FILE"] = hint_file
     try:
         um.check_incoming(panel, list(DAYS), log=lambda m: None)
         return None
     except SystemExit as e:
         return str(e)
+    finally:
+        os.environ.pop("SPLIT_HINT_FILE", None)
 
 
 def main():
@@ -106,6 +126,44 @@ def main():
     p = make_panel({"8766.T": [0.607, 0.61, 0.62, 0.61, 0.60, 0.61]})
     msg = run(p, {"8766.T": 1350.13}) or ""
     check("何も書いていません" in msg, "何も書いていないと明示する")
+    check("分割の疑い" not in msg, "（対照）壊れた値（比 0.0004）に分割の疑いを添えない")
+
+    # ― 8〜12. 分割の疑いを添える（2026-12-01・6861.T 1株→5株 の形）―
+    import tempfile
+    print("\n― 8. ★6861.T の形★ 比 0.2000・yfinance に権利落ち日の 1:5 の記録あり ―")
+    p = make_panel({"6861.T": [14722, 14690, 14025, 14750, 14655, 14310]})
+    hf = os.path.join(tempfile.mkdtemp(), "split_hint.txt")
+    msg = run(p, {"6861.T": 73610}, splits={"6861.T": {pd.Timestamp("2026-10-05"): 5.0}}, hint_file=hf) or ""
+    check("食い違う" in msg and "6861.T" in msg, "★止めるのは変わらない（見張りは緩めない）★")
+    check("分割の疑い" in msg and "1株→5株" in msg, "分割の疑いを添える")
+    check("tools/adjust_split_rows.py --dry --ticker 6861.T --ratio 5 --ex-date 2026-10-05" in msg,
+          "調整の道具の打ち方（--dry）を添える")
+    check("何も書いていません" in msg, "添えても、何も書いていないのは同じ")
+    hint = open(hf, encoding="utf-8").read() if os.path.exists(hf) else ""
+    check("6861.T" in hint and "adjust_split_rows.py" in hint, "SPLIT_HINT_FILE に書く（失敗のメールに載る）")
+
+    print("\n― 9. 比 1/3 でも、yfinance に分割の記録が無ければ添えない ―")
+    p = make_panel({"8035.T": [1400, 1410, 1420, 1415, 1430, 1425]})
+    msg = run(p, {"8035.T": 4200}, splits={"8035.T": {}}) or ""
+    check("8035.T" in msg and "分割の疑い" not in msg, "記録が無ければ添えない（推測しない）")
+
+    print("\n― 10. 記録の比が違う（1:2 の記録で、値は 1/3）なら添えない ―")
+    msg = run(p, {"8035.T": 4200}, splits={"8035.T": {pd.Timestamp("2026-10-05"): 2.0}}) or ""
+    check("分割の疑い" not in msg, "比が合わなければ添えない")
+
+    print("\n― 11. 記録が保存済みの日より前（古い分割）なら添えない ―")
+    msg = run(p, {"8035.T": 4200}, splits={"8035.T": {pd.Timestamp("2026-09-01"): 3.0}}) or ""
+    check("分割の疑い" not in msg, "保存済みの日より前の記録では添えない")
+
+    print("\n― 12. 併合（10株→1株）・比 10.0・記録 0.1 ―")
+    p = make_panel({"9999.T": [3000, 3010, 2990, 3005, 3020, 3015]})
+    msg = run(p, {"9999.T": 300}, splits={"9999.T": {pd.Timestamp("2026-10-06"): 0.1}}) or ""
+    check("10株→1株の併合" in msg and "--ratio 0.1" in msg, "併合にも添える")
+
+    print("\n― 13. 記録を聞けなかったら「分割です」と言わない ―")
+    p = make_panel({"6861.T": [14722, 14690, 14025, 14750, 14655, 14310]})
+    msg = run(p, {"6861.T": 73610}, splits={"6861.T": RuntimeError("down")}) or ""
+    check("記録を取れませんでした" in msg and "--ratio" not in msg, "聞けなければ道具の打ち方は出さない")
 
     print("\n===== 成功 %d / 失敗 %d =====" % (PASS, FAIL))
     return 1 if FAIL else 0
