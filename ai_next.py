@@ -11,8 +11,9 @@
   2 今朝の3つ（2026-12-01 夜〜: ニュースが入るまでは夜の動きの大きい順に3つ（何倍か）。routine のニュースが入ったら、
     夜の値動き・米国の出来事・今日の予定から相場に効いた順の3つまで。何があったかは、出どころの URL がある文だけ）
   3 寄ったあと（同じ形の朝の記録。ほぼ五分五分と正直に）
-  4 2週間の見立て（5・10営業日後の終値の帯と、途中で−3%以上下げた割合。答え合わせつき）
+  4 2週間の見立て（5・10営業日後の終値の帯。2026-12-02〜 真ん中の5割が主役・8割は添える・−3%の下げの割合は出さない。答え合わせつき）
   5 数週間の地合い（機械の3軸の構え。当日の○×からは外す）
+  2026-12-02〜 並びは 2（今朝の気になるニュース）→1→3→4→（今週・来週の風: ページが docs/kaze/日付.json から描く）→5
 
 ■ 検査（check）: 使わない言葉・言い切り・銘柄・数字が next_stats の値と合うか・URL の無いニュースの行。
   落ちた行は捨てて、その段は機械で組んだ文に戻す（いまの朝刊には何も起きない）。
@@ -129,6 +130,9 @@ def build_sections(st):
         rng = f"{g['lo']}〜{g['hi']}%" if g["hi"] < 99 else f"{g['lo']}%以上"
         s1["lines"].append(f"先物の差がこの大きさ（{rng}）の朝は、{g['period_from']}年からの{g['n']:,}回のうち{g['same']:,}回（{g['pct']}%）で、"
                            f"その日の終値も先物と同じ向きでした。")
+        # 2026-12-02〜 検証で分かった甘さ（#982 の追記）: 表は朝の時点の値でなく、先物の日足の終値で数えている
+        s1["note"] = ("この「同じ向き」の割合は、朝の時点の先物の値ではなく、過去の先物の1日の終わりの値で数えた記録です。"
+                      "今朝の先物は朝の時点の値なので、割合は数%の幅で動きうると見てください。")
     mv = st.get("movers", [])
     if "night" in miss:
         s1["lines"].append("夜の値動きが取れなかったので、業種の記録は出しません。")
@@ -149,7 +153,7 @@ def build_sections(st):
 
     # 段2（2026-12-01 夜に変更: 「2倍以上だけ」をやめ、ニュースが入るまでは夜の動きの大きい順に3つ。
     #   ニュース（routine）が入ったら merge_answer が「相場に効いた順の3つまで」に置き換える）
-    s2 = {"key": "three", "title": "今朝の3つ", "items": [], "mode": "machine"}
+    s2 = {"key": "three", "title": "今朝の気になるニュース", "items": [], "mode": "machine"}
     ns = night_sorted(st)
     if "night" in miss or not ns:
         s2["empty"] = "今朝は、夜の値動きが取れませんでした。"
@@ -166,7 +170,7 @@ def build_sections(st):
         elif n2 > 3:
             s2["more"] = f"ほかにも、ふだんの2倍以上動いたものが{n2 - 3}個ありました（倍率の大きい3つまで）。"
         s2["night_top"] = night_top_line(ns)
-        s2["note"] = "「何があったか」は、出どころのリンクを付けられる文だけを書きます。今朝は、出どころを付けられた文がまだありません（朝のうちに、別の routine が調べて足します）。"
+        s2["note"] = "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
     secs.append(s2)
 
     # 段3
@@ -199,21 +203,20 @@ def build_sections(st):
         s4["lines"].append(f"起点は{hz['start_kind'].split('（')[0]}の{fmt_yen(hz['start'])}"
                            + ("（先物が取れなかったため）" if "先物が取れなかった" in hz["start_kind"] else "") + f"。前20日の1日の値幅の平均は{hz['prng20']:.2f}%"
                            + (f"、VIX は{hz['vix']:.1f}" if hz.get("vix") is not None else "") + "。")
+        # 2026-12-02〜 真ん中の5割の帯を主役に、8割の帯は添える（8割は荒れた今 ±8% 前後と広すぎるため）。
+        #   「途中で−3%以上下げた割合」は下ろした（相場の風予報の検証で、確率としてほぼ読めない＝いつも2割と同じと分かったため）。
+        #   控え（ai_next_log.json）の形は変えない（deep の欄も今までどおり残す・12/1 の分を壊さない）
         for h in ("5", "10"):
             x = hz[h]
-            dl = [f"前20日の値幅が5段のうち{x['deep_prng']['q']}段目（小さい方から）の朝は、{x['deep_prng']['n']:,}回のうち{x['deep_prng']['k']:,}回（{x['deep_prng']['pct']}%）"]
-            if x.get("deep_vix"):
-                dl.append(f"VIX {x['deep_vix']['bin']}の朝は、{x['deep_vix']['n']:,}回のうち{x['deep_vix']['k']:,}回（{x['deep_vix']['pct']}%）")
-            dl.append(f"すべての朝では{x['deep_all']['pct']}%")
             s4["rows"].append({"h": int(h), "end": mdj(x["end_date"]), "end_date": x["end_date"],
-                               "band80": f"{fmt_yen(x['lo80'])}〜{fmt_yen(x['hi80'])}", "band50": f"{fmt_yen(x['lo50'])}〜{fmt_yen(x['hi50'])}",
-                               "deep_line": fmt_yen(x["deep_line"]), "deep": dl,
-                               "text": f"{h}営業日後の{mdj(x['end_date'])}の終値の8割の帯は{fmt_yen(x['lo80'])}〜{fmt_yen(x['hi80'])}"
-                                       f"（真ん中の5割は{fmt_yen(x['lo50'])}〜{fmt_yen(x['hi50'])}）。"})
-        s4["lines"].append("向きは読めないので見立てにしません。帯の広さと、途中で−3%以上下げた割合だけを出します。")
-        s4["lines"].append("8割の帯は、2016年からの知らなかった期間で、5営業日で81%・10営業日で82%が収まった作り（前20日の値幅×√日数）です。"
-                           "荒れ始めの局面では、帯の外に出やすくなります。")
-        s4["answer_note"] = f"答え合わせ: {mdj(hz['5']['end_date'])}と{mdj(hz['10']['end_date'])}の引けのあと（帯に入ったか・途中で{fmt_yen(hz['5']['deep_line'])}以下まで下げたか）。"
+                               "band50": f"{fmt_yen(x['lo50'])}〜{fmt_yen(x['hi50'])}", "band80": f"{fmt_yen(x['lo80'])}〜{fmt_yen(x['hi80'])}",
+                               "text": f"{h}営業日後の{mdj(x['end_date'])}の終値の真ん中の5割の帯は{fmt_yen(x['lo50'])}〜{fmt_yen(x['hi50'])}"
+                                       f"（8割の帯は{fmt_yen(x['lo80'])}〜{fmt_yen(x['hi80'])}）。"})
+        s4["lines"].append("向きは読めないので見立てにしません。帯の広さだけを出します。")
+        s4["lines"].append("真ん中の5割の帯は、2016年からの知らなかった期間で、5営業日で54%・10営業日で55%が収まりました（作りは前20日の値幅×√日数）。"
+                           "8割の帯（81%・82%が収まった）は、荒れた時期には広すぎるので添えるだけにしています。荒れ始めの局面では、帯の外に出やすくなります。")
+        s4["lines"].append("途中で−3%以上下げた割合は、検証で当てはまりを確かめられなかった（いつも同じ割合を言うのとほぼ変わらなかった）ので、出していません。")
+        s4["answer_note"] = f"答え合わせ: {mdj(hz['5']['end_date'])}と{mdj(hz['10']['end_date'])}の引けのあと（真ん中の5割の帯に入ったか・8割の帯に入ったか）。"
     secs.append(s4)
 
     # 段5
@@ -229,6 +232,9 @@ def build_sections(st):
     s5["lines"].append("数週間の地合いの目安です。今日1日の向きの見立てではないので、当日の○×には入れません。")
     s5["lines"].append("検証では、この構えで今日1日の向きを当てる力は確かめられませんでした（構えと先物の向きが逆の朝に外れが集まっていた）。")
     secs.append(s5)
+    # 2026-12-02〜 並び: 今朝の気になるニュース → 今日の寄り付き → 寄ったあと → 2週間の見立て →（今週・来週の風＝ページが kaze/日付.json から描く）→ 数週間の地合い
+    order = ["three", "open", "after", "horizon", "stance"]
+    secs.sort(key=lambda s: order.index(s["key"]))
     return secs
 
 
@@ -256,7 +262,7 @@ def _allowed_numbers(st, extra=()):
     walk(st)
     walk(list(extra))
     # 文の決まりで使う定数（8割・5割・2倍・−3%・5段・営業日・年・60日・20日・30回・3つ・3軸・○段目）
-    vals.update(float(x) for x in (1, 2, 3, 4, 5, 8, 10, 20, 30, 45, 55, 60, 80, 81, 82, 2004, 2016, 2021, 11, 0.3, 100))
+    vals.update(float(x) for x in (1, 2, 3, 4, 5, 8, 10, 20, 30, 45, 54, 55, 60, 80, 81, 82, 2004, 2016, 2021, 11, 0.3, 100))
     return vals
 
 
@@ -297,7 +303,8 @@ def iter_texts(secs):
                 yield it, "related", i, t
         for r in s.get("rows", []):
             for k in ("text", "band80", "band50", "deep_line", "end"):
-                yield r, k, None, r[k]
+                if r.get(k):
+                    yield r, k, None, r[k]
             for i, t in enumerate(r.get("deep", [])):
                 yield r, "deep", i, t
         if s.get("big"):
@@ -594,7 +601,8 @@ def update_log(log, st, sample=False):
     summ = {}
     for h in ("5", "10"):
         r = [x[h]["result"] for x in done if x.get(h, {}).get("result")]
-        summ[h] = {"n": len(r), "in80": sum(1 for y in r if y["in80"]), "deep": sum(1 for y in r if y["deep"])}
+        summ[h] = {"n": len(r), "in50": sum(1 for y in r if y.get("in50")), "in80": sum(1 for y in r if y["in80"]),
+                   "deep": sum(1 for y in r if y["deep"])}
     d1 = [x["day1"] for x in done if x.get("day1")]
     summ["day1"] = {"n": len(d1), "same": sum(1 for y in d1 if y["same_dir"])}
     log["summary"] = summ

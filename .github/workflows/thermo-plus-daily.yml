@@ -56,6 +56,11 @@ jobs:
             python -X utf8 thermo_long.py || echo "::warning::thermo_long.py が失敗"
             python -X utf8 thermo_map.py || echo "::warning::thermo_map.py が失敗"
             git add -f docs/thermo_long.json docs/thermo_long_hist.json docs/thermo_world.json docs/thermo_sector.json 2>/dev/null || true
+            # 2026-12-02〜 相場の風予報の答え合わせ（温度が出たあと。失敗しても温度計の公開は止めない・控えが無い日は何もしない）
+            if [ -f docs/kaze_log.json ]; then
+              python -X utf8 kaze.py score --docs docs --src docs || echo "::warning::kaze.py score が失敗（風予報の答え合わせだけ。ほかには影響なし）"
+              git add -f docs/kaze_log.json docs/kaze_record.json 2>/dev/null || true
+            fi
             if git diff --staged --quiet; then
               echo "変更なし → 完了"
               exit 0

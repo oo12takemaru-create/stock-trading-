@@ -27,6 +27,11 @@ import ai_next as A  # noqa: E402
 NG = 0
 
 
+def SK(o, key):
+    """段を名前で引く（2026-12-02〜 並びを変えたので番号で引かない）"""
+    return next(s for s in o["sections"] if s["key"] == key)
+
+
 def ok(cond, label):
     global NG
     if not cond:
@@ -85,19 +90,24 @@ def texts(out):
 
 # 1. ふつうの朝
 o = A.build(copy.deepcopy(BASE))
-ok([s["key"] for s in o["sections"]] == ["open", "three", "after", "horizon", "stance"], "5段の順")
+ok([s["key"] for s in o["sections"]] == ["three", "open", "after", "horizon", "stance"], "5段の順（2026-12-02〜 ニュースがいちばん上）")
 ok(not o["checks"]["dropped_lines"], f"機械の文は検査に通る {o['checks']['dropped_lines']}")
 allt = " ".join(texts(o))
 ok("58,970円" in allt and "+0.44%" in allt and "2,407回のうち1,754回（73%）" in allt, "段1の数字")
 ok("非鉄金属が市場平均より高く始まった朝が、過去81回のうち61回" in allt, "段1の業種の記録")
 ok("香港ハンセン（前日）" in allt, "名前の書き方")
-s2 = o["sections"][1]
+s2 = SK(o, "three")
 ok(len(s2["items"]) == 3 and all(it["what"] is None for it in s2["items"]) and s2["mode"] == "machine", "段2は3つ・何があったかは書かない（機械の版）")
 ok([it["name"] for it in s2["items"]] == ["銅", "香港ハンセン(前日)", "米10年金利"], "段2の機械の版は夜の動きの大きい順")
 ok(s2.get("night_top", "").startswith("夜の動きの大きい順: 銅 +3.5%（2.7倍）・香港ハンセン（前日） +2.1%（2.3倍）"), "大きい順の1行")
 ok("ほかにも" in s2.get("more", ""), "4つ目以降は数だけ")
 ok("ほぼ五分五分" in allt and "280回" in allt, "段3は五分五分を数字つきで")
-ok("54,337円〜63,529円" in allt and "12月4日（金）" in allt and "1,075回のうち385回（36%）" in allt, "段4の帯と深い下げ")
+# 2026-12-02〜 段4は真ん中の5割の帯が主役・8割は添える・「途中で−3%以上下げた割合」は出さない
+s4t = SK(o, "horizon")
+ok("真ん中の5割の帯は56,859円〜61,548円（8割の帯は54,337円〜63,529円）" in allt and "12月4日（金）" in allt, "段4は5割の帯が主役・8割は添える")
+ok("1,075回のうち385回" not in allt and all("deep" not in r and "deep_line" not in r for r in s4t["rows"]), "段4に途中で−3%以上下げた割合を出さない")
+ok("5割の帯に入ったか・8割の帯に入ったか" in s4t["answer_note"], "段4の答え合わせは5割・8割")
+ok("1日の終わりの値で数えた記録" in SK(o, "open").get("note", ""), "段1の割合の甘さの注記")
 ok("守り" in allt and "当日の○×には入れません" in allt, "段5は○×の外")
 for w in A.BANNED:
     ok(w not in allt, f"機械の文に「{w}」が無い")
@@ -105,7 +115,7 @@ for w in A.BANNED:
 # 段3: 五分五分から離れた箱は割合を出さない（強かった側を出さない）
 b = copy.deepcopy(BASE); b["box"].update(pct=57, up=120, n=211)
 o2 = A.build(b)
-t3 = " ".join(o2["sections"][2]["lines"])
+t3 = " ".join(SK(o2, "after")["lines"])
 ok("57%" not in t3 and "211回" in t3 and "手がかりにはしません" in t3, "五分五分から離れた箱は割合を出さない")
 
 # 2. 先物が取れない朝
@@ -114,25 +124,25 @@ b["missing"] = ["fut", "spx"]; b.pop("fut"); b.pop("gap_stat"); b.pop("box"); b[
 b["horizon"]["start_kind"] = "前日の終値（先物が取れなかったため）"; b["horizon"]["start"] = 58711
 o3 = A.build(b)
 t = " ".join(texts(o3))
-ok("先物の値が取れませんでした" in t and o3["sections"][0].get("missing"), "段1: 取れませんでした")
+ok("先物の値が取れませんでした" in t and SK(o3, "open").get("missing"), "段1: 取れませんでした")
 ok("寄ったあとの記録は出しません" in t, "段3: 出さない")
 ok("起点は前日の終値の58,711円（先物が取れなかったため）" in t, "段4: 前日の終値を起点に")
-ok("米国の市場が休み" in o3["sections"][1].get("few", ""), "段2: 米国の休み")
+ok("米国の市場が休み" in SK(o3, "three").get("few", ""), "段2: 米国の休み")
 ok(not o3["checks"]["dropped_lines"], "取れない朝も検査に通る")
 
 # 3. 大きく動いたものが無い朝
 # 2026-12-01 夜〜: 静かな朝も、機械の版は夜の動きの大きい順に3つ（何倍かつき）。2倍未満には業種の記録を出さない
 o4 = A.build(copy.deepcopy(QUIET))
-s4_ = o4["sections"][1]
+s4_ = SK(o4, "three")
 ok(len(s4_["items"]) == 3 and s4_["items"][0]["ratio"] == "ふだんの1.4倍" and "2倍以上動いたものはありません" in s4_.get("few", ""), "静かな朝も大きい順に3つ")
 ok(s4_["items"][0]["related"] == ["ふだんの2倍に届かない動きなので、業種の記録は出しません"], "2倍未満は業種の記録を出さない")
-ok("いちばん大きかったのは銅" in " ".join(o4["sections"][0]["lines"]), "段1: 静かな朝はいちばん大きかった動きを添える")
+ok("いちばん大きかったのは銅" in " ".join(SK(o4, "open")["lines"]), "段1: 静かな朝はいちばん大きかった動きを添える")
 ok(not o4["checks"]["dropped_lines"], f"静かな朝も検査に通る {o4['checks']['dropped_lines']}")
 b = copy.deepcopy(BASE); b["movers"] = b["movers"][:1]; b["movers_all"] = 1
 o5 = A.build(b)
-ok("2倍以上動いたものは1つです" in o5["sections"][1].get("few", "") and len(o5["sections"][1]["items"]) == 3, "2倍以上が1つの朝も3つ（残りは次に大きい動き）")
+ok("2倍以上動いたものは1つです" in SK(o5, "three").get("few", "") and len(SK(o5, "three")["items"]) == 3, "2倍以上が1つの朝も3つ（残りは次に大きい動き）")
 b = copy.deepcopy(BASE); b["night"] = []; b["movers"] = []; b["missing"] = ["night"]
-ok(A.build(b)["sections"][1].get("empty") == "今朝は、夜の値動きが取れませんでした。", "夜の値動きが取れない朝")
+ok(SK(A.build(b), "three").get("empty") == "今朝は、夜の値動きが取れませんでした。", "夜の値動きが取れない朝")
 
 # 4. 検査
 al = A._allowed_numbers(BASE)
@@ -152,21 +162,21 @@ ans = {"date": "2026-11-30", "three": [
     {"ref": 3, "what": "中国が景気対策を発表した。", "urls": ["http://www.example-news.com/b"]},
 ]}
 o6 = A.build(b, ans)
-its = o6["sections"][1]["items"]
+its = SK(o6, "three")["items"]
 ok(its[0]["what"] and its[0]["urls"] == ["https://www.example-news.com/a"] and its[0]["url"] == "https://www.example-news.com/a",
    "URL つきの文は載る（禁止のドメインの URL だけ外す）")
 ok(any("x.com" in w for w in o6["checks"]["warn"]), "外した URL は注意に残す")
-ok(len(its) == 1 and o6["sections"][1]["mode"] == "news" and "1つでした" in o6["sections"][1].get("few", ""),
+ok(len(its) == 1 and SK(o6, "three")["mode"] == "news" and "1つでした" in SK(o6, "three").get("few", ""),
    "URL の無い文・https でない文は落とし、水増ししない")
-ok(o6["sections"][1].get("night_top", "").startswith("夜の動きの大きい順"), "ニュースの朝も大きい順の1行は残す")
+ok(SK(o6, "three").get("night_top", "").startswith("夜の動きの大きい順"), "ニュースの朝も大きい順の1行は残す")
 ok(len(o6["checks"]["dropped_answer"]) == 2 and o6["kind"] == "routine+machine", "落とした数と種類")
 ok("ふだんの2.7倍" == its[0]["ratio"] and its[0]["related"][0].startswith("非鉄金属"), "数字は next_stats から（routine は書かない）")
 
 
 def one(what, urls=("https://www.example-news.com/a",), ref=1, reach=None, date="2026-11-30"):
     o = A.build(copy.deepcopy(BASE), {"date": date, "three": [{"ref": ref, "what": what, "urls": list(urls)}]}, reach=reach)
-    its_ = o["sections"][1]["items"]
-    return (its_[0]["what"] if o["sections"][1]["mode"] == "news" else None), o
+    its_ = SK(o, "three")["items"]
+    return (its_[0]["what"] if SK(o, "three")["mode"] == "news" else None), o
 
 
 ok(one("非鉄金属は買いのチャンスと報じられている。")[0] is None, "使わない言葉の文は落とす")
@@ -189,7 +199,7 @@ o9 = A.build(copy.deepcopy(BASE), {"date": "2026-11-30", "three": [
     {"ref": 1, "what": "別の記事で同じ話が報じられている。", "urls": ["https://same.example.com/b"]},
     {"ref": 2, "what": "米国債の入札が低調だったと報じられている。", "urls": ["https://same.example.com/c"]},
     {"ref": 3, "what": "四つ目は読まない。", "urls": ["https://same.example.com/d"]}]})
-ok(sum(1 for it in o9["sections"][1]["items"] if it["what"]) == 2, "同じ番号の2つ目は落とす・3つまでしか読まない")
+ok(sum(1 for it in SK(o9, "three")["items"] if it["what"]) == 2, "同じ番号の2つ目は落とす・3つまでしか読まない")
 ok(any("同じドメインばかり" in w for w in o9["checks"]["warn"]), "同じドメインばかりは注意だけ")
 ok(A.denied("https://www.reuters.com/x") is None and A.denied("https://m.facebook.com/x") == "facebook.com"
    and A.denied("https://www.boj.or.jp/x") is None, "禁止の一覧の当たり方")
@@ -214,7 +224,7 @@ V2 = {"v": 2, "date": "2026-11-30", "three": [
     {"kind": "night", "ref": 4, "what": "米国の株高に半導体の上げが重なったと報じられている。", "urls": ["https://www.example-news.com/s"]},
     {"kind": "night", "ref": 1, "what": "南米の鉱山の操業停止が報じられている。", "urls": ["https://www.example-news.com/c"]}]}
 o7 = A.build(copy.deepcopy(BASE), copy.deepcopy(V2))
-i7 = o7["sections"][1]["items"]
+i7 = SK(o7, "three")["items"]
 ok([(x["kind"], x["ref"]) for x in i7] == [("night", 1), ("night", 4), ("us", None)], f"並びは ref の小さい順→ref 無し {[(x['kind'], x['ref']) for x in i7]}")
 ok(i7[1]["name"] == "S&P500" and i7[1]["ratio"] == "ふだんの1.9倍" and i7[1]["related"][0].startswith("ふだんの2倍に届かない"), "v2 の ref は一覧の番号（2倍未満も指せる）")
 ok(i7[2]["move"] is None and i7[2]["trace"].startswith("値段の跡は小さい") and i7[2]["kind_label"] == "米国の出来事", "ref 無しは「値段の跡は小さい」")
@@ -224,12 +234,12 @@ ok(A.build(copy.deepcopy(BASE), legacy4)["checks"]["dropped_answer"], "v の無�
 v2bad = {"v": 2, "date": "2026-11-30", "three": [{"kind": "night", "ref": 99, "what": "鉱山の話が報じられている。", "urls": ["https://www.example-news.com/c"]}]}
 ok(A.build(copy.deepcopy(BASE), v2bad)["checks"]["dropped_answer"], "v2 でも一覧に無い番号は落とす")
 w = {"v": 2, "date": "2026-11-30", "three": [{"kind": "today", "what": "日本時間の今夜22時30分に米国の雇用の統計が出る予定。", "urls": ["https://www.example-news.com/t"]}]}
-ok(A.build(copy.deepcopy(BASE), w)["sections"][1]["items"][0]["kind"] == "today", "時刻（何時何分）は書いてよい")
+ok(SK(A.build(copy.deepcopy(BASE), w), "three")["items"][0]["kind"] == "today", "時刻（何時何分）は書いてよい")
 w = {"v": 2, "date": "2026-11-30", "three": [{"kind": "us", "what": "米国の長期金利が10年ぶりの水準と報じられている。", "urls": ["https://www.example-news.com/t"]}]}
 ok(A.build(copy.deepcopy(BASE), w)["checks"]["dropped_answer"], "月日時分のほかの数字は v2 でも落とす")
 o8 = A.build(copy.deepcopy(QUIET), {"v": 2, "date": "2026-11-30", "three": [
     {"kind": "us", "what": "米国の中央銀行の高官が講演した。", "urls": ["https://www.example-news.com/u"]}]})
-ok(o8["sections"][1]["mode"] == "news" and len(o8["sections"][1]["items"]) == 1 and not o8["checks"]["dropped_lines"], "静かな朝でも米国の出来事から出せる")
+ok(SK(o8, "three")["mode"] == "news" and len(SK(o8, "three")["items"]) == 1 and not o8["checks"]["dropped_lines"], "静かな朝でも米国の出来事から出せる")
 
 # 5c. 二重に取り込んでも同じ結果（answer_sha）
 with tempfile.TemporaryDirectory() as td:
@@ -275,7 +285,7 @@ st["n225_recent"] = [["2026-11-16", 58800, 59000, 58500, 58900], ["2026-11-17", 
 lg = A.update_log({}, st)
 r5 = lg["items"][0]["5"]["result"]
 ok(r5["close"] == 56437 and r5["in80"] is True and r5["deep"] is True and "result" not in lg["items"][0]["10"], "5営業日の答え合わせ・10営業日はまだ")
-ok(lg["summary"]["5"] == {"n": 1, "in80": 1, "deep": 1}, "集計（見本は入れない）")
+ok(lg["summary"]["5"] == {"n": 1, "in50": int(r5["in50"]), "in80": 1, "deep": 1}, "集計（見本は入れない・5割の帯も数える）")
 ok(lg["items"][0]["day1"]["same_dir"] is True, "当日の終値が先物と同じ向きか")
 
 # 8. 時刻の見張り
@@ -295,7 +305,9 @@ try:
     nx = [s for s in steps if s["name"].startswith("Next form")]
     ok(len(nx) == 4 and all(names.index(s["name"]) > k for s in nx), "新しい手順はいまの朝刊の手順のあと")
     ok(all(s.get("continue-on-error") is True and "always()" in str(s.get("if", "")) for s in nx), "新しい手順は失敗しても job を落とさない")
-    ok(names[-len(nx):] == [s["name"] for s in nx], "新しい手順は最後")
+    # 2026-12-02〜 そのあとに相場の風予報（Kaze）の1手順（tests/test_kaze.py で確かめる）
+    tail = [n for n in names if n.startswith(("Next form", "Kaze"))]
+    ok(names[-len(tail):] == tail and tail[:len(nx)] == [s["name"] for s in nx], "新しい手順は最後（風予報はさらにそのあと）")
     ok(all("ai_analysis.json" not in str(s.get("run", "")) and not re.search(r"(?<!NEXT_)PROMPT\.txt", str(s.get("run", ""))) and "inputs.txt" not in str(s.get("run", ""))
            for s in nx), "新しい手順はいまの朝刊のファイルに触らない")
     # 2026-12-01 夜〜 拾い直し（pipeline-morning.yml の別の job）。朝の関門の job はそのまま・関門を赤くしない・いまの朝刊に触らない
