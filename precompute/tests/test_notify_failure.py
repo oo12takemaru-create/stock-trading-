@@ -67,6 +67,21 @@ def main():
     check("本文2" in body and URL in body and "失敗ではありません" in body,
           "本文・URL・失敗ではない旨が入る")
 
+    print("\n― 5c. 分割の疑いがあれば、失敗のメールに載せる（2026-12-01）―")
+    hint = ("6861.T: 1株→5株の分割 の疑い（yfinance の記録 2026-11-19・比 0.2000）。\n"
+            "      python tools/adjust_split_rows.py --dry --ticker 6861.T --ratio 5 --ex-date 2026-11-19")
+    mode, _, body = nf.build_message({"metrics": {"outcome": "failure"}}, URL, False, "2026-11-19",
+                                     split_hint=hint)
+    check(mode == "failure" and "分割の疑い" in body and "adjust_split_rows.py --dry" in body,
+          "見立てと調整の道具の打ち方が本文に出る")
+    check("自動では直していません" in body, "自動で直していないと明示する")
+    _, _, body = nf.build_message({"metrics": {"outcome": "failure"}}, URL, False, "2026-11-19")
+    check("分割の疑い" not in body, "（対照）無ければ出さない")
+    wf = os.path.join(HERE, "..", "..", ".github", "workflows", "precompute-daily.yml")
+    with open(wf, encoding="utf-8") as f:
+        n_hint = f.read().count("SPLIT_HINT_FILE: split_hint.txt")
+    check(n_hint == 2, "ワークフローが書く段とメールの段の両方に SPLIT_HINT_FILE を渡す", "%d か所" % n_hint)
+
     print("\n― 6. ワークフローの step id と STEP_INFO が揃っている ―")
     wf = os.path.join(HERE, "..", "..", ".github", "workflows", "precompute-daily.yml")
     with open(wf, encoding="utf-8") as f:

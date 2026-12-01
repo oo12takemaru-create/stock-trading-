@@ -121,6 +121,9 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           # 履歴が短くて新しい日を書けない銘柄が5営業日続いたら、ここに知らせの本文が出る
           SKIP_ALERT_FILE: skip_alert.txt
+          # 見張りが止めた銘柄が分割の疑いなら、ここに見立てと調整の道具の打ち方が出る（2026-12-01）。
+          # 下の「Mail the owner on failure」が失敗のメールに載せる。自動では直さない
+          SPLIT_HINT_FILE: split_hint.txt
         run: |
           # ★ python ... | tee は tee の終了コードになるので、失敗が success になる。
           #    pipefail を付けて Python の失敗をそのまま落とす（2026-09-06 に実際に踏んだ）。
@@ -368,6 +371,8 @@ jobs:
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
           STEPS_JSON: ${{ toJSON(steps) }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # 分割の疑い（update_metrics.py が書く。無ければ載せない）
+          SPLIT_HINT_FILE: split_hint.txt
         run: |
           python precompute/notify_failure.py
           mkdir -p .fail-mail-mark

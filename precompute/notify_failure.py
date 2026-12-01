@@ -51,8 +51,12 @@ STEP_INFO = {
 }
 
 
-def build_message(steps: dict, run_url: str, test: bool, today: str):
-    """(mode, 件名, 本文) を返す。送信はしない（試験から呼べるように分けてある）。"""
+def build_message(steps: dict, run_url: str, test: bool, today: str, split_hint: str = ""):
+    """(mode, 件名, 本文) を返す。送信はしない（試験から呼べるように分けてある）。
+
+    split_hint … update_metrics.split_hints が SPLIT_HINT_FILE に書いた「分割の疑い」（2026-12-01）。
+      あれば失敗した段の下に載せる。見張りが止めた理由の見立てと、調整の道具の打ち方。
+    """
     failed = [sid for sid, s in (steps or {}).items() if (s or {}).get("outcome") == "failure"]
     # 失敗した段があれば失敗の知らせ。無くて、手動でテストを選んだときだけテスト。
     # どちらでもない（id の無い段＝checkout などで落ちた）ときも、失敗として送る（黙らない）。
@@ -74,6 +78,9 @@ def build_message(steps: dict, run_url: str, test: bool, today: str):
             lines.append("  ・%s　→ まず見るところ: %s" % (name, hint) if hint else "  ・%s" % name)
     elif mode != "test":
         lines.append("失敗した段を特定できませんでした。ログを見てください。")
+    if split_hint.strip() and mode != "test":
+        lines += ["", "★分割の疑い★（見張りが止めた銘柄。自動では直していません。人が確かめてから調整してください）:"]
+        lines += ["  " + ln for ln in split_hint.strip().splitlines()]
     lines += ["", "実行ログ:", "  " + run_url, "",
               "対応は stock-trading（データ作成側）の実務チャットへ。",
               "",
@@ -127,8 +134,17 @@ def main():
             return 1
         mode, subject, text = build_notice(raw, os.environ.get("RUN_URL", "(不明)"), today)
     else:
+        split_hint = ""
+        hint_file = os.environ.get("SPLIT_HINT_FILE", "")
+        if hint_file and os.path.exists(hint_file):
+            try:
+                with open(hint_file, encoding="utf-8") as f:
+                    split_hint = f.read()
+            except OSError as e:        # 読めなくても失敗の知らせ自体は送る
+                print("分割の疑いの本文（%s）を読めませんでした（%s）" % (hint_file, type(e).__name__))
         mode, subject, text = build_message(steps, os.environ.get("RUN_URL", "(不明)"),
-                                            os.environ.get("ALERT_TEST") == "true", today)
+                                            os.environ.get("ALERT_TEST") == "true", today,
+                                            split_hint=split_hint)
 
     msg = MIMEText(text, "plain", "utf-8")
     msg["Subject"] = Header(subject, "utf-8")

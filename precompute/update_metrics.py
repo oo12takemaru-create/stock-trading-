@@ -38,6 +38,85 @@ MAX_JUMP = 0.5
 #: 同じ銘柄の新しい日を、何営業日続けて書けなかったら本人に知らせるか（2026-10-17・Fable 案C）
 SKIP_ALERT_DAYS = 5
 
+#: 分割の疑いを出すときの「きれいな分割比」（1株→k株。併合は k株→1株）（2026-12-01）
+CLEAN_SPLIT_RATIOS = (2, 3, 4, 5, 10)
+#: 今回 / 保存済み が 1/k（併合は k）からどれだけずれてよいか（配当の調整ぶん）
+SPLIT_HINT_TOLERANCE = 0.03
+
+
+def _yf_splits(ticker):
+    """yfinance の分割の記録 {日付: 1株→k株の k}"""
+    import yfinance as yf
+    raw = yf.Ticker(ticker).splits
+    return {pd.Timestamp(d).tz_localize(None).normalize(): float(k)
+            for d, k in raw.items() if float(k) > 0}
+
+
+def split_hints(shifted, today=None, splits_of=None):
+    """★見張りが止めた銘柄のうち、分割（・併合）の疑いが濃いものに、調整の道具を添える★（2026-12-01）
+
+    6861.T（キーエンス）が 1株→5株 に分割し（権利落ち 2026-11-19）、提供元が過去の値を 1/5 に
+    作り直したため、見張りが毎日止めた。止めること自体は正しいが、メールからは
+    「分割か、壊れた値か」が分からず、調べるのに時間がかかった。
+    次の2つがそろったときだけ「分割の疑い」として、調整の道具（tools/adjust_split_rows.py）の
+    打ち方を添える。**自動では調整しない**（人が確かめてから直す形は残す）。
+      1. 今回 / 保存済み の比が、きれいな分割比（1/2・1/3・1/4・1/5・1/10。併合は 2・3・4・5・10）に合う
+      2. yfinance の splits に、保存済みの日より後・今日まで の日付で、その比の分割の記録がある
+    shifted   … [(銘柄, 保存済みの日, 保存済みの終値, 今回の終値, 比), ...]
+    splits_of … 試験用に差し込める 銘柄 -> {日付: k}。None なら yfinance に聞く
+    """
+    splits_of = splits_of or _yf_splits
+    today = pd.Timestamp(today if today is not None else dt.date.today()).normalize()
+    hints = []
+    for t, d, _old, _new, r in shifted:
+        k = None
+        for c in CLEAN_SPLIT_RATIOS:
+            if abs(r * c - 1) <= SPLIT_HINT_TOLERANCE:
+                k = float(c)            # 1株→c株 の分割
+            elif abs(r / c - 1) <= SPLIT_HINT_TOLERANCE:
+                k = 1.0 / c             # c株→1株 の併合（yfinance は 1/c と記録する）
+            if k is not None:
+                break
+        if k is None:
+            continue
+        try:
+            splits = splits_of(t)
+        except Exception as e:          # 聞けなければ「分割です」と言わない（推測で添えない）
+            hints.append("%s: 比 %.4f は分割比に合いますが、yfinance の分割の記録を取れませんでした（%s）。"
+                         "記録を確かめてから調整してください。" % (t, r, type(e).__name__))
+            continue
+        hit = [s for s, v in sorted(splits.items())
+               if pd.Timestamp(d) < s <= today + pd.Timedelta(days=1) and abs(v - k) < 1e-6]
+        if not hit:
+            continue
+        s = hit[-1]
+        what = ("1株→%g株の分割" % k) if k > 1 else ("%g株→1株の併合" % (1 / k))
+        hints.append(
+            "%s: %s の疑い（yfinance の記録 %s・比 %.4f）。自動では直していません。\n"
+            "      確かめてから、正本の END より後・%s より前の行を調整する道具"
+            "（まず --dry。公開の10年には触りません）:\n"
+            "      python tools/adjust_split_rows.py --dry --ticker %s --ratio %g --ex-date %s"
+            " --env-file ../ruletrade-app/.env.local"
+            % (t, what, s.date(), r, s.date(), t, k, s.date()))
+    return hints
+
+
+def write_split_hints(hints):
+    """分割の疑いを、ジョブの要約と SPLIT_HINT_FILE（ワークフローが失敗のメールに載せる）に書く"""
+    if not hints:
+        return
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write("## 分割の疑い（見張りが止めた銘柄）\n\n")
+            for h in hints:
+                f.write("- %s\n" % h.replace("\n      ", "<br>"))
+            f.write("\n")
+    path = os.environ.get("SPLIT_HINT_FILE")
+    if path:
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(hints) + "\n")
+
 
 def last_stored_rows(tickers, before=None):
     """正本の、銘柄ごとの最後の行 {ticker: {"date", "close"} or None}。
@@ -164,7 +243,7 @@ def report_ended(ended, log=print):
             f.write("\n")
 
 
-def check_incoming(panel, recent, log=print, stored=None, first_write=None):
+def check_incoming(panel, recent, log=print, stored=None, first_write=None, splits_of=None):
     """★正本に足す前に、受け取った値を疑う★（2026-10-11）
 
     提供元（yfinance）は黙って壊れた値を返すことがある。
@@ -179,6 +258,7 @@ def check_incoming(panel, recent, log=print, stored=None, first_write=None):
          ±MAX_JUMP 以上ずれていない（ずれる＝提供元が過去を作り直した。
          分割か、10/02 のような壊れ方。どちらも人が見るまで足さない）
       3. 足す日どうしで、終値が1日に ±MAX_JUMP 以上動いていない
+    2 で止めた銘柄が分割の疑い（split_hints）なら、止める知らせに調整の道具を添える（直しはしない）。
     """
     from portfolio_run import END
 
@@ -198,7 +278,7 @@ def check_incoming(panel, recent, log=print, stored=None, first_write=None):
     if stored is None:
         stored = last_stored_rows(tickers, before=first_new)
 
-    shifted = []
+    shifted, shifted_rows = [], []
     for t in tickers:
         row = stored.get(t)
         if not row or row.get("close") in (None, 0):
@@ -211,10 +291,16 @@ def check_incoming(panel, recent, log=print, stored=None, first_write=None):
         if abs(r - 1) >= MAX_JUMP:
             shifted.append("%s %s 保存済み %.2f / 今回 %.2f（比 %.4f）"
                            % (t, d.date(), row["close"], new, r))
+            shifted_rows.append((t, d, float(row["close"]), float(new), r))
     if shifted:
         errs.append("保存済みの値と今回取った値が大きく食い違う銘柄が %d あります"
                     "（提供元が過去を作り直した＝分割か、壊れた値）:\n    %s"
                     % (len(shifted), "\n    ".join(shifted[:10])))
+        hints = split_hints(shifted_rows, splits_of=splits_of)
+        if hints:
+            errs.append("★分割の疑い★（比がきれいな分割比。調整の道具は yfinance に分割の記録があるときだけ添える）:\n    %s"
+                        % "\n    ".join(hints))
+            write_split_hints(hints)
 
     # 3. 足す日どうしの1日の動き
     jumps = []
