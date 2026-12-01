@@ -121,7 +121,7 @@ def build_sections(st):
         s1["lines"].append("今朝は、前日の日経平均の終値が取れませんでした。寄り付きの数字は出しません。")
     elif "fut" in miss:
         s1["missing"] = True
-        s1["lines"].append("今朝は、先物の値が取れませんでした（米国の祝日明けなど）。寄り付きの数字は出しません。")
+        s1["lines"].append("今朝は、先物の値が取れませんでした（夜のうちの新しい値が無かったため。米国の祝日明けなど）。寄り付きの数字は出しません。")
     else:
         f, g = st["fut"], st["gap_stat"]
         s1["big"] = {"label": "前日の終値から", "value": f"{sgn(f['gap'])}%", "sub": f"先物 {fmt_yen(f['value'])}"}

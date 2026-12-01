@@ -104,11 +104,15 @@ def before(df, D):
     return z if len(z) else None
 
 
-def fut_intraday(D, prevJ):
-    """日足に先物の足が無い朝の代わり: 15分足の最後の値（前営業日の15時30分より後・D の朝6時30分まで）"""
+FUT_CUTOFF = "06:05"     # 朝の先物は、この時刻（日本時間）までに閉じた15分足の最後の値
+FUT_MIN_CT = 10 * 60     # その足の終わりが、米国の最後の取引日の 10:00（シカゴ）より後であること（古い値を使わない）
+
+
+def intraday_15m(ticker="NIY=F", period="5d"):
+    """15分足の終値（index は日本時間の足の始まり）。取れなければ None"""
     import yfinance as yf
     try:
-        h = yf.download("NIY=F", period="5d", interval="15m", progress=False, auto_adjust=False, threads=False)
+        h = yf.download(ticker, period=period, interval="15m", progress=False, auto_adjust=False, threads=False)
     except Exception:
         return None
     if h is None or len(h) == 0:
@@ -118,13 +122,36 @@ def fut_intraday(D, prevJ):
     idx = pd.to_datetime(h.index)
     if idx.tz is None:
         idx = idx.tz_localize("UTC")
-    h.index = idx.tz_convert("Asia/Tokyo")
-    lo = pd.Timestamp(f"{prevJ} 15:30", tz="Asia/Tokyo")
-    hi = pd.Timestamp(f"{D} 06:30", tz="Asia/Tokyo")
-    z = h[(h.index > lo) & (h.index <= hi)]["Close"].dropna()
+    s = pd.Series(pd.to_numeric(h["Close"].values, errors="coerce"), index=idx.tz_convert("Asia/Tokyo"))
+    return s.dropna()
+
+
+def pick_fut(h15, D, us_day, prev_close):
+    """朝の先物（CME日経先物・円建て）を15分足から選ぶ。返り値 ({value, time, bar_ct} または None, 理由)。
+    2026-12-01 夜に直した: これまでは日足（NIY=F）の最後の足の終値を使っていたが、
+      - 朝6時の時点では、その足（シカゴの取引日）はまだ終わっていない（冬は日本時間7時まで）。途中の足の終値は
+        Yahoo が夜のあいだ更新しておらず、12/1 の朝は前日15時ごろの値（60,070円）が入っていた
+        （前日の日経平均の終値 60,070.75円とほぼ同じ。6時の本当の値は 59,955円）
+      - 終わった日足の終値も、6時の値ではない（9〜11月の39朝で、6時の値と平均0.36%・最大1.9%ずれていた）
+    決まり:
+      - 日本時間 D の FUT_CUTOFF までに閉じた15分足の最後の値
+      - 新しさ: その足の終わりが、米国の最後の取引日（us_day・シカゴの日付）の 10:00 より後（祝日の短縮取引も含む）。
+        それより古い足しか無ければ使わない（「取れませんでした」と出す）
+      - 取り違え: 前日の日経平均の終値と1円未満の差なら使わない（指数の値を先物として取っていないか）"""
+    if h15 is None or not len(h15):
+        return None, "15分足が取れなかった"
+    cut = pd.Timestamp(f"{D} {FUT_CUTOFF}", tz="Asia/Tokyo")
+    z = h15[h15.index + pd.Timedelta(minutes=15) <= cut]
     if not len(z):
-        return None
-    return float(z.iloc[-1]), z.index[-1].strftime("%Y-%m-%d %H:%M")
+        return None, "朝の時刻までに閉じた15分足が無い"
+    end = z.index[-1] + pd.Timedelta(minutes=15)
+    end_ct = end.tz_convert("America/Chicago")
+    if end_ct.date() != us_day or end_ct.hour * 60 + end_ct.minute < FUT_MIN_CT:
+        return None, f"最後の15分足が古い（シカゴの {end_ct:%Y-%m-%d %H:%M}・米国の最後の取引日 {us_day}）"
+    v = float(z.iloc[-1])
+    if prev_close is not None and abs(v - prev_close) < 1:
+        return None, f"前日の日経平均の終値（{prev_close:,.2f}）と同じ値（取り違えの疑い）"
+    return {"value": v, "time": end.strftime("%Y-%m-%d %H:%M"), "bar_ct": end_ct.strftime("%Y-%m-%d %H:%M")}, None
 
 
 def gdelt_hints(movers, D, prevJ, timeout=40):
@@ -254,28 +281,6 @@ def build(D, live, news=False, score3_path=None, docs_dir=None):
     st["n225_recent"] = [[i.date().isoformat(), round(float(r.Open), 2), round(float(r.High), 2), round(float(r.Low), 2), round(float(r.Close), 2)]
                          for i, r in ok.tail(15).iterrows()]
 
-    # ── 段1: 朝の先物
-    fut = None
-    if "n225_prev" not in st["missing"]:
-        f = before(daily("NIY=F", "1mo", live), D)
-        if f is not None:
-            f = f.dropna(subset=["Close"])
-            if len(f) and f.index[-1].date() >= prevJ:
-                fut = (float(f["Close"].iloc[-1]), f.index[-1].date().isoformat(), "CME日経先物（円建て・日足の最後の値）")
-        if fut is None and live:
-            x = fut_intraday(D, prevJ)
-            if x:
-                fut = (x[0], x[1], "CME日経先物（円建て・15分足の最後の値）")
-    if fut is None:
-        st["missing"].append("fut")
-    else:
-        g = (fut[0] / pC - 1) * 100
-        st["fut"] = {"value": round(fut[0]), "date": fut[1], "source": fut[2], "gap": round(g, 2)}
-        a = abs(g)
-        cell = next(c for c in T["gap"] if c["lo"] <= a < c["hi"])
-        st["gap_stat"] = {"lo": cell["lo"], "hi": cell["hi"], "n": cell["n"], "same": cell["same"], "pct": pct(cell["same"], cell["n"]),
-                          "period_from": T["period"][:4]}
-
     # ── 夜の動き（ふだんの何倍か = その夜の動き ÷ その前の60日の動きの大きさの平均。b3 と同じ）
     night = []
     raw = {}
@@ -306,9 +311,36 @@ def build(D, live, news=False, score3_path=None, docs_dir=None):
     st["movers"] = movers[:3]
     if not night:
         st["missing"].append("night")
+    spx = next((x for x in night if x["name"] == "S&P500"), None)
+
+    # ── 段1: 朝の先物（2026-12-01 夜〜 15分足から。日足の終値は使わない＝pick_fut の説明）
+    fut = None
+    if "n225_prev" not in st["missing"]:
+        us_day = date.fromisoformat(spx["date"]) if spx else prevJ      # 米国の最後の取引日（祝日なら日本の前営業日）
+        x, why = pick_fut(intraday_15m("NIY=F", "5d" if live else "60d"), D, us_day, pC)
+        if x:
+            fut = (x["value"], x["time"], "CME日経先物（円建て・15分足・日本時間 " + x["time"][11:] + " までの最後の値）")
+            st["fut_bar_ct"] = x["bar_ct"]
+        elif not live and why.startswith("15分足が取れなかった"):
+            # 手元の見本で、15分足が残っていない古い朝だけ（Yahoo の15分足は直近60日）。本番の朝には使わない
+            f = before(daily("NIY=F", "1mo", live), D)
+            if f is not None and len(f.dropna(subset=["Close"])):
+                f = f.dropna(subset=["Close"])
+                fut = (float(f["Close"].iloc[-1]), f.index[-1].date().isoformat(), "CME日経先物（円建て・日足の終値。6時の値ではない・見本だけ）")
+        if fut is None:
+            st["fut_why"] = why
+            print(f"  先物を使わない: {why}", file=sys.stderr)
+    if fut is None:
+        st["missing"].append("fut")
+    else:
+        g = (fut[0] / pC - 1) * 100
+        st["fut"] = {"value": round(fut[0]), "date": fut[1], "source": fut[2], "gap": round(g, 2)}
+        a = abs(g)
+        cell = next(c for c in T["gap"] if c["lo"] <= a < c["hi"])
+        st["gap_stat"] = {"lo": cell["lo"], "hi": cell["hi"], "n": cell["n"], "same": cell["same"], "pct": pct(cell["same"], cell["n"]),
+                          "period_from": T["period"][:4]}
 
     # ── 段3: 寄ったあと（米国3段 × 先物4段の箱）
-    spx = next((x for x in night if x["name"] == "S&P500"), None)
     if spx is None:
         st["missing"].append("spx")
     if fut is not None and spx is not None:
