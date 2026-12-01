@@ -2,7 +2,7 @@
  "date": "2026-12-02",
  "made_at": "2026-12-02 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-01",
  "missing": [],
@@ -15,42 +15,57 @@
      "name": "米10年金利",
      "move": "米10年金利 +0.13ポイント",
      "ratio": "ふだんの3.0倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "強い経済指標と原油高が重なり、米長期金利が上がったと報じられている",
+     "url": "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html",
+     "urls": [
+      "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html"
+     ],
      "related": [
       "保険業（市場平均より高く始まった朝が75回のうち57回）",
       "銀行業（市場平均より高く始まった朝が75回のうち57回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 1
     },
     {
      "name": "原油WTI",
      "move": "原油WTI +4.7%",
      "ratio": "ふだんの2.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "イランが、ホルムズ海峡付近で複数のタンカーが機雷に触れたと発表し、原油が上げたと報じられている",
+     "url": "https://jbiznews.com/nasdaq-composite-climbs-1-31-as-chip-stocks-soar-4-71-oil-jumps-4-68-dow-jones-industrial-average-up-0-22-to-50935-33/",
+     "urls": [
+      "https://jbiznews.com/nasdaq-composite-climbs-1-31-as-chip-stocks-soar-4-71-oil-jumps-4-68-dow-jones-industrial-average-up-0-22-to-50935-33/"
+     ],
      "related": [
       "鉱業（市場平均より高く始まった朝が66回のうち59回）",
       "石油・石炭製品（市場平均より高く始まった朝が66回のうち53回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 2
     },
     {
-     "name": "米資本財XLI",
-     "move": "米資本財XLI +1.8%",
-     "ratio": "ふだんの1.9倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "SOX",
+     "move": "SOX +4.7%",
+     "ratio": "ふだんの1.6倍",
+     "what": "エヌビディアなどAI関連が戻し、半導体株が大きく上げたと報じられている",
+     "url": "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html",
+     "urls": [
+      "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html",
+      "https://www.cmg-plus.com/2026/12/01/19628/"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 5
     }
    ],
-   "mode": "machine",
-   "few": "ふだんの2倍以上動いたものは2つです。残りは、その次に大きかった動きです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米10年金利 +0.13ポイント（3.0倍）・原油WTI +4.7%（2.1倍）・米資本財XLI +1.8%（1.9倍）・銅 +2.2%（1.7倍）・SOX +4.7%（1.6倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
   },
   {
    "key": "open",
@@ -188,5 +203,8 @@
   "query": "(\"Treasury yields\" OR \"oil prices\") sourcelang:english",
   "note": ""
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-02 06:27",
+ "answer_searched": 6,
+ "answer_sha": "d6f7ee5827705aa6"
 }
