@@ -1,0 +1,587 @@
+{
+ "date": "2026-12-02",
+ "prev_date": "2026-12-01",
+ "live": true,
+ "made_at": "2026-12-02 06:06",
+ "missing": [],
+ "tables_made": "2026-11-30",
+ "prev_close": 60355.85,
+ "prev_close_date": "2026-12-01",
+ "prng20": 2.574,
+ "n225_recent": [
+  [
+   "2026-11-10",
+   59372.28,
+   60743.97,
+   59268.43,
+   60459.58
+  ],
+  [
+   "2026-11-11",
+   60525.3,
+   61390.79,
+   60318.08,
+   61248.59
+  ],
+  [
+   "2026-11-12",
+   61475.11,
+   61788.44,
+   60643.79,
+   60819.36
+  ],
+  [
+   "2026-11-13",
+   61223.41,
+   61902.5,
+   61082.23,
+   61142.35
+  ],
+  [
+   "2026-11-16",
+   61348.21,
+   61389.35,
+   59630.51,
+   59662.02
+  ],
+  [
+   "2026-11-17",
+   59295.8,
+   59369.14,
+   58691.11,
+   58860.43
+  ],
+  [
+   "2026-11-18",
+   59007.4,
+   59630.95,
+   58279.26,
+   59024.28
+  ],
+  [
+   "2026-11-19",
+   59025.19,
+   59660.61,
+   58750.53,
+   59444.21
+  ],
+  [
+   "2026-11-20",
+   58551.56,
+   58707.48,
+   56436.65,
+   56436.65
+  ],
+  [
+   "2026-11-24",
+   57009.99,
+   59262.57,
+   57009.99,
+   58644.63
+  ],
+  [
+   "2026-11-25",
+   58383.49,
+   58472.56,
+   56502.97,
+   57011.62
+  ],
+  [
+   "2026-11-26",
+   57429.54,
+   58251.93,
+   57288.1,
+   57499.16
+  ],
+  [
+   "2026-11-27",
+   57669.79,
+   58738.02,
+   57447.16,
+   58711.11
+  ],
+  [
+   "2026-11-30",
+   59289.52,
+   60089.26,
+   59279.14,
+   60070.75
+  ],
+  [
+   "2026-12-01",
+   60045.94,
+   60537.0,
+   59631.89,
+   60355.85
+  ]
+ ],
+ "night": [
+  {
+   "name": "米10年金利",
+   "date": "2026-12-01",
+   "value": 0.13,
+   "unit": "pt",
+   "ratio": 3.04,
+   "level": 5.05,
+   "sectors": [
+    {
+     "sector": "保険業",
+     "n": 75,
+     "hit": 57,
+     "dir": 1,
+     "med": 0.45
+    },
+    {
+     "sector": "銀行業",
+     "n": 75,
+     "hit": 57,
+     "dir": 1,
+     "med": 0.42
+    }
+   ]
+  },
+  {
+   "name": "S&P500",
+   "date": "2026-12-01",
+   "value": 0.81,
+   "unit": "%",
+   "ratio": 0.96,
+   "level": 7404.2
+  },
+  {
+   "name": "ナスダック",
+   "date": "2026-12-01",
+   "value": 1.31,
+   "unit": "%",
+   "ratio": 1.08,
+   "level": 24800.05
+  },
+  {
+   "name": "ダウ",
+   "date": "2026-12-01",
+   "value": 0.22,
+   "unit": "%",
+   "ratio": 0.28,
+   "level": 50935.33
+  },
+  {
+   "name": "SOX",
+   "date": "2026-12-01",
+   "value": 4.71,
+   "unit": "%",
+   "ratio": 1.61,
+   "level": 9883.19
+  },
+  {
+   "name": "VIX",
+   "date": "2026-12-01",
+   "value": -11.84,
+   "unit": "%",
+   "ratio": -1.45,
+   "level": 19.36
+  },
+  {
+   "name": "原油WTI",
+   "date": "2026-12-01",
+   "value": 4.67,
+   "unit": "%",
+   "ratio": 2.08,
+   "level": 86.25,
+   "sectors": [
+    {
+     "sector": "鉱業",
+     "n": 66,
+     "hit": 59,
+     "dir": 1,
+     "med": 1.36
+    },
+    {
+     "sector": "石油・石炭製品",
+     "n": 66,
+     "hit": 53,
+     "dir": 1,
+     "med": 0.67
+    }
+   ]
+  },
+  {
+   "name": "金",
+   "date": "2026-12-01",
+   "value": -0.82,
+   "unit": "%",
+   "ratio": -0.69,
+   "level": 3635.9
+  },
+  {
+   "name": "銅",
+   "date": "2026-12-01",
+   "value": 2.22,
+   "unit": "%",
+   "ratio": 1.66,
+   "level": 5.58
+  },
+  {
+   "name": "米金融XLF",
+   "date": "2026-12-01",
+   "value": -0.07,
+   "unit": "%",
+   "ratio": -0.08,
+   "level": 56.83
+  },
+  {
+   "name": "米地銀KRE",
+   "date": "2026-12-01",
+   "value": -0.75,
+   "unit": "%",
+   "ratio": -0.82,
+   "level": 68.9
+  },
+  {
+   "name": "米エネルギーXLE",
+   "date": "2026-12-01",
+   "value": 1.43,
+   "unit": "%",
+   "ratio": 1.18,
+   "level": 63.11
+  },
+  {
+   "name": "米ヘルスケアXLV",
+   "date": "2026-12-01",
+   "value": -1.37,
+   "unit": "%",
+   "ratio": -1.52,
+   "level": 180.79
+  },
+  {
+   "name": "米ハイテクXLK",
+   "date": "2026-12-01",
+   "value": 2.29,
+   "unit": "%",
+   "ratio": 1.36,
+   "level": 165.56
+  },
+  {
+   "name": "米公益XLU",
+   "date": "2026-12-01",
+   "value": 0.75,
+   "unit": "%",
+   "ratio": 0.98,
+   "level": 43.88
+  },
+  {
+   "name": "米資本財XLI",
+   "date": "2026-12-01",
+   "value": 1.83,
+   "unit": "%",
+   "ratio": 1.91,
+   "level": 170.0
+  },
+  {
+   "name": "米素材XLB",
+   "date": "2026-12-01",
+   "value": -0.29,
+   "unit": "%",
+   "ratio": -0.3,
+   "level": 51.69
+  },
+  {
+   "name": "米生活必需XLP",
+   "date": "2026-12-01",
+   "value": -0.75,
+   "unit": "%",
+   "ratio": -0.82,
+   "level": 90.53
+  },
+  {
+   "name": "米一般消費XLY",
+   "date": "2026-12-01",
+   "value": 0.94,
+   "unit": "%",
+   "ratio": 0.9,
+   "level": 121.42
+  },
+  {
+   "name": "米不動産XLRE",
+   "date": "2026-12-01",
+   "value": -0.25,
+   "unit": "%",
+   "ratio": -0.32,
+   "level": 43.58
+  },
+  {
+   "name": "米航空JETS",
+   "date": "2026-12-01",
+   "value": 0.14,
+   "unit": "%",
+   "ratio": 0.09,
+   "level": 28.62
+  },
+  {
+   "name": "香港ハンセン(前日)",
+   "date": "2026-12-01",
+   "value": -0.44,
+   "unit": "%",
+   "ratio": -0.47,
+   "level": 22800.89
+  },
+  {
+   "name": "上海総合(前日)",
+   "date": "2026-12-01",
+   "value": -0.58,
+   "unit": "%",
+   "ratio": -0.82,
+   "level": 3653.22
+  }
+ ],
+ "movers_all": 2,
+ "movers": [
+  {
+   "name": "米10年金利",
+   "date": "2026-12-01",
+   "value": 0.13,
+   "unit": "pt",
+   "ratio": 3.04,
+   "level": 5.05,
+   "sectors": [
+    {
+     "sector": "保険業",
+     "n": 75,
+     "hit": 57,
+     "dir": 1,
+     "med": 0.45
+    },
+    {
+     "sector": "銀行業",
+     "n": 75,
+     "hit": 57,
+     "dir": 1,
+     "med": 0.42
+    }
+   ]
+  },
+  {
+   "name": "原油WTI",
+   "date": "2026-12-01",
+   "value": 4.67,
+   "unit": "%",
+   "ratio": 2.08,
+   "level": 86.25,
+   "sectors": [
+    {
+     "sector": "鉱業",
+     "n": 66,
+     "hit": 59,
+     "dir": 1,
+     "med": 1.36
+    },
+    {
+     "sector": "石油・石炭製品",
+     "n": 66,
+     "hit": 53,
+     "dir": 1,
+     "med": 0.67
+    }
+   ]
+  }
+ ],
+ "fut_bar_ct": "2026-12-01 15:00",
+ "fut": {
+  "value": 61190,
+  "date": "2026-12-02 06:00",
+  "source": "CME日経先物（円建て・15分足・日本時間 06:00 までの最後の値）",
+  "gap": 1.38
+ },
+ "gap_stat": {
+  "lo": 1,
+  "hi": 99,
+  "n": 1263,
+  "same": 1138,
+  "pct": 90,
+  "period_from": "2004"
+ },
+ "box": {
+  "us": "米国株（S&P500）±1%以内",
+  "fg": "先物+1%以上",
+  "spx": 0.81,
+  "n": 277,
+  "up": 125,
+  "pct": 45,
+  "med": -0.15,
+  "n_e": 229,
+  "up_e": 108,
+  "pct_e": 47
+ },
+ "horizon": {
+  "start": 61190,
+  "start_kind": "朝の先物の水準",
+  "prng20": 2.57,
+  "vix": 19.36,
+  "prng20_q": 5,
+  "5": {
+   "lo80": 56539,
+   "hi80": 65767,
+   "lo50": 59071,
+   "hi50": 63778,
+   "end_date": "2026-12-08",
+   "deep_line": 59354,
+   "deep_prng": {
+    "q": 5,
+    "n": 1075,
+    "k": 385,
+    "pct": 36
+   },
+   "deep_vix": {
+    "bin": "15〜20",
+    "n": 1730,
+    "k": 382,
+    "pct": 22
+   },
+   "deep_all": {
+    "n": 5372,
+    "k": 1177,
+    "pct": 22
+   }
+  },
+  "10": {
+   "lo80": 54289,
+   "hi80": 68134,
+   "lo50": 58332,
+   "hi50": 65057,
+   "end_date": "2026-12-15",
+   "deep_line": 59354,
+   "deep_prng": {
+    "q": 5,
+    "n": 1075,
+    "k": 518,
+    "pct": 48
+   },
+   "deep_vix": {
+    "bin": "15〜20",
+    "n": 1730,
+    "k": 628,
+    "pct": 36
+   },
+   "deep_all": {
+    "n": 5372,
+    "k": 1922,
+    "pct": 36
+   }
+  },
+  "period": "2004-02-23〜2026-11-16"
+ },
+ "stance": {
+  "key": "defense",
+  "jp": "守り",
+  "total": -3,
+  "axes": {
+   "trend": -2,
+   "risk": -1,
+   "flow": 0
+  },
+  "trade_date": "2026-12-01"
+ },
+ "news_hints": {
+  "tried": true,
+  "items": [
+   {
+    "url": "https://arynews.tv/gold-and-silver-prices-decline-in-pakistan",
+    "domain": "arynews.tv",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   },
+   {
+    "url": "https://investinglive.com/commodities/gold-remains-rangebound-near-recent-lows-amid-lack-of-catalysts-as-traders-await-us-data-and-fed-decision/",
+    "domain": "investinglive.com",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   },
+   {
+    "url": "https://aninews.in/news/business/sensex-falls-over-500-points-nifty-slips-below-25900-amid-profit-booking20261201155050/",
+    "domain": "aninews.in",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   },
+   {
+    "url": "https://www.dailyforex.com/forex-technical-analysis/2026/12/eurusd-forex-signal-1-december-2026/252357",
+    "domain": "dailyforex.com",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   },
+   {
+    "url": "https://www.vol.at/fueling-up-is-getting-more-expensive-again-whats-changing-in-december/11626181",
+    "domain": "vol.at",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   },
+   {
+    "url": "https://investinglive.com/commodities/crude-oil-is-caught-between-middle-east-tensions-and-weakening-demand-risks/",
+    "domain": "investinglive.com",
+    "seen": "20261201T113000Z",
+    "kw": "oil prices"
+   },
+   {
+    "url": "https://www.energylivenews.com/2026/12/01/iea-boss-warns-energy-prices-will-be-even-higher-if-europe-has-harsh-winter/",
+    "domain": "energylivenews.com",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   },
+   {
+    "url": "https://www.dailyliberal.com.au/story/9401437/global-shares-rise-dollar-eases-ahead-of-fed-rates-bet/",
+    "domain": "dailyliberal.com.au",
+    "seen": "20261201T113000Z",
+    "kw": "Treasury yields"
+   }
+  ],
+  "query": "(\"Treasury yields\" OR \"oil prices\") sourcelang:english",
+  "note": ""
+ },
+ "context": {
+  "events": {
+   "night": [],
+   "today": [],
+   "week": [
+    {
+     "d": "2026-12-04",
+     "time": "22:30",
+     "t": "米雇用統計（11月分）",
+     "k": "payroll"
+    }
+   ]
+  },
+  "jp_prev": {
+   "date": "2026-12-01",
+   "n225": 0.47,
+   "topix_etf": 0.76,
+   "up": [
+    {
+     "s": "電気・ガス業",
+     "v": 2.58
+    },
+    {
+     "s": "鉱業",
+     "v": 1.98
+    },
+    {
+     "s": "石油・石炭製品",
+     "v": 1.66
+    }
+   ],
+   "down": [
+    {
+     "s": "その他製品",
+     "v": -1.62
+    },
+    {
+     "s": "小売業",
+     "v": -0.43
+    },
+    {
+     "s": "電気機器",
+     "v": -0.12
+    }
+   ],
+   "stop_high": 6,
+   "stop_low": 0
+  }
+ }
+}
