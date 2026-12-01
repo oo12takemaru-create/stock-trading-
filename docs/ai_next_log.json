@@ -15,7 +15,15 @@
     "hi50": 59777,
     "deep_line": 55683,
     "deep_pct_prng": 36,
-    "deep_pct_vix": 27
+    "deep_pct_vix": 27,
+    "result": {
+     "close": 60355.85,
+     "close_date": "2026-12-01",
+     "in80": true,
+     "in50": false,
+     "low": 56502.97,
+     "deep": false
+    }
    },
    "10": {
     "end_date": "2026-12-08",
@@ -150,22 +158,56 @@
     "deep_line": 58268,
     "deep_pct_prng": 48,
     "deep_pct_vix": 43
+   },
+   "day1": {
+    "close": 60355.85,
+    "same_dir": false
+   }
+  },
+  {
+   "date": "2026-12-02",
+   "start": 61215,
+   "start_kind": "朝の先物の水準",
+   "sample": false,
+   "fut_gap": 1.42,
+   "prev_close": 60355.85,
+   "5": {
+    "end_date": "2026-12-08",
+    "lo80": 56562,
+    "hi80": 65794,
+    "lo50": 59095,
+    "hi50": 63804,
+    "deep_line": 59379,
+    "deep_pct_prng": 36,
+    "deep_pct_vix": 22
+   },
+   "10": {
+    "end_date": "2026-12-15",
+    "lo80": 54311,
+    "hi80": 68162,
+    "lo50": 58355,
+    "hi50": 65083,
+    "deep_line": 59379,
+    "deep_pct_prng": 48,
+    "deep_pct_vix": 36
    }
   }
  ],
  "summary": {
   "5": {
    "n": 0,
+   "in50": 0,
    "in80": 0,
    "deep": 0
   },
   "10": {
    "n": 0,
+   "in50": 0,
    "in80": 0,
    "deep": 0
   },
   "day1": {
-   "n": 0,
+   "n": 1,
    "same": 0
   }
  },
