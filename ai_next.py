@@ -8,7 +8,8 @@
 
 ■ 5段
   1 今日の寄り付き（先物の事実＋夜に2倍以上動いたものと、寄り付きまでの業種の記録）
-  2 今朝の3つ（ふだんの何倍か。何があったかは、出どころの URL がある文だけ。無ければ書かない）
+  2 今朝の3つ（2026-12-01 夜〜: ニュースが入るまでは夜の動きの大きい順に3つ（何倍か）。routine のニュースが入ったら、
+    夜の値動き・米国の出来事・今日の予定から相場に効いた順の3つまで。何があったかは、出どころの URL がある文だけ）
   3 寄ったあと（同じ形の朝の記録。ほぼ五分五分と正直に）
   4 2週間の見立て（5・10営業日後の終値の帯と、途中で−3%以上下げた割合。答え合わせつき）
   5 数週間の地合い（機械の3軸の構え。当日の○×からは外す）
@@ -69,6 +70,37 @@ def move_text(m):
     return f"{sgn(m['value'], 1)}%"
 
 
+def night_sorted(st):
+    """夜の動きの一覧を「ふだんの何倍か」の大きい順に（NEXT_PROMPT の番号＝ref はこの順）。
+    morning_stats の movers（2倍以上・大きい順）と同じ並べ方なので、2倍以上のものは一覧の先頭に同じ番号で並ぶ
+    （v の無い古い答えの ref もそのまま当たる）。night が無い古い next_stats では movers を使う"""
+    n = st.get("night") or st.get("movers") or []
+    return sorted(n, key=lambda x: -abs(x["ratio"]))
+
+
+def related_lines(m, st=None):
+    secs = m.get("sectors")
+    if secs is None and st:
+        secs = next((x.get("sectors") for x in st.get("movers") or [] if x["name"] == m["name"]), None)
+    if abs(m["ratio"]) < 2:
+        return ["ふだんの2倍に届かない動きなので、業種の記録は出しません"]
+    out = [f"{s['sector']}（市場平均より{'高く' if s['dir'] > 0 else '安く'}始まった朝が{s['n']}回のうち{s['hit']}回）" for s in secs or []]
+    return out or ["寄り付きまでに業種の差が出た記録はありません"]
+
+
+def night_item(m, st=None):
+    return {"name": m["name"], "move": f"{nm(m['name'])} {move_text(m)}", "ratio": f"ふだんの{abs(m['ratio']):.1f}倍",
+            "what": None, "url": None, "urls": [], "related": related_lines(m, st)}
+
+
+def night_top_line(ns, k=5):
+    return "夜の動きの大きい順: " + "・".join(f"{nm(m['name'])} {move_text(m)}（{abs(m['ratio']):.1f}倍）" for m in ns[:k])
+
+
+KIND_LABEL = {"night": "夜の値動き", "us": "米国の出来事", "today": "今日の予定"}
+TRACE_SMALL = "値段の跡は小さい（夜の動きの一覧に、はっきり結び付く大きな動きはありません）"
+
+
 def sector_line(m, s):
     up = m["value"] > 0
     verb = "大きく上がった" if up else "大きく下がった"
@@ -103,7 +135,9 @@ def build_sections(st):
     elif "spx" in miss:
         s1["lines"].append("米国の市場が休みだったので（祝日など）、米国の値動きはありません。業種の記録は出しません。")
     elif not mv:
-        s1["lines"].append("夜に、ふだんの2倍以上動いたものはありません。業種の記録は出しません。")
+        top = night_sorted(st)[:1]
+        s1["lines"].append("夜に、ふだんの2倍以上動いたものはありません。業種の記録は出しません。"
+                           + (f"いちばん大きかったのは{nm(top[0]['name'])} {move_text(top[0])}（ふだんの{abs(top[0]['ratio']):.1f}倍）です。" if top else ""))
     else:
         s1["lines"].append("夜に、ふだんの2倍以上動いたもの: " + "・".join(f"{nm(m['name'])} {move_text(m)}（{abs(m['ratio']):.1f}倍）" for m in mv) + "。")
         for m in mv:
@@ -113,28 +147,25 @@ def build_sections(st):
             s1["lines"].append("この動きでは、寄り付きまでに業種の差が出た記録はありません。")
     secs.append(s1)
 
-    # 段2
-    s2 = {"key": "three", "title": "今朝の3つ", "items": []}
-    if "night" in miss:
+    # 段2（2026-12-01 夜に変更: 「2倍以上だけ」をやめ、ニュースが入るまでは夜の動きの大きい順に3つ。
+    #   ニュース（routine）が入ったら merge_answer が「相場に効いた順の3つまで」に置き換える）
+    s2 = {"key": "three", "title": "今朝の3つ", "items": [], "mode": "machine"}
+    ns = night_sorted(st)
+    if "night" in miss or not ns:
         s2["empty"] = "今朝は、夜の値動きが取れませんでした。"
-    elif not mv and "spx" in miss:
-        s2["empty"] = "今朝は、米国の市場が休みで、ふだんより大きく動いたものはありません（取れたのは香港・上海などだけです）。"
-    elif not mv:
-        s2["empty"] = "今朝は、ふだんより大きく動いたものはありません。"
     else:
-        for m in mv:
-            it = {"name": m["name"], "move": f"{nm(m['name'])} {move_text(m)}", "ratio": f"ふだんの{abs(m['ratio']):.1f}倍",
-                  "what": None, "url": None, "urls": [],
-                  "related": [f"{s['sector']}（市場平均より{'高く' if s['dir'] > 0 else '安く'}始まった朝が{s['n']}回のうち{s['hit']}回）"
-                              for s in m.get("sectors", [])]}
-            secs_ = it["related"]
-            if not secs_:
-                it["related"] = ["寄り付きまでに業種の差が出た記録はありません"]
-            s2["items"].append(it)
-        if st.get("movers_all", 0) > len(mv):
-            s2["more"] = f"ほかにも、ふだんの2倍以上動いたものが{st['movers_all'] - len(mv)}個ありました（倍率の大きい3つまで）。"
-        if len(mv) < 3:
-            s2["few"] = f"今朝は{len(mv)}つだけです。"
+        for m in ns[:3]:
+            s2["items"].append(night_item(m, st))
+        n2 = st.get("movers_all", 0)
+        if "spx" in miss:
+            s2["few"] = "米国の市場が休みだったので、夜の動きは香港・上海などだけです。"
+        elif n2 == 0:
+            s2["few"] = "今朝は、ふだんの2倍以上動いたものはありません。夜の動きの大きい順に3つを出しています。"
+        elif n2 < 3:
+            s2["few"] = f"ふだんの2倍以上動いたものは{n2}つです。残りは、その次に大きかった動きです。"
+        elif n2 > 3:
+            s2["more"] = f"ほかにも、ふだんの2倍以上動いたものが{n2 - 3}個ありました（倍率の大きい3つまで）。"
+        s2["night_top"] = night_top_line(ns)
         s2["note"] = "「何があったか」は、出どころのリンクを付けられる文だけを書きます。今朝は、出どころを付けられた文がまだありません（朝のうちに、別の routine が調べて足します）。"
     secs.append(s2)
 
@@ -255,11 +286,11 @@ def iter_texts(secs):
         for k in ("lines", "sectors"):
             for i, t in enumerate(s.get(k, [])):
                 yield s, k, i, t
-        for k in ("empty", "more", "few", "note", "answer_note"):
+        for k in ("empty", "more", "few", "note", "answer_note", "night_top"):
             if s.get(k):
                 yield s, k, None, s[k]
         for it in s.get("items", []):
-            for k in ("move", "ratio", "what"):
+            for k in ("move", "ratio", "what", "trace", "kind_label"):
                 if it.get(k):
                     yield it, k, None, it[k]
             for i, t in enumerate(it.get("related", [])):
@@ -304,7 +335,7 @@ DENY_DOMAINS = [
     "news.google.com", "news.yahoo.co.jp", "msn.com", "smartnews.com", "newspicks.com", "gunosy.com", "flipboard.com",
 ]
 DENY_WORDS = ["matome", "antenna", "affiliate"]     # ドメイン名にこの語を含むもの（まとめ・アンテナ・アフィリエイト）
-DIGIT_OK = re.compile(r"\d{1,2}(?:月|日|時)")
+DIGIT_OK = re.compile(r"[0-9０-９]{1,2}(?:月|日|時|分)")
 WHAT_MAX = 70          # 1行（指示は60字以内。少し超えたものまでは通す）
 
 
@@ -370,30 +401,46 @@ def merge_answer(secs, st, ans, reach=None):
             月日時のほかに数字がある（routine が作った数字は通さない）・使わない言葉・言い切り・銘柄コード
     reach: {url: {"ok": bool}}（ingest で check_urls を通したもの）。None なら開けるかは見ない（テスト・手元）
     返り値: (落とした答え, 注意)"""
+    """2026-12-01 夜〜 答えの形は2通り:
+      v2（"v": 2）: 3つまで。1つごとに kind（night=夜の値動き・us=米国の出来事・today=今日の予定）・what・urls・ref（任意）。
+          ref は NEXT_PROMPT の「夜の動きの一覧」の番号（night_sorted の順・1から）。ref が無い出来事には「値段の跡は小さい」を添える。
+          並べ順は ref のあるものを ref の小さい順（＝夜に大きく動いた順）、ref の無いものはそのあと routine の順。
+      v なし（12/1 朝までの形）: ref は「夜にふだんの2倍以上動いたもの」の番号（一覧の先頭と同じ番号）。ref 必須。
+    ニュースが1つでも通ったら、段2は「ニュースの3つまで」に置き換える（夜の動きの大きい順は night_top の1行に残す）。"""
     dropped, warn = [], []
     if not ans:
         return dropped, warn
     s2 = next(s for s in secs if s["key"] == "three")
-    items = s2.get("items", [])
     if ans.get("date") and ans["date"] != st.get("date"):
         dropped.append({"ref": None, "what": "", "urls": [], "why": [f"日付が違う（{ans['date']}）"]})
         return dropped, warn
+    v2 = ans.get("v") == 2
+    ns = night_sorted(st)
+    nref = len(ns) if v2 else min(len(ns), len(st.get("movers") or []))
     allowed = _allowed_numbers(st)
     seen = set()
+    news = []
     for a in (ans.get("three") or [])[:3]:
+        if not isinstance(a, dict):
+            continue
         ref = a.get("ref")
-        it = None
-        if isinstance(ref, int) and not isinstance(ref, bool) and 1 <= ref <= len(items):
-            it = items[ref - 1]
-        elif a.get("name"):
-            it = next((x for x in items if x["name"] == a["name"]), None)
+        has_ref = ref is not None
+        m = None
+        if isinstance(ref, int) and not isinstance(ref, bool) and 1 <= ref <= nref:
+            m = ns[ref - 1]
+        elif not has_ref and not v2 and a.get("name"):
+            m = next((x for x in ns[:nref] if x["name"] == a["name"]), None)
+            has_ref = m is not None
+        kind = a.get("kind") if a.get("kind") in KIND_LABEL else ("night" if (m is not None or not v2) else "us")
         what = (a.get("what") or "").strip() if isinstance(a.get("what"), str) else ""
         urls = a.get("urls") or ([a["url"]] if a.get("url") else [])
         urls = [u.strip() for u in urls if isinstance(u, str) and u.strip()][:2]
         why = []
-        if it is None:
+        if has_ref and m is None:
             why.append("今朝の動きの番号に無い")
-        elif id(it) in seen:
+        elif not v2 and m is None:
+            why.append("今朝の動きの番号に無い")
+        elif m is not None and m["name"] in seen:
             why.append("同じ動きの2つ目")
         good, bad_u = [], []
         for u in urls:
@@ -416,17 +463,35 @@ def merge_answer(secs, st, ans, reach=None):
             why.append("月日時のほかに数字がある（数字は next_stats から入れる）")
         why += [w for w in check_text(what, allowed) if not w.startswith("next_stats に無い数字")]
         if why:
-            dropped.append({"ref": ref, "name": a.get("name"), "what": what, "urls": urls, "why": why})
+            dropped.append({"ref": ref, "name": a.get("name"), "kind": kind, "what": what, "urls": urls, "why": why})
             continue
-        seen.add(id(it))
-        it["what"], it["urls"], it["url"] = what, good, good[0]
+        if m is not None:
+            seen.add(m["name"])
+            it = night_item(m, st)
+        else:
+            it = {"name": None, "move": None, "ratio": None, "related": [], "trace": TRACE_SMALL}
+        it.update(what=what, urls=good, url=good[0], kind=kind, kind_label=KIND_LABEL[kind],
+                  ref=(ns.index(m) + 1) if m is not None else None)
+        news.append(it)
         if bad_u:
-            warn.append(f"{it['name']}: URL を{len(bad_u)}本落とした（" + "・".join(bad_u) + "）")
-    doms = [url_domain(it["url"]) for it in items if it.get("what")]
+            warn.append(f"{it['name'] or KIND_LABEL[kind]}: URL を{len(bad_u)}本落とした（" + "・".join(bad_u) + "）")
+    doms = [url_domain(it["url"]) for it in news]
     if len(doms) >= 2 and len(set(doms)) == 1:
         warn.append(f"出どころが同じドメインばかり（{doms[0]}・{len(doms)}つ）")
-    if any(it.get("what") for it in items):
-        s2["note"] = "「何があったか」は、出どころのリンクを付けられた文だけです。原因の言い切りではなく、時刻が重なった出来事です。"
+    if news:
+        # 値段を大きく動かした順: 夜の動きに結び付くもの（ref の小さい順）→ 結び付かない出来事（routine の順）
+        news.sort(key=lambda x: (x["ref"] is None, x["ref"] or 0))
+        s2["items"] = news
+        s2["mode"] = "news"
+        s2.pop("empty", None)
+        s2.pop("more", None)
+        s2.pop("few", None)
+        if len(news) < 3:
+            s2["few"] = f"出どころのリンクを付けられたものは{len(news)}つでした（水増ししません）。"
+        if ns:
+            s2["night_top"] = night_top_line(ns)
+        s2["note"] = ("今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。"
+                      "原因の言い切りではなく、時刻が重なった出来事です。")
     return dropped, warn
 
 
@@ -436,18 +501,58 @@ def next_prompt(st):
     prev = st.get("prev_date", "")
     L = [f"# AI朝刊の新しい形（試し）: 今朝のニュース3つの材料 {D}", "",
          f"- 日本の今日: {D}（前営業日 {prev}）",
-         f"- 調べる時間の窓: {prev} の日本時間16時ごろ 〜 {D} の日本時間6時ごろ（米国の {prev} の取引時間を含む）", ""]
+         f"- 調べる時間の窓: {prev} の日本時間16時ごろ 〜 {D} の日本時間6時ごろ（米国の {prev} の取引時間を含む）",
+         f"- ただし「(前日)」の付いた香港・上海は {prev} の日中（日本時間の朝〜16時ごろ）の値動き。その原因はその日中の出来事を調べる",
+         "- 答えの形: v2（この材料には「## 夜の動きの一覧」の節がある。答えに \"v\": 2 を入れ、ref はその一覧の番号で指す）", ""]
+    ns = night_sorted(st)
+    L += ["## 夜の動きの一覧（ふだんの何倍かの大きい順・ref はこの番号）", ""]
+    if not ns:
+        L.append("取れませんでした（ref は使わない。米国の出来事・今日の予定から選ぶ）")
+    for i, m in enumerate(ns, 1):
+        L.append(f"{i}. {m['name']}: {move_text(m)}（{'上げ' if m['value'] > 0 else '下げ' if m['value'] < 0 else '変わらず'}・"
+                 f"ふだんの{abs(m['ratio']):.1f}倍・{m['date']} の値）" + ("　★2倍以上" if abs(m["ratio"]) >= 2 else ""))
+    if st.get("fut"):
+        L.append(f"- 参考: 朝の先物（CME日経先物）は前日の終値から {sgn(st['fut']['gap'])}%（一覧の番号では指さない）")
+    if "spx" in (st.get("missing") or []):
+        L.append("- 参考: 米国の市場は休みだった（祝日など）。米国の値動きは一覧に無い")
     mv = st.get("movers") or []
+    L += ["", "## 夜にふだんの2倍以上動いたもの（上の一覧の先頭と同じ番号）", ""]
     if not mv:
-        L += ["## 夜にふだんの2倍以上動いたもの", "", "なし（今朝は検索しない。three は空のまま）"]
-    else:
-        L += ["## 夜にふだんの2倍以上動いたもの（ref の番号で指す）", ""]
-        for i, m in enumerate(mv, 1):
-            L.append(f"{i}. {m['name']}: {move_text(m)}（ふだんの{abs(m['ratio']):.1f}倍・{m['date']} の値）")
+        L.append("なし（静かな朝。v2 では、下の米国の出来事・今日の予定からも選ぶ。v の無い古い形の答えでは検索しない）")
+    for i, m in enumerate(mv, 1):
+        L.append(f"{i}. {m['name']}: {move_text(m)}（ふだんの{abs(m['ratio']):.1f}倍・{m['date']} の値）")
+    ctx = st.get("context") or {}
+    ev = ctx.get("events") or {}
+
+    def evl(xs):
+        return [f"- {x['d']} {x.get('time', '')} {x['t']}" for x in xs] or ["- なし（手元の日程表にあるのは 日銀・FOMC・米CPI・米雇用統計・SQ などだけ）"]
+    L += ["", "## 夜の窓の中にあった予定（手元の日程表から）", ""] + evl(ev.get("night") or [])
+    L += ["", f"## 今日（{D}）の日本時間の予定（手元の日程表から）", ""] + evl(ev.get("today") or [])
+    ks = ctx.get("kessan")
+    if ks:
+        L.append(f"- 決算の発表予定（JPX に届け出があったもの）: {ks['n']}社" + (f"（大きな会社: {'・'.join(ks['major_names'])}）" if ks.get("major_names") else ""))
+    if ev.get("week"):
+        L += ["", "## この先1週間の予定（参考。今日のことではない）", ""] + evl(ev["week"])
+    jp = ctx.get("jp_prev")
+    if jp:
+        L += ["", f"## 前日（{jp['date']}）の日本株（公開の JSON から）", ""]
+        if jp.get("n225") is not None:
+            L.append(f"- 日経平均: 前日比 {sgn(jp['n225'])}%")
+        if jp.get("topix_etf") is not None:
+            L.append(f"- TOPIX連動ETF（1306）: {sgn(jp['topix_etf'])}%")
+        if jp.get("up"):
+            L.append("- 値上がりの業種の上位: " + "・".join(f"{x['s']} {sgn(x['v'])}%" for x in jp["up"]))
+        if jp.get("down"):
+            L.append("- 値下がりの業種の上位: " + "・".join(f"{x['s']} {sgn(x['v'])}%" for x in jp["down"]))
+        if jp.get("stop_high") is not None:
+            L.append(f"- ストップ高（終値）: {jp['stop_high']}・ストップ安（終値）: {jp.get('stop_low', 0)}")
     L += ["", "## 書くもの（ai_next_answer.json）", "",
-          '{"date": "' + D + '", "three": [{"ref": 1, "what": "自分の言葉で1行（60字以内・数字を書かない）", "urls": ["https://..."]}], "searched": 0}',
-          "", "- 数字（何%・何倍・何回・金額）は書かない。数字はあとで機械が next_stats.json から入れる（月・日・時刻だけは可）",
-          "- 出どころが見つからない番号は書かない。0〜3つ。水増ししない"]
+          '{"v": 2, "date": "' + D + '", "three": [{"kind": "night", "ref": 1, "what": "自分の言葉で1行（60字以内・数字を書かない）", "urls": ["https://..."]}, '
+          '{"kind": "us", "what": "…", "urls": ["https://..."]}], "searched": 0}',
+          "", "- kind: night（夜の値動きの原因）・us（米国の夜の主な出来事）・today（今日の日本株に関係する出来事）",
+          "- ref: 上の「夜の動きの一覧」の番号。値段の動きに結び付かない出来事は ref を書かない（機械が「値段の跡は小さい」と添える）",
+          "- 数字（何%・何倍・何回・金額・年）は書かない。数字はあとで機械が next_stats.json から入れる（月・日・時・分だけは可）",
+          "- 確かな出どころ（記事の日付が上の時間の窓の中だと確かめたもの）が無いものは書かない。0〜3つ。水増ししない"]
     return "\n".join(L) + "\n"
 
 
@@ -512,6 +617,8 @@ def build(st, ans=None, sample=False, reach=None):
                 if it.get("what") in texts:
                     it["what"] = it["url"] = None
                     it["urls"] = []
+            if s.get("mode") == "news":
+                s["items"] = [it for it in s["items"] if it.get("what")]
     out = {"date": st["date"], "made_at": st.get("made_at"), "sample": sample,
            "kind": "routine+machine" if any(it.get("what") for s in secs for it in s.get("items", [])) else "machine",
            "live": st.get("live"), "prev_date": st.get("prev_date"), "missing": st.get("missing", []),
@@ -579,12 +686,26 @@ def main():
         print("::warning::日経平均の日足が取れなかった（新しい形は書かない）")
         sys.exit(1)
     ans = None
+    sha = None
     if a.answer and Path(a.answer).exists():
+        import hashlib
+        sha = hashlib.sha256(Path(a.answer).read_bytes()).hexdigest()[:16]
         try:
             ans = json.loads(Path(a.answer).read_text(encoding="utf-8"))
+            if not isinstance(ans, dict):
+                raise ValueError("JSON の形が違う（{...} でない）")
         except Exception as e:
+            ans = None
             print(f"::warning::ai_next_answer.json が読めない（{e}）。機械の版で出す")
     day = Path(a.docs) / "ai_next" / f"{st['date']}.json"
+    if ans is not None and day.exists():
+        # 二重に取り込んでも同じ結果に（routine の push の起動と、7:00 の拾い直しの両方が走る朝）
+        try:
+            if json.loads(day.read_text(encoding="utf-8")).get("answer_sha") == sha:
+                print(f"{st['date']} は同じ答えをもう取り込んでいるので、書き直さない（answer_sha={sha}）")
+                return
+        except Exception:
+            pass
     if a.keep_routine and day.exists():
         try:
             if json.loads(day.read_text(encoding="utf-8")).get("kind", "").startswith("routine"):
@@ -601,11 +722,16 @@ def main():
     if ans is not None:
         out["answer_at"] = datetime.now(JST).strftime("%Y-%m-%d %H:%M")
         out["answer_searched"] = ans.get("searched")
+        out["answer_sha"] = sha
     write_docs(out, st, a.docs, sample=a.sample)
     ck = out["checks"]
     print(f"ai_next: {out['date']} kind={out['kind']} 欠け={out['missing']} 落とした行={len(ck['dropped_lines'])} 落とした答え={len(ck['dropped_answer'])}")
     for d in ck["dropped_answer"]:
-        print(f"  落とした: ref={d.get('ref')} {d.get('what')} → {'・'.join(d['why'])}")
+        print(f"  落とした: ref={d.get('ref')} kind={d.get('kind')} {d.get('what')} → {'・'.join(d['why'])}")
+    s2 = next((s for s in out["sections"] if s["key"] == "three"), {})
+    for it in s2.get("items", []):
+        if it.get("what"):
+            print(f"  載せた: kind={it.get('kind')} ref={it.get('ref')} {it['what']}")
     for w in ck.get("warn", []):
         print(f"::warning::{w}")
 

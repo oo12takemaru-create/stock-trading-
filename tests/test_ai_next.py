@@ -60,6 +60,23 @@ BASE = {
     "stance": {"key": "defense", "jp": "守り", "total": -5, "axes": {"trend": -2, "risk": -2, "flow": -1}},
     "news_hints": {"tried": True, "items": [{"url": "https://example.org/a", "domain": "example.org", "seen": "x", "kw": "copper prices"}]},
 }
+# 夜の動きの一覧（morning_stats と同じく movers は night の同じ dict。並びは取った順のまま＝大きい順は ai_next が並べる）
+BASE["night"] = [
+    {"name": "S&P500", "date": "2026-11-27", "value": 1.6, "unit": "%", "ratio": 1.85, "level": 7000},
+    BASE["movers"][1],
+    {"name": "ナスダック", "date": "2026-11-27", "value": 1.2, "unit": "%", "ratio": 1.1, "level": 24000},
+    BASE["movers"][0],
+    {"name": "VIX", "date": "2026-11-27", "value": -9.6, "unit": "%", "ratio": -1.18, "level": 23.81},
+    BASE["movers"][2],
+    {"name": "原油WTI", "date": "2026-11-27", "value": -0.45, "unit": "%", "ratio": -0.2, "level": 82.7},
+]
+# 静かな朝（2倍以上が0）
+QUIET = copy.deepcopy(BASE)
+for _m in QUIET["night"]:
+    _m["ratio"] = round(_m["ratio"] / 2, 2)
+    _m.pop("sectors", None)
+QUIET["movers"] = []
+QUIET["movers_all"] = 0
 
 
 def texts(out):
@@ -75,7 +92,9 @@ ok("58,970円" in allt and "+0.44%" in allt and "2,407回のうち1,754回（73%
 ok("非鉄金属が市場平均より高く始まった朝が、過去81回のうち61回" in allt, "段1の業種の記録")
 ok("香港ハンセン（前日）" in allt, "名前の書き方")
 s2 = o["sections"][1]
-ok(len(s2["items"]) == 3 and all(it["what"] is None for it in s2["items"]), "段2は3つ・何があったかは書かない（機械の版）")
+ok(len(s2["items"]) == 3 and all(it["what"] is None for it in s2["items"]) and s2["mode"] == "machine", "段2は3つ・何があったかは書かない（機械の版）")
+ok([it["name"] for it in s2["items"]] == ["銅", "香港ハンセン(前日)", "米10年金利"], "段2の機械の版は夜の動きの大きい順")
+ok(s2.get("night_top", "").startswith("夜の動きの大きい順: 銅 +3.5%（2.7倍）・香港ハンセン（前日） +2.1%（2.3倍）"), "大きい順の1行")
 ok("ほかにも" in s2.get("more", ""), "4つ目以降は数だけ")
 ok("ほぼ五分五分" in allt and "280回" in allt, "段3は五分五分を数字つきで")
 ok("54,337円〜63,529円" in allt and "12月4日（金）" in allt and "1,075回のうち385回（36%）" in allt, "段4の帯と深い下げ")
@@ -98,16 +117,22 @@ t = " ".join(texts(o3))
 ok("先物の値が取れませんでした" in t and o3["sections"][0].get("missing"), "段1: 取れませんでした")
 ok("寄ったあとの記録は出しません" in t, "段3: 出さない")
 ok("起点は前日の終値の58,711円（先物が取れなかったため）" in t, "段4: 前日の終値を起点に")
-ok("米国の市場が休み" in o3["sections"][1].get("empty", ""), "段2: 米国の休み")
+ok("米国の市場が休み" in o3["sections"][1].get("few", ""), "段2: 米国の休み")
 ok(not o3["checks"]["dropped_lines"], "取れない朝も検査に通る")
 
 # 3. 大きく動いたものが無い朝
-b = copy.deepcopy(BASE); b["movers"] = []; b["movers_all"] = 0
-o4 = A.build(b)
-ok(o4["sections"][1].get("empty") == "今朝は、ふだんより大きく動いたものはありません。" and not o4["sections"][1]["items"], "0の朝は水増ししない")
+# 2026-12-01 夜〜: 静かな朝も、機械の版は夜の動きの大きい順に3つ（何倍かつき）。2倍未満には業種の記録を出さない
+o4 = A.build(copy.deepcopy(QUIET))
+s4_ = o4["sections"][1]
+ok(len(s4_["items"]) == 3 and s4_["items"][0]["ratio"] == "ふだんの1.4倍" and "2倍以上動いたものはありません" in s4_.get("few", ""), "静かな朝も大きい順に3つ")
+ok(s4_["items"][0]["related"] == ["ふだんの2倍に届かない動きなので、業種の記録は出しません"], "2倍未満は業種の記録を出さない")
+ok("いちばん大きかったのは銅" in " ".join(o4["sections"][0]["lines"]), "段1: 静かな朝はいちばん大きかった動きを添える")
+ok(not o4["checks"]["dropped_lines"], f"静かな朝も検査に通る {o4['checks']['dropped_lines']}")
 b = copy.deepcopy(BASE); b["movers"] = b["movers"][:1]; b["movers_all"] = 1
 o5 = A.build(b)
-ok(o5["sections"][1].get("few") == "今朝は1つだけです。" and len(o5["sections"][1]["items"]) == 1, "1つの朝は1つだけ")
+ok("2倍以上動いたものは1つです" in o5["sections"][1].get("few", "") and len(o5["sections"][1]["items"]) == 3, "2倍以上が1つの朝も3つ（残りは次に大きい動き）")
+b = copy.deepcopy(BASE); b["night"] = []; b["movers"] = []; b["missing"] = ["night"]
+ok(A.build(b)["sections"][1].get("empty") == "今朝は、夜の値動きが取れませんでした。", "夜の値動きが取れない朝")
 
 # 4. 検査
 al = A._allowed_numbers(BASE)
@@ -131,15 +156,17 @@ its = o6["sections"][1]["items"]
 ok(its[0]["what"] and its[0]["urls"] == ["https://www.example-news.com/a"] and its[0]["url"] == "https://www.example-news.com/a",
    "URL つきの文は載る（禁止のドメインの URL だけ外す）")
 ok(any("x.com" in w for w in o6["checks"]["warn"]), "外した URL は注意に残す")
-ok(its[1]["what"] is None, "URL の無い文は落とす")
-ok(its[2]["what"] is None, "https でない URL の文は落とす")
+ok(len(its) == 1 and o6["sections"][1]["mode"] == "news" and "1つでした" in o6["sections"][1].get("few", ""),
+   "URL の無い文・https でない文は落とし、水増ししない")
+ok(o6["sections"][1].get("night_top", "").startswith("夜の動きの大きい順"), "ニュースの朝も大きい順の1行は残す")
 ok(len(o6["checks"]["dropped_answer"]) == 2 and o6["kind"] == "routine+machine", "落とした数と種類")
 ok("ふだんの2.7倍" == its[0]["ratio"] and its[0]["related"][0].startswith("非鉄金属"), "数字は next_stats から（routine は書かない）")
 
 
 def one(what, urls=("https://www.example-news.com/a",), ref=1, reach=None, date="2026-11-30"):
     o = A.build(copy.deepcopy(BASE), {"date": date, "three": [{"ref": ref, "what": what, "urls": list(urls)}]}, reach=reach)
-    return o["sections"][1]["items"][0]["what"], o
+    its_ = o["sections"][1]["items"]
+    return (its_[0]["what"] if o["sections"][1]["mode"] == "news" else None), o
 
 
 ok(one("非鉄金属は買いのチャンスと報じられている。")[0] is None, "使わない言葉の文は落とす")
@@ -168,9 +195,58 @@ ok(A.denied("https://www.reuters.com/x") is None and A.denied("https://m.faceboo
    and A.denied("https://www.boj.or.jp/x") is None, "禁止の一覧の当たり方")
 ok(A.answer_urls(ans) == ["https://www.example-news.com/a"], "確かめに行く URL は https で禁止のドメインでないものだけ")
 p = A.next_prompt(BASE)
-ok("1. 銅: +3.5%（ふだんの2.7倍" in p and "2026-11-27 の日本時間16時ごろ" in p and '"ref": 1' in p, "NEXT_PROMPT の材料")
-b0 = copy.deepcopy(BASE); b0["movers"] = []
-ok("今朝は検索しない" in A.next_prompt(b0), "動きの無い朝は検索しない")
+ok("1. 銅: +3.5%（上げ・ふだんの2.7倍・2026-11-27 の値）　★2倍以上" in p and "2026-11-27 の日本時間16時ごろ" in p and '"ref": 1' in p, "NEXT_PROMPT の材料")
+ok("## 夜の動きの一覧" in p and "7. 原油WTI: −0.5%（下げ・ふだんの0.2倍" in p and '"v": 2' in p, "一覧は全部（大きい順・向きつき）")
+ok("1. 銅: +3.5%（ふだんの2.7倍" in p.split("## 夜にふだんの2倍以上動いたもの")[1], "古い節（2倍以上）も同じ番号で残す（古い指示文でも壊れない）")
+pq = A.next_prompt(QUIET)
+ok("なし（静かな朝" in pq and "検索しない" in pq, "動きの無い朝: 古い形では検索しない・v2 は米国の出来事・今日の予定からも")
+CTX = copy.deepcopy(BASE)
+CTX["context"] = {"events": {"night": [{"d": "2026-11-28", "time": "午前4:00", "t": "FOMC結果発表"}], "today": [], "week": [{"d": "2026-12-04", "time": "22:30", "t": "米雇用統計"}]},
+                  "kessan": {"n": 12, "major": 1, "major_names": ["大きな会社"]},
+                  "jp_prev": {"date": "2026-11-27", "n225": 1.2, "topix_etf": 0.8, "up": [{"s": "非鉄金属", "v": 3.1}], "down": [{"s": "陸運業", "v": -1.1}], "stop_high": 5, "stop_low": 1}}
+pc = A.next_prompt(CTX)
+ok("FOMC結果発表" in pc and "決算の発表予定（JPX に届け出があったもの）: 12社（大きな会社: 大きな会社）" in pc and "値上がりの業種の上位: 非鉄金属 +3.10%" in pc
+   and "ストップ高（終値）: 5" in pc and "米雇用統計" in pc.split("この先1週間")[1], "予定・決算・前日の日本株の材料")
+
+# 5b. v2 の答え（kind・ref は夜の動きの一覧の番号・ref 無しの出来事）
+V2 = {"v": 2, "date": "2026-11-30", "three": [
+    {"kind": "us", "what": "米国の大手小売の決算が発表された。", "urls": ["https://www.example-news.com/r"]},
+    {"kind": "night", "ref": 4, "what": "米国の株高に半導体の上げが重なったと報じられている。", "urls": ["https://www.example-news.com/s"]},
+    {"kind": "night", "ref": 1, "what": "南米の鉱山の操業停止が報じられている。", "urls": ["https://www.example-news.com/c"]}]}
+o7 = A.build(copy.deepcopy(BASE), copy.deepcopy(V2))
+i7 = o7["sections"][1]["items"]
+ok([(x["kind"], x["ref"]) for x in i7] == [("night", 1), ("night", 4), ("us", None)], f"並びは ref の小さい順→ref 無し {[(x['kind'], x['ref']) for x in i7]}")
+ok(i7[1]["name"] == "S&P500" and i7[1]["ratio"] == "ふだんの1.9倍" and i7[1]["related"][0].startswith("ふだんの2倍に届かない"), "v2 の ref は一覧の番号（2倍未満も指せる）")
+ok(i7[2]["move"] is None and i7[2]["trace"].startswith("値段の跡は小さい") and i7[2]["kind_label"] == "米国の出来事", "ref 無しは「値段の跡は小さい」")
+ok(not o7["checks"]["dropped_answer"] and not o7["checks"]["dropped_lines"], f"v2 は検査に通る {o7['checks']}")
+legacy4 = {"date": "2026-11-30", "three": [{"ref": 4, "what": "南米の鉱山の操業停止が報じられている。", "urls": ["https://www.example-news.com/c"]}]}
+ok(A.build(copy.deepcopy(BASE), legacy4)["checks"]["dropped_answer"], "v の無い古い答えは 2倍以上の番号（3つ）までしか指せない")
+v2bad = {"v": 2, "date": "2026-11-30", "three": [{"kind": "night", "ref": 99, "what": "鉱山の話が報じられている。", "urls": ["https://www.example-news.com/c"]}]}
+ok(A.build(copy.deepcopy(BASE), v2bad)["checks"]["dropped_answer"], "v2 でも一覧に無い番号は落とす")
+w = {"v": 2, "date": "2026-11-30", "three": [{"kind": "today", "what": "日本時間の今夜22時30分に米国の雇用の統計が出る予定。", "urls": ["https://www.example-news.com/t"]}]}
+ok(A.build(copy.deepcopy(BASE), w)["sections"][1]["items"][0]["kind"] == "today", "時刻（何時何分）は書いてよい")
+w = {"v": 2, "date": "2026-11-30", "three": [{"kind": "us", "what": "米国の長期金利が10年ぶりの水準と報じられている。", "urls": ["https://www.example-news.com/t"]}]}
+ok(A.build(copy.deepcopy(BASE), w)["checks"]["dropped_answer"], "月日時分のほかの数字は v2 でも落とす")
+o8 = A.build(copy.deepcopy(QUIET), {"v": 2, "date": "2026-11-30", "three": [
+    {"kind": "us", "what": "米国の中央銀行の高官が講演した。", "urls": ["https://www.example-news.com/u"]}]})
+ok(o8["sections"][1]["mode"] == "news" and len(o8["sections"][1]["items"]) == 1 and not o8["checks"]["dropped_lines"], "静かな朝でも米国の出来事から出せる")
+
+# 5c. 二重に取り込んでも同じ結果（answer_sha）
+with tempfile.TemporaryDirectory() as td:
+    tdp = Path(td)
+    (tdp / "st.json").write_text(json.dumps(BASE, ensure_ascii=False), encoding="utf-8")
+    (tdp / "ans.json").write_text(json.dumps(V2, ensure_ascii=False), encoding="utf-8")
+    argv0 = sys.argv
+    try:
+        sys.argv = ["ai_next.py", "build", str(tdp / "st.json"), "--answer", str(tdp / "ans.json"), "--docs", str(tdp / "docs")]
+        A.main()
+        day = tdp / "docs" / "ai_next" / "2026-11-30.json"
+        first = day.read_bytes()
+        ok(json.loads(first).get("answer_sha"), "answer_sha を残す")
+        A.main()
+        ok(day.read_bytes() == first, "同じ答えの2回目は書き直さない")
+    finally:
+        sys.argv = argv0
 
 # 6. 書き出し
 with tempfile.TemporaryDirectory() as td:
@@ -222,8 +298,65 @@ try:
     ok(names[-len(nx):] == [s["name"] for s in nx], "新しい手順は最後")
     ok(all("ai_analysis.json" not in str(s.get("run", "")) and not re.search(r"(?<!NEXT_)PROMPT\.txt", str(s.get("run", ""))) and "inputs.txt" not in str(s.get("run", ""))
            for s in nx), "新しい手順はいまの朝刊のファイルに触らない")
+    # 2026-12-01 夜〜 拾い直し（pipeline-morning.yml の別の job）。朝の関門の job はそのまま・関門を赤くしない・いまの朝刊に触らない
+    pm = yaml.safe_load((ROOT / ".github" / "workflows" / "pipeline-morning.yml").read_text(encoding="utf-8"))
+    gate = pm["jobs"]["morning-gate"]
+    ok(gate == {"uses": "./.github/workflows/data-healthcheck.yml", "with": {"mode": "morning"}, "secrets": "inherit"}, "朝の関門の job は変えていない")
+    sw = pm["jobs"].get("ai-next-sweep") or {}
+    swrun = " ".join(str(s.get("run", "")) for s in sw.get("steps", []))
+    ok(sw.get("continue-on-error") is True and "needs" not in sw and "needs" not in gate, "拾い直しは関門と別・待ち合わせなし・失敗しても赤くしない")
+    ok("gh workflow run ai-next-ingest.yml" in swrun and "ai-next/" in swrun and not re.search(r"ai-prompt|ai-morning|ai_analysis|PROMPT\.txt|inputs\.txt", swrun),
+       "拾い直しが起こすのは ai-next-ingest だけ（いまの朝刊のブランチ・ファイルに触らない）")
+    ok(sw.get("permissions") == {"actions": "write", "contents": "read"}, "拾い直しの権限は workflow を起こす・読むだけ")
+    ing = yaml.safe_load((ROOT / ".github" / "workflows" / "ai-next-ingest.yml").read_text(encoding="utf-8"))
+    ing_on = ing.get("on") or ing.get(True)
+    ing_run = " ".join(str(s.get("run", "")) for s in ing["jobs"]["ingest"]["steps"])
+    ok(ing_on["push"]["branches"] == ["ai-next/**"] and ing["concurrency"]["group"] == "ai-next-ingest", "取り込みは ai-next/** だけ・いまの朝刊と別の concurrency")
+    ok(not re.search(r"ai-prompt/|ai-morning/|ai_analysis|(?<!NEXT_)PROMPT\.txt|inputs\.txt|ai_record", ing_run), "取り込みはいまの朝刊のブランチ・ファイルに触らない")
+    # いまの朝刊の ingest・採点・prep の前半は ai-next を知らない（新しい形の変更が入り込んでいない）
+    for f in ("ai-morning-ingest.yml", "ai-record.yml", "ai-today-result.yml"):
+        ok("ai-next" not in (ROOT / ".github" / "workflows" / f).read_text(encoding="utf-8") and "ai_next" not in (ROOT / ".github" / "workflows" / f).read_text(encoding="utf-8"),
+           f"{f} は新しい形に触れていない")
+    k_prep = [s for s in steps if not s["name"].startswith("Next form")]
+    ok(not any("ai_next" in str(s.get("run", "")) or "ai-next" in str(s.get("run", "")) for s in k_prep), "prep のいまの朝刊の手順は新しい形に触れていない")
 except ImportError:
     print("（yaml が無いので workflow の確かめは飛ばした）")
+
+# 10. 新しい形のコードは、いまの朝刊のファイルを書かない（ai_next.py・morning_stats.py の中に書き込み先として出てこない）
+for f in ("ai_next.py", "morning_stats.py"):
+    src = (ROOT / f).read_text(encoding="utf-8")
+    ok(not re.search(r"""["'](?:docs/)?(?:ai_analysis|ai_record|ai_today_result)\.json["']|["'](?:PROMPT|inputs)\.txt["']|ai-prompt/|ai-morning/""", src),
+       f"{f} はいまの朝刊の inputs・PROMPT・ai_analysis・採点・ブランチを名指ししない")
+
+# 11. 予定・前日の日本株の材料（morning_stats.day_context。ネットに出ない・公開 JSON だけ）
+try:
+    import morning_stats as MS
+    from datetime import date as _d
+    with tempfile.TemporaryDirectory() as td:
+        dd = Path(td)
+        (dd / "event_score.json").write_text(json.dumps({"schedule": [
+            {"d": "2026-12-01", "k": "fomc", "t": "FOMC結果発表", "time": "午前4:00", "iso": "2026-12-01T04:00:00+09:00"},
+            {"d": "2026-11-30", "k": "cpi", "t": "米CPI", "time": "22:30", "iso": "2026-11-30T22:30:00+09:00"},
+            {"d": "2026-12-01", "k": "boj", "t": "日銀会合 結果発表", "time": "昼ごろ", "iso": "2026-12-01T12:00:00+09:00"},
+            {"d": "2026-12-04", "k": "payroll", "t": "米雇用統計", "time": "22:30", "iso": "2026-12-04T22:30:00+09:00"},
+            {"d": "2026-12-20", "k": "sq", "t": "遠い予定", "time": "寄付", "iso": "2026-12-20T09:00:00+09:00"}]}, ensure_ascii=False), encoding="utf-8")
+        (dd / "kessan.json").write_text(json.dumps({"days": [{"d": "2026-12-01", "n": 7, "major": 1, "items": [
+            {"n": "大きな会社", "maj": True}, {"n": "小さな会社", "maj": False}]}]}, ensure_ascii=False), encoding="utf-8")
+        (dd / "sector_moves.json").write_text(json.dumps({"dates": ["2026-11-27", "2026-11-30"], "mkt": {"etf": [0.1, 0.76]}, "items": [
+            {"s": "非鉄金属", "w": [0, 2.5]}, {"s": "陸運業", "w": [0, -1.2]}, {"s": "銀行業", "w": [0, 0.3]}]}, ensure_ascii=False), encoding="utf-8")
+        (dd / "stophigh.json").write_text(json.dumps({"days": {"2026-11-30": {"close_high": 5, "close_low": 1}}}), encoding="utf-8")
+        cx = MS.day_context(_d(2026, 12, 1), _d(2026, 11, 30), dd, 0.65)
+        ok([x["t"] for x in cx["events"]["night"]] == ["FOMC結果発表", "米CPI"] and [x["t"] for x in cx["events"]["today"]] == ["日銀会合 結果発表"]
+           and [x["t"] for x in cx["events"]["week"]] == ["米雇用統計"], f"予定を夜の窓・今日・1週間に分ける {cx.get('events')}")
+        ok(cx["kessan"] == {"n": 7, "major": 1, "major_names": ["大きな会社"]}, "今日の決算の予定")
+        jp = cx["jp_prev"]
+        ok(jp["n225"] == 0.65 and jp["topix_etf"] == 0.76 and [x["s"] for x in jp["up"]] == ["非鉄金属", "銀行業"] and [x["s"] for x in jp["down"]] == ["陸運業"]
+           and jp["stop_high"] == 5, f"前日の日本株 {jp}")
+        cx2 = MS.day_context(_d(2026, 12, 2), _d(2026, 12, 1), dd)
+        ok("jp_prev" not in cx2, "対象日が前営業日でない JSON は使わない")
+        ok(MS.day_context(_d(2026, 12, 1), _d(2026, 11, 30), dd / "nothing") == {}, "JSON が無くても止まらない")
+except ImportError as e:
+    print(f"（{e} が無いので day_context の確かめは飛ばした）")
 
 print("NG" if NG else "OK", f"(不一致 {NG})")
 sys.exit(1 if NG else 0)
