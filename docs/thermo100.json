@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-02T14:34:26+09:00",
+ "updated": "2026-12-02T17:10:00+09:00",
  "trade_date": "2026-12-02",
- "value": 22,
+ "value": 21,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 27.3,
- "overall_position": 18.5,
+ "position_in_band": 26.6,
+ "overall_position": 18.2,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 20,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 2
+   "diff": 1
   },
   "week": {
    "d": "2026-11-25",
    "value": 16,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 6
+   "diff": 5
   },
   "month": {
    "d": "2026-11-02",
    "value": 40,
    "regime": "NEUTRAL",
    "regime_jp": "中立",
-   "diff": -18
+   "diff": -19
   }
  },
  "year": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -2.79,
-   "pos": 14.6,
+   "raw": -2.92,
+   "pos": 14.3,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -4.05,
-   "pos": 9.7,
+   "raw": -4.17,
+   "pos": 9.1,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -4.08,
-   "pos": 14.6,
+   "raw": -4.2,
+   "pos": 14.0,
    "weight": 0.2
   },
   {
@@ -130,8 +130,8 @@
   "sources": "Yahoo! Finance の ^N225・^GSPC・^VIX（公開の指数値のみ）"
  },
  "celsius": {
-  "value": -2,
-  "label": "−2℃",
+  "value": -3,
+  "label": "−3℃",
   "scale": {
    "min": -20,
    "max": 60
@@ -146,21 +146,21 @@
     "value": -4,
     "label": "−4℃",
     "regime_jp": "弱気",
-    "diff": 2
+    "diff": 1
    },
    "week": {
     "d": "2026-11-25",
     "value": -7,
     "label": "−7℃",
     "regime_jp": "弱気",
-    "diff": 5
+    "diff": 4
    },
    "month": {
     "d": "2026-11-02",
     "value": 12,
     "label": "12℃",
     "regime_jp": "中立",
-    "diff": -14
+    "diff": -15
    }
   },
   "year": {
