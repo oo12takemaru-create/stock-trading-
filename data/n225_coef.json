@@ -279,11 +279,17 @@
    }
   }
  ],
- "checks": [],
+ "checks": [
+  {
+   "d": "2026-12-01",
+   "ok": false,
+   "why": "株価の欠け"
+  }
+ ],
  "split_log": [],
  "members_diff": {
   "no_coef": [],
   "not_member": []
  },
- "updated": "2026-12-02T11:31:22+09:00"
+ "updated": "2026-12-02T12:31:25+09:00"
 }
