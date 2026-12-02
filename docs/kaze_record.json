@@ -1,6 +1,6 @@
 {
  "v": 1,
- "updated": "2026-12-02 08:06",
+ "updated": "2026-12-02 09:45",
  "definition": "大きく動く＝その日の値幅（高値−安値）÷始値が、ふだん（前の250営業日の真ん中）の1.5倍を超えること。上げも下げも含む",
  "backfill": {
   "label": "さかのぼって数えた分",
@@ -225,30 +225,38 @@
    "base": null
   },
   "day0": {
-   "n": 0,
-   "boxes": [],
+   "n": 1,
+   "boxes": [
+    {
+     "lo": 0.2,
+     "hi": 0.3,
+     "n": 1,
+     "said": 24.3,
+     "actual": 0.0
+    }
+   ],
    "hi60": {
     "n": 0,
     "yes": 0,
     "pct": null
    },
    "lo40": {
-    "n": 0,
-    "no": 0,
-    "pct": null
+    "n": 1,
+    "no": 1,
+    "pct": 100
    },
-   "base": null
+   "base": 0.0
   },
   "stage": {
-   "n": 0,
-   "hit": 0,
-   "pct": null,
-   "base_pct": null
+   "n": 1,
+   "hit": 1,
+   "pct": 100,
+   "base_pct": 0
   },
   "temp": {
-   "n": 0,
-   "in": 0,
-   "pct": null
+   "n": 1,
+   "in": 1,
+   "pct": 100
   }
  },
  "weakness": [
