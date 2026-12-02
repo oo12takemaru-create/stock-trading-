@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-02T12:05:08+09:00",
+ "updated": "2026-12-02T14:34:26+09:00",
  "trade_date": "2026-12-02",
- "value": 23,
+ "value": 22,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 32.4,
- "overall_position": 21.1,
+ "position_in_band": 27.3,
+ "overall_position": 18.5,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 20,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 3
+   "diff": 2
   },
   "week": {
    "d": "2026-11-25",
    "value": 16,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 7
+   "diff": 6
   },
   "month": {
    "d": "2026-11-02",
    "value": 40,
    "regime": "NEUTRAL",
    "regime_jp": "中立",
-   "diff": -17
+   "diff": -18
   }
  },
  "year": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -1.76,
-   "pos": 18.1,
+   "raw": -2.79,
+   "pos": 14.6,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -3.05,
-   "pos": 14.5,
+   "raw": -4.05,
+   "pos": 9.7,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -3.05,
-   "pos": 19.2,
+   "raw": -4.08,
+   "pos": 14.6,
    "weight": 0.2
   },
   {
@@ -229,7 +229,7 @@
      "episodes": 37,
      "r5": {
       "n": 299,
-      "avg": 0.51,
+      "avg": 0.5,
       "med": 0.77,
       "up_pct": 59.5
      },
@@ -346,7 +346,7 @@
      "episodes": 78,
      "r5": {
       "n": 748,
-      "avg": 0.56,
+      "avg": 0.55,
       "med": 0.72,
       "up_pct": 61.0
      },
@@ -410,7 +410,7 @@
       "n": 735,
       "avg": 0.76,
       "med": 1.18,
-      "up_pct": 62.6
+      "up_pct": 62.4
      },
      "sankou": false
     }
@@ -764,7 +764,7 @@
       "episodes": 106,
       "r5": {
        "n": 526,
-       "avg": -0.11,
+       "avg": -0.12,
        "med": 0.31,
        "up_pct": 52.5
       },
@@ -787,7 +787,7 @@
       "episodes": 28,
       "r5": {
        "n": 143,
-       "avg": 0.19,
+       "avg": 0.18,
        "med": 0.91,
        "up_pct": 58.7
       },
