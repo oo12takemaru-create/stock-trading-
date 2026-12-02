@@ -1,0 +1,80 @@
+name: Heatmap (kaburadar.jp)
+
+# 日本株ヒートマップ用データを平日6回更新 → docs/heatmap.json
+# ★GitHub Actionsの定時実行は混雑時に2〜3時間遅延することがあるため、
+#   (a)キリの良い分を避ける (b)回数を増やして「その日の更新が必ず入る」ようにする
+#   の2点で対策している。1回あたり約45秒。
+# JST = UTC+9 / 東証は 9:00-15:30 JST
+on:
+  schedule:
+    - cron: '3 0 * * 1-5'    # 09:03 JST 寄り付き直後
+    - cron: '23 1 * * 1-5'   # 10:23 JST
+    - cron: '23 3 * * 1-5'   # 12:23 JST 後場寄り
+    - cron: '23 5 * * 1-5'   # 14:23 JST
+    - cron: '3 7 * * 1-5'    # 16:03 JST 大引け後(確定値)
+    - cron: '3 10 * * 1-5'   # 19:03 JST 保険(遅延時の取りこぼし防止)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する★
+          #   bypass に入れられるのは Deploy key だけなので、GITHUB_TOKEN の
+          #   push（github-actions[bot]）は「PR 必須」に弾かれる。
+          #   ★DEPLOY_KEY が未設定なら空文字＝無視され、今までどおり token で動く。★
+          #   （actions/checkout は ssh-key が空なら token 経路に落ちる）
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install yfinance pandas
+
+      # 日経225の構成（日経の公表リスト）。取れなければ既存の data/n225.csv を使う（入口強化 A-1）
+      - name: Refresh Nikkei 225 list
+        run: python -X utf8 n225_list.py || true
+
+      # 日経225の寄与度とウエートの係数（株レーダーの割り戻し・data/n225_coef.json）。月末ウエートの原本は保存しない。
+      # 失敗しても前の係数のまま。検算が ±3円を超えた回は heatmap_fetch.py が寄与度を出さない（2026-10-24）
+      - name: Refresh Nikkei 225 coefficients
+        run: python -X utf8 n225_coef.py || true
+
+      # heatmap.json に加えて heatmap_225.json / heatmap_growth.json も作る（追加分の失敗は heatmap.json に響かない）
+      - name: Fetch heatmap data
+        run: python heatmap_fetch.py docs/heatmap.json
+
+      # その日ぶんを月次ファイルに貯める（画面はまだ無い。後から作れないので保存だけ先に）
+      - name: Append daily history
+        run: python heatmap_hist.py
+
+      # 回ごとの値（前日比）を docs/heatmap_intraday/YYYY-MM-DD.json に追記（「今日の再生」の元・2026-10-30）。
+      # 失敗しても heatmap.json の公開は止めない
+      - name: Append intraday frame
+        run: python heatmap_intraday.py || echo "回ごとの記録に失敗（heatmap.json はそのまま公開）"
+
+      - name: Commit heatmap.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/heatmap.json docs/heatmap_225.json docs/heatmap_growth.json docs/heatmap_hist data/n225.csv data/n225_coef.json
+          [ -d docs/heatmap_intraday ] && git add -fA docs/heatmap_intraday
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "🗾 ヒートマップデータを更新"
+          git pull --rebase origin main
+          git push

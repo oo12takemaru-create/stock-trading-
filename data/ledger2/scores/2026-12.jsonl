@@ -1,0 +1,2 @@
+{"event_id":"20261201_MKT_signal_ai","date":"2026-12-01","h":1,"base_date":"2026-12-01","base_open":60045.94,"end_date":"2026-12-02","end_close":60632.73,"raw_ret":0.977,"topix_ret":1.055,"ret":-0.078,"status":"open","src":"bars","scored_at":"2026-12-02T16:28:38+09:00","bench":"^N225"}
+{"event_id":"20261201_MKT_signal_score3","date":"2026-12-01","h":1,"base_date":"2026-12-01","base_open":60045.94,"end_date":"2026-12-02","end_close":60632.73,"raw_ret":0.977,"topix_ret":1.055,"ret":-0.078,"status":"open","src":"bars","scored_at":"2026-12-02T16:28:38+09:00","bench":"^N225"}

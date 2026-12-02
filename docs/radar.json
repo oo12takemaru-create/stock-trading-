@@ -1,0 +1,11 @@
+{
+ "updated": "2026-12-03T03:14:00+09:00",
+ "scanner_timestamp": "2026-12-02T18:04:31.675405",
+ "regime": "BEARISH",
+ "is_halt": false,
+ "halt_reason": "",
+ "vix": 18.38,
+ "n225": null,
+ "signal_count": 0,
+ "rule": "bt-2026-10-24"
+}

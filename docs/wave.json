@@ -1,0 +1,477 @@
+{
+ "updated": "2026-12-02T21:05:07+09:00",
+ "asof": "2026-12-02",
+ "position": {
+  "regime": "BEARISH",
+  "streak": 19,
+  "streak_radar": 21,
+  "streak_replay": 7,
+  "regime_replay": "BEARISH",
+  "regime_asof": "2026-12-02",
+  "n225": {
+   "close": 60632.73,
+   "high": 62188.63,
+   "high_d": "2026-11-04",
+   "dist": -2.5,
+   "asof": "2026-12-02",
+   "radar_n225": 60632.73
+  },
+  "topix": {
+   "name": "TOPIX（1306.T で代用）",
+   "close": 411.9,
+   "high": 415.6,
+   "high_d": "2026-11-05",
+   "dist": -0.89,
+   "asof": "2026-12-02"
+  },
+  "vix": 19.84,
+  "gauge": {
+   "lit": 3,
+   "total": 5,
+   "asof": "2026-12-02"
+  },
+  "shinyo": {
+   "buy_oku": 53197.0,
+   "chg_oku": -3103.0,
+   "chg_pct": -5.51,
+   "asof": "2026-11-27"
+  },
+  "next_event": {
+   "t": "米雇用統計（11月分）",
+   "iso": "2026-12-04T22:30:00+09:00",
+   "time": "22:30",
+   "days": 2
+  },
+  "fushime": [
+   {
+    "label": "直近20営業日の高値",
+    "level": 62188.63,
+    "d": "2026-11-04",
+    "gap": 1555.9,
+    "gap_pct": 2.57
+   },
+   {
+    "label": "52週高値",
+    "level": 72366.34,
+    "d": "2026-06-25",
+    "gap": 11733.61,
+    "gap_pct": 19.35
+   }
+  ]
+ },
+ "branches": [
+  {
+   "key": "up",
+   "label": "上抜け",
+   "triggers": [
+    {
+     "text": "日経平均の終値が 63,664円（今日の終値の+5%）以上",
+     "level": 63664.37,
+     "today": 60632.73,
+     "gap": 3031.64,
+     "unit": "円",
+     "gap_pct": 5.0,
+     "met": false
+    }
+   ],
+   "type": [
+    "ブレイクの翌日に飛びつかない。",
+    "押しを待つ。",
+    "1銘柄あたりの量は変えない。"
+   ]
+  },
+  {
+   "key": "flat",
+   "label": "横ばい",
+   "triggers": [
+    {
+     "text": "20営業日のうちに、上抜けも崩れも起きない（終値が 57,601〜63,664円の帯の中）",
+     "level": null,
+     "today": null,
+     "gap": null,
+     "unit": null,
+     "met": false
+    }
+   ],
+   "type": [
+    "イベント（次の大波）までは小さく。",
+    "決算をまたぐ玉は減らす。"
+   ]
+  },
+  {
+   "key": "down",
+   "label": "崩れ",
+   "triggers": [
+    {
+     "text": "温度計が BEARISH/PANIC を2営業日連続",
+     "level": 2,
+     "today": "BEARISH",
+     "gap": 0,
+     "unit": "営業日",
+     "met": true
+    },
+    {
+     "text": "日経平均の終値が 57,601円（今日の終値の-5%）以下",
+     "level": 57601.09,
+     "today": 60632.73,
+     "gap": 3031.64,
+     "unit": "円",
+     "gap_pct": -5.0,
+     "met": false
+    },
+    {
+     "text": "傾斜計が3つ以上点灯",
+     "level": 3,
+     "today": 3,
+     "gap": 0,
+     "unit": "つ",
+     "met": true,
+     "ref": true,
+     "ref_note": "参考（引き金には使わない）。過去5年の93.8%の日が3つ以上点灯しているため、引き金になりません"
+    }
+   ],
+   "type": [
+    "新規は見送り。",
+    "持ち玉は損切りラインを上げる。",
+    "ポジション量は通常の半分まで。"
+   ]
+  }
+ ],
+ "similar": {
+  "cond": {
+   "regime": "BEARISH",
+   "streak_band": "6–20日",
+   "dist_band": "−2〜−5%",
+   "vix_band": "15–20"
+  },
+  "cut": "2026-05-24",
+  "whole": {
+   "n": 4,
+   "enough": false,
+   "sankou": true,
+   "up": null,
+   "flat": null,
+   "down": null,
+   "ret20_med": null,
+   "dd20_med": null,
+   "major": null
+  },
+  "built": {
+   "n": 4,
+   "enough": false,
+   "sankou": true,
+   "up": null,
+   "flat": null,
+   "down": null,
+   "ret20_med": null,
+   "dd20_med": null,
+   "major": null
+  },
+  "tested": {
+   "n": 0,
+   "enough": false,
+   "sankou": true,
+   "up": null,
+   "flat": null,
+   "down": null,
+   "ret20_med": null,
+   "dd20_med": null,
+   "major": null
+  },
+  "base": {
+   "n": 61,
+   "enough": true,
+   "sankou": false,
+   "up": 27.9,
+   "flat": 24.6,
+   "down": 47.5,
+   "ret20_med": 2.13,
+   "dd20_med": -2.91,
+   "major": "down"
+  },
+  "cases": [
+   {
+    "d": "2021-12-09",
+    "res": "down",
+    "res_d": "2021-12-10",
+    "k": 1,
+    "ret20": -1.12,
+    "dd20": -2.12,
+    "dist": -3.63,
+    "vix": 19.9,
+    "streak": 10
+   },
+   {
+    "d": "2022-01-17",
+    "res": "down",
+    "res_d": "2022-01-18",
+    "k": 1,
+    "ret20": -5.57,
+    "dd20": -8.02,
+    "dist": -3.4,
+    "vix": 19.19,
+    "streak": 7
+   },
+   {
+    "d": "2024-09-12",
+    "res": "down",
+    "res_d": "2024-09-13",
+    "k": 1,
+    "ret20": 8.21,
+    "dd20": -1.84,
+    "dist": -4.83,
+    "vix": 17.69,
+    "streak": 7
+   },
+   {
+    "d": "2025-03-21",
+    "res": "down",
+    "res_d": "2025-03-24",
+    "k": 1,
+    "ret20": -8.22,
+    "dd20": -17.72,
+    "dist": -2.84,
+    "vix": 19.8,
+    "streak": 18
+   }
+  ],
+  "alt_with_gauge": {
+   "note": "傾斜計3つ以上の条項を崩れに入れた場合（記録だけ。引き金には使わない）",
+   "base": {
+    "n": 61,
+    "enough": true,
+    "sankou": false,
+    "up": 0.0,
+    "flat": 0.0,
+    "down": 100.0,
+    "ret20_med": 2.13,
+    "dd20_med": -2.91,
+    "major": "down"
+   },
+   "whole": {
+    "n": 4,
+    "enough": false,
+    "sankou": true,
+    "up": null,
+    "flat": null,
+    "down": null,
+    "ret20_med": null,
+    "dd20_med": null,
+    "major": null
+   },
+   "gauge_series_period": [
+    "2021-11-22",
+    "2026-11-20"
+   ]
+  },
+  "v1": {
+   "rule": "初期値で固定（起動文の値）。上抜け＝判定日の直近高値（20営業日の終値の最高値）を上回る／崩れ＝直近高値から−5%以下 または 温度計 BEARISH/PANIC 2営業日連続。傾斜計3つ以上の条項は、過去5年の9割超の日が該当するため判定から外し保留",
+   "whole": {
+    "n": 4,
+    "enough": false,
+    "sankou": true,
+    "up": null,
+    "flat": null,
+    "down": null,
+    "ret20_med": null,
+    "dd20_med": null,
+    "major": null
+   },
+   "base": {
+    "n": 61,
+    "enough": true,
+    "sankou": false,
+    "up": 45.9,
+    "flat": 0.0,
+    "down": 54.1,
+    "ret20_med": 2.13,
+    "dd20_med": -2.91,
+    "major": "down"
+   }
+  },
+  "period": [
+   "2021-12-02",
+   "2026-12-02"
+  ]
+ },
+ "record": {
+  "version": 2,
+  "v_old": {
+   "days": 1,
+   "scored": 1
+  },
+  "bt_dup": 1,
+  "days": 32,
+  "scored": 12,
+  "judged": 0,
+  "hits": 0,
+  "pct": null,
+  "by_major": {
+   "up": {
+    "n": 0,
+    "hit": 0
+   },
+   "flat": {
+    "n": 0,
+    "hit": 0
+   },
+   "down": {
+    "n": 0,
+    "hit": 0
+   }
+  },
+  "res_count": {
+   "up": 0,
+   "flat": 0,
+   "down": 12
+  },
+  "rows": [
+   {
+    "d": "2026-10-16",
+    "major": null,
+    "n": 7,
+    "res": "down",
+    "res_d": "2026-11-05",
+    "hit": null
+   },
+   {
+    "d": "2026-10-19",
+    "major": null,
+    "n": 7,
+    "res": "down",
+    "res_d": "2026-11-05",
+    "hit": null
+   },
+   {
+    "d": "2026-10-20",
+    "major": null,
+    "n": 7,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-10-21",
+    "major": null,
+    "n": 7,
+    "res": "down",
+    "res_d": "2026-11-05",
+    "hit": null
+   },
+   {
+    "d": "2026-10-22",
+    "major": null,
+    "n": 2,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-10-23",
+    "major": null,
+    "n": 1,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-10-26",
+    "major": null,
+    "n": 1,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-10-27",
+    "major": null,
+    "n": 1,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-10-28",
+    "major": null,
+    "n": 6,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-10-29",
+    "major": null,
+    "n": 6,
+    "res": "down",
+    "res_d": "2026-11-05",
+    "hit": null
+   },
+   {
+    "d": "2026-10-30",
+    "major": null,
+    "n": 1,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   },
+   {
+    "d": "2026-11-02",
+    "major": null,
+    "n": 1,
+    "res": "down",
+    "res_d": "2026-11-06",
+    "hit": null
+   }
+  ]
+ },
+ "rules": {
+  "version": 2,
+  "high_win": 20,
+  "high52_win": 250,
+  "horizon": 20,
+  "up_pct": 5.0,
+  "down_pct": -5.0,
+  "bear_run": 2,
+  "gauge_min": 3,
+  "gauge_clause": false,
+  "spacing": 20,
+  "n_hide": 10,
+  "n_sankou": 30,
+  "years": 5,
+  "streak_bands": [
+   "1–5日",
+   "6–20日",
+   "21日以上"
+  ],
+  "dist_bands": [
+   "0〜−2%",
+   "−2〜−5%",
+   "−5〜−10%",
+   "−10%超"
+  ],
+  "vix_bands": [
+   "15未満",
+   "15–20",
+   "20–30",
+   "30超"
+  ],
+  "fixed_on": "2026-10-16",
+  "history": [
+   {
+    "v": 1,
+    "d": "2026-10-16",
+    "change": "初期値で固定（起動文の値）。上抜け＝判定日の直近高値（20営業日の終値の最高値）を上回る／崩れ＝直近高値から−5%以下 または 温度計 BEARISH/PANIC 2営業日連続。傾斜計3つ以上の条項は、過去5年の9割超の日が該当するため判定から外し保留"
+   },
+   {
+    "v": 2,
+    "d": "2026-10-16",
+    "change": "3分岐を判定日の終値を起点にした出来事に改定：上抜け＝+5%以上／崩れ＝−5%以下 または 温度計 BEARISH/PANIC 2営業日連続／横ばい＝どちらも起きない。直近高値・52週高値は節目として距離を出すだけにした。傾斜計3つ以上は引き金にしない（参考表示）。理由：高値基準は状態を引き金にしていて、初日から崩れ・横ばいがほぼ出なかった"
+   }
+  ],
+  "regime_rule": "bt"
+ },
+ "link": {
+  "text": "型の全文と、実際にどう運用しているかはルールトレード →",
+  "url": "https://ruletrade.jp/"
+ }
+}
