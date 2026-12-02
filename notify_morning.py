@@ -22,7 +22,7 @@
   - ±5%以上の値動き（prices.json・trade_date が P1 のときだけ）。ストップ高/安の日は重ねない
   - 株式分割の発表（splits.json の recent・発表日が (P2, P1]・中止は除く）
   - 配当予想の修正（dividend_hist の決算短信で「修正の有無：有」・開示日が (P2, P1]）
-  - 大量保有の報告（edinet_latest.json・提出日が (P3, P2]）
+  - 大量保有の報告（edinet_latest.json・提出日が (P3, P2]）。前回の割合がある報告は「保有割合 5.06% → 6.21%（増えた）」、新規は「新規 5.09%」
       EDINET の取り込み（edinet-daily）は朝 7:30 の後に前日ぶんを入れるので、7:30 の時点で揃っているのは
       P2 まで。1日遅れになるが、毎日同じ幅で数えるので取りこぼしも二重もない（提出日を書く）
   - 空売り残高の報告の新規・増加（karauri.json・report_date が P1 のとき）。JPX 由来の数値は出さず「報告がありました」だけ
@@ -181,6 +181,24 @@ def flash_verdict(it):
     return ("増収" if s >= 0 else "減収") + ("増益" if pr >= 0 else "減益")
 
 
+def holding_txt(e):
+    """大量保有の1件の保有割合（先頭に空白）。2026-12-02: 前回の割合（edinet_latest.json の ratio_prev）があれば並べる。
+      新規（大量保有報告書）     → 「 新規 5.09%」
+      変更・訂正で前回の割合あり → 「 保有割合 5.06% → 6.21%（増えた）」（減った・変わらず）
+      前回の割合が無い           → 「 6.21%」（今までどおり）。割合が無ければ空
+    「買い増し」「売却」などの言葉は使わない（増えた・減った だけ）"""
+    r, rp = e.get("ratio"), e.get("ratio_prev")
+    if r is None:
+        return ""
+    if e.get("type") == "大量保有":
+        return f" 新規 {r:.2f}%"
+    if rp is None:
+        return f" {r:.2f}%"
+    a, b = round(rp, 2), round(r, 2)
+    how = "増えた" if b > a else "減った" if b < a else "変わらず"
+    return f" 保有割合 {rp:.2f}% → {r:.2f}%（{how}）"
+
+
 # 出来事の順位（小さいほど重い。1銘柄の中の行の順）
 #   0 決算の発表 / 1 ストップ高・安 / 2 ±5% / 3 空売り / 4 大量保有 / 5 分割 / 6 配当 / 7 決算の予定
 # 銘柄の並びの段: 決算の発表 → ストップ高/安・±5% → 空売り/大量保有/分割/配当 → 決算の予定
@@ -287,10 +305,9 @@ class Facts:
                 if not in23(e.get("d")):
                     continue
                 who = (e.get("filer") or "").replace("株式会社", "").strip()
-                r = e.get("ratio")
                 typ = {"大量保有": "新規"}.get(e.get("type"), e.get("type") or "報告")
                 self.add(c, 4, f"大量保有の報告（{typ}・{md(e['d'])}提出）"
-                         + (f"：{who}" if who else "") + (f" {r:.2f}%" if r is not None else ""))
+                         + (f"：{who}" if who else "") + holding_txt(e))
 
         # 空売り残高の報告（新規・増加）。JPX 由来の数値・機関名は出さない
         ka = load("karauri.json") or {}
