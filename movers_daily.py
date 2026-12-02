@@ -27,6 +27,7 @@
 """
 import csv
 import json
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -332,7 +333,9 @@ def karauri_fact(k, rep, code):
         return None
     t = f"大口空売り残高の合計は{total:.2f}%（{s.get('cnt', 0)}社・JPX公表 {rep}）"
     if d1:
-        t += f"、前回公表から{signed(d1, 'pt', 2)}"
+        # d1 は「この日に公表された報告の、各機関の前回の報告からの変化」の合計（karauri_fetch.py）。
+        # 前日の合計との差ではないので「前回の報告から」と書く（2026-12-02・旧「前回公表から」）
+        t += f"、前回の報告から{signed(d1, 'pt', 2)}"
     return {"k": "karauri", "t": t}
 
 
@@ -341,7 +344,23 @@ def load_shinyo():
     return {str(i.get("c")): i for i in raw.get("items") or []}, raw.get("asof") or ""
 
 
+# 信用倍率がこれを超える（売り残がごく少ない）銘柄は倍率の数字を出さない（サイト全体の決まり・統括 2026-11-05。
+# gen_stocks.py の RATIO_CAP・karte_ai_prep.py の RATIO_CAP と同じ）。売り残0は今までどおり倍率を書かない
+RATIO_CAP = 100.0
+RATIO_CAP_TXT = "信用倍率100倍超（売り残がごく少ない）"
+
+
+def ratio_tail(b, s):
+    """事実文の末尾に付ける信用倍率（・から始まる）。売り残0は空・100倍超は数字を出さない"""
+    if not s or s <= 0:
+        return ""
+    r = b / s
+    return f"・{RATIO_CAP_TXT}" if r > RATIO_CAP else f"・信用倍率{r:.1f}倍"
+
+
 def shinyo_fact(sh, asof, code):
+    """信用残の事実文。shinyo_meigara.json の bd/sd は「5営業日前比」（直近5申込日の前日比の和・shinmei_fetch.py）。
+    ★2026-12-02★ 前は「前週比」と書いていた（日次の公表に移った 9/25 以降は前週比ではない）。asof は申込日"""
     i = sh.get(code)
     if not i:
         return None
@@ -352,12 +371,58 @@ def shinyo_fact(sh, asof, code):
             continue
         prev = cur - d
         if prev > 0:
-            parts.append(f"{label}は前週比{signed(d / prev * 100, '%', 0)}")
+            parts.append(f"{label}は5営業日前比{signed(d / prev * 100, '%', 0)}")
     if not parts:
         return None
     b, s = i.get("b") or 0, i.get("s") or 0
-    tail = f"（{asof}時点" + (f"・信用倍率{b / s:.1f}倍）" if s > 0 else "）")
+    tail = f"（{asof}申込分" + ratio_tail(b, s) + "）"
     return {"k": "shinyo", "t": "、".join(parts) + tail}
+
+
+DAILY_SINCE = "2026-09-25"     # JPX の銘柄別信用残が日次になった最初の申込日（shinmei_fetch.py）
+_OLD_SHINYO = re.compile(r"^(?P<body>.*?)（(?P<asof>\d{4}-\d{2}-\d{2})時点(?:・信用倍率(?P<r>[\d.]+)倍)?）$")
+
+
+def relabel_fact(f):
+    """過去の movers_hist に残る文を今の書き方に直す（2026-12-02・一度直せば以後は何もしない＝何度走らせても同じ）。
+      信用残: 「前週比」→「5営業日前比」・「◯時点」→「◯申込分」・100倍超の倍率は数字を出さない
+      空売り: 「前回公表から」→「前回の報告から」
+    いま残っている movers_hist（10/2〜）は全部日次の信用残（shinyo_meigara.json の5営業日前比）で作っている。
+    念のため申込日が DAILY_SINCE より前（週次の頃）の文は直さない。戻り値は直したか"""
+    t = f.get("t") or ""
+    if f.get("k") == "karauri" and "、前回公表から" in t:
+        f["t"] = t.replace("、前回公表から", "、前回の報告から")
+        return True
+    if f.get("k") != "shinyo":
+        return False
+    m = _OLD_SHINYO.match(t)
+    if not m or "前週比" not in m.group("body") or m.group("asof") < DAILY_SINCE:
+        return False         # 週次の頃（9/18 申込分まで）の文は本当に前週比なので触らない
+    body = m.group("body").replace("は前週比", "は5営業日前比")
+    r = m.group("r")
+    tail = ""
+    if r is not None:
+        tail = f"・{RATIO_CAP_TXT}" if float(r) > RATIO_CAP else f"・信用倍率{r}倍"
+    f["t"] = f"{body}（{m.group('asof')}申込分{tail}）"
+    return True
+
+
+def relabel_hist():
+    """docs/movers_hist/*.json と docs/movers.json の古い書き方を直す。直したファイルだけ書く。戻り値は直したファイルの数"""
+    n = 0
+    for p in sorted(HIST.glob("????-??-??.json")) + [MOVERS]:
+        mv = load_json(p)
+        if not mv:
+            continue
+        hit = False
+        for side in ("up", "down"):
+            for r in mv.get(side) or []:
+                for f in r.get("facts") or []:
+                    hit = relabel_fact(f) or hit
+        if hit:
+            write_json(p, mv)
+            n += 1
+    return n
 
 
 def load_regime():
@@ -487,6 +552,14 @@ def main():
     refilled = backfill_tdnet(td, trade_date)
     if refilled:
         log(f"tdnet 後付け: {', '.join(refilled)}")
+
+    # ── 過去の文の書き方を直す（2026-12-02「前週比」→「5営業日前比」ほか。直す所が無くなれば何もしない）──
+    try:
+        fixed = relabel_hist()
+        if fixed:
+            log(f"過去の文の書き方を直した: {fixed}ファイル")
+    except Exception as e:      # 直せなくても今日の movers は止めない
+        log(f"::warning::過去の文の書き方を直せなかった: {e}")
 
     # ── 日付一覧 ──
     dates = sorted((p.stem for p in HIST.glob("????-??-??.json")), reverse=True)
