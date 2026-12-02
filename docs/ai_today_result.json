@@ -1,29 +1,29 @@
 {
- "date": "2026-12-01",
- "updated": "2026-12-01T16:02:36+09:00",
- "issue": 37,
- "headline": "60,000円台を保てるかが分かれ目の朝",
+ "date": "2026-12-02",
+ "updated": "2026-12-02T16:02:57+09:00",
+ "issue": 38,
+ "headline": "高く寄ったあと25日線の上で終われるか",
  "stance": "defense",
  "stance_jp": "守り",
  "machine_stance": "defense",
- "n225_prev_close": 60070.75,
- "n225_close": 60355.85,
- "n225_ret": 0.47,
+ "n225_prev_close": 60355.85,
+ "n225_close": 60632.73,
+ "n225_ret": 0.46,
  "hit": false,
  "result_jp": "外れ",
  "machine_hit": false,
  "month": {
   "month": "2026-12",
   "win": 0,
-  "lose": 1,
+  "lose": 2,
   "neutral": 0
  },
  "total": {
   "win": 28,
-  "lose": 27
+  "lose": 28
  },
- "streak": -4,
- "streak_jp": "4連敗",
+ "streak": -5,
+ "streak_jp": "5連敗",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
  "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。"
 }
