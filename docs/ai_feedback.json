@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-03",
+   "issue": 39,
+   "title": "円安160円台、高く寄って伸びを保てるか",
+   "stance": "lean_defense",
+   "machine": "lean_defense",
+   "first": "今日はやや守りの構えです。",
+   "watch": "9:00の寄りは61,190円近辺の想定で、そこから上に伸びれば戻りに厚みが出た形、寄り天で前日終値60,633円へ押されれば高値で待つ人が多いと読みます。",
+   "chars": 1898,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-02",
    "issue": 38,
    "title": "高く寄ったあと25日線の上で終われるか",
@@ -822,5 +842,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-02T06:18:49+09:00"
+ "updated": "2026-12-03T06:17:55+09:00"
 }
