@@ -1,10 +1,10 @@
 {
- "date": "2026-12-02",
- "made_at": "2026-12-02 06:06",
+ "date": "2026-12-03",
+ "made_at": "2026-12-03 05:36",
  "sample": false,
- "kind": "routine+machine",
+ "kind": "machine",
  "live": true,
- "prev_date": "2026-12-01",
+ "prev_date": "2026-12-02",
  "missing": [],
  "sections": [
   {
@@ -12,77 +12,60 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "米10年金利",
-     "move": "米10年金利 +0.13ポイント",
-     "ratio": "ふだんの3.0倍",
-     "what": "強い経済指標と原油高が重なり、米長期金利が上がったと報じられている",
-     "url": "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html",
-     "urls": [
-      "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html"
-     ],
+     "name": "銅",
+     "move": "銅 +3.0%",
+     "ratio": "ふだんの2.2倍",
+     "what": null,
+     "url": null,
+     "urls": [],
      "related": [
-      "保険業（市場平均より高く始まった朝が75回のうち57回）",
-      "銀行業（市場平均より高く始まった朝が75回のうち57回）"
-     ],
-     "kind": "night",
-     "kind_label": "夜の値動き",
-     "ref": 1
+      "非鉄金属（市場平均より高く始まった朝が81回のうち61回）",
+      "医薬品（市場平均より安く始まった朝が81回のうち54回）"
+     ]
     },
     {
-     "name": "原油WTI",
-     "move": "原油WTI +4.7%",
-     "ratio": "ふだんの2.1倍",
-     "what": "イランが、ホルムズ海峡付近で複数のタンカーが機雷に触れたと発表し、原油が上げたと報じられている",
-     "url": "https://jbiznews.com/nasdaq-composite-climbs-1-31-as-chip-stocks-soar-4-71-oil-jumps-4-68-dow-jones-industrial-average-up-0-22-to-50935-33/",
-     "urls": [
-      "https://jbiznews.com/nasdaq-composite-climbs-1-31-as-chip-stocks-soar-4-71-oil-jumps-4-68-dow-jones-industrial-average-up-0-22-to-50935-33/"
-     ],
-     "related": [
-      "鉱業（市場平均より高く始まった朝が66回のうち59回）",
-      "石油・石炭製品（市場平均より高く始まった朝が66回のうち53回）"
-     ],
-     "kind": "night",
-     "kind_label": "夜の値動き",
-     "ref": 2
-    },
-    {
-     "name": "SOX",
-     "move": "SOX +4.7%",
-     "ratio": "ふだんの1.6倍",
-     "what": "エヌビディアなどAI関連が戻し、半導体株が大きく上げたと報じられている",
-     "url": "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html",
-     "urls": [
-      "https://www.inquirer.com/business/stock-markets-ai-earnings-oil-nvidia-20261201.html",
-      "https://www.cmg-plus.com/2026/12/01/19628/"
-     ],
+     "name": "米ヘルスケアXLV",
+     "move": "米ヘルスケアXLV +1.7%",
+     "ratio": "ふだんの1.8倍",
+     "what": null,
+     "url": null,
+     "urls": [],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ],
-     "kind": "night",
-     "kind_label": "夜の値動き",
-     "ref": 5
+     ]
+    },
+    {
+     "name": "米公益XLU",
+     "move": "米公益XLU +1.4%",
+     "ratio": "ふだんの1.8倍",
+     "what": null,
+     "url": null,
+     "urls": [],
+     "related": [
+      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
+     ]
     }
    ],
-   "mode": "news",
-   "night_top": "夜の動きの大きい順: 米10年金利 +0.13ポイント（3.0倍）・原油WTI +4.7%（2.1倍）・米資本財XLI +1.8%（1.9倍）・銅 +2.2%（1.7倍）・SOX +4.7%（1.6倍）",
-   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
+   "mode": "machine",
+   "few": "ふだんの2倍以上動いたものは1つです。残りは、その次に大きかった動きです。",
+   "night_top": "夜の動きの大きい順: 銅 +3.0%（2.2倍）・米ヘルスケアXLV +1.7%（1.8倍）・米公益XLU +1.4%（1.8倍）・金 +1.8%（1.5倍）・米生活必需XLP +1.2%（1.4倍）",
+   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
   },
   {
    "key": "open",
    "title": "今日の寄り付き",
    "lines": [
-    "今朝の先物は61,190円。前日の終値（60,356円）より+1.38%です。",
+    "今朝の先物は61,305円。前日の終値（60,633円）より+1.11%です。",
     "先物の差がこの大きさ（1%以上）の朝は、2004年からの1,263回のうち1,138回（90%）で、その日の終値も先物と同じ向きでした。",
-    "夜に、ふだんの2倍以上動いたもの: 米10年金利 +0.13ポイント（3.0倍）・原油WTI +4.7%（2.1倍）。"
+    "夜に、ふだんの2倍以上動いたもの: 銅 +3.0%（2.2倍）。"
    ],
    "sectors": [
-    "米10年金利が大きく上がった朝は、保険業が市場平均より高く始まった朝が、過去75回のうち57回でした（2021年11月から・寄り付きまで）。",
-    "原油WTIが大きく上がった朝は、鉱業が市場平均より高く始まった朝が、過去66回のうち59回でした（2021年11月から・寄り付きまで）。"
+    "銅が大きく上がった朝は、非鉄金属が市場平均より高く始まった朝が、過去81回のうち61回でした（2021年11月から・寄り付きまで）。"
    ],
    "big": {
     "label": "前日の終値から",
-    "value": "+1.38%",
-    "sub": "先物 61,190円"
+    "value": "+1.11%",
+    "sub": "先物 61,305円"
    },
    "note": "この「同じ向き」の割合は、朝の時点の先物の値ではなく、過去の先物の1日の終わりの値で数えた記録です。今朝の先物は朝の時点の値なので、割合は数%の幅で動きうると見てください。"
   },
@@ -105,41 +88,41 @@
    "rows": [
     {
      "h": 5,
-     "end": "12月8日（火）",
-     "end_date": "2026-12-08",
-     "band50": "59,071円〜63,778円",
-     "band80": "56,539円〜65,767円",
-     "text": "5営業日後の12月8日（火）の終値の真ん中の5割の帯は59,071円〜63,778円（8割の帯は56,539円〜65,767円）。"
+     "end": "12月9日（水）",
+     "end_date": "2026-12-09",
+     "band50": "59,159円〜63,926円",
+     "band80": "56,595円〜65,940円",
+     "text": "5営業日後の12月9日（水）の終値の真ん中の5割の帯は59,159円〜63,926円（8割の帯は56,595円〜65,940円）。"
     },
     {
      "h": 10,
-     "end": "12月15日（火）",
-     "end_date": "2026-12-15",
-     "band50": "58,332円〜65,057円",
-     "band80": "54,289円〜68,134円",
-     "text": "10営業日後の12月15日（火）の終値の真ん中の5割の帯は58,332円〜65,057円（8割の帯は54,289円〜68,134円）。"
+     "end": "12月16日（水）",
+     "end_date": "2026-12-16",
+     "band50": "58,410円〜65,221円",
+     "band80": "54,317円〜68,337円",
+     "text": "10営業日後の12月16日（水）の終値の真ん中の5割の帯は58,410円〜65,221円（8割の帯は54,317円〜68,337円）。"
     }
    ],
    "lines": [
-    "起点は朝の先物の水準の61,190円。前20日の1日の値幅の平均は2.57%、VIX は19.4。",
+    "起点は朝の先物の水準の61,305円。前20日の1日の値幅の平均は2.60%、VIX は18.3。",
     "向きは読めないので見立てにしません。帯の広さだけを出します。",
     "真ん中の5割の帯は、2016年からの知らなかった期間で、5営業日で54%・10営業日で55%が収まりました（作りは前20日の値幅×√日数）。8割の帯（81%・82%が収まった）は、荒れた時期には広すぎるので添えるだけにしています。荒れ始めの局面では、帯の外に出やすくなります。",
     "途中で−3%以上下げた割合は、検証で当てはまりを確かめられなかった（いつも同じ割合を言うのとほぼ変わらなかった）ので、出していません。"
    ],
-   "answer_note": "答え合わせ: 12月8日（火）と12月15日（火）の引けのあと（真ん中の5割の帯に入ったか・8割の帯に入ったか）。"
+   "answer_note": "答え合わせ: 12月9日（水）と12月16日（水）の引けのあと（真ん中の5割の帯に入ったか・8割の帯に入ったか）。"
   },
   {
    "key": "stance",
    "title": "数週間の地合い",
    "lines": [
-    "機械の3軸の構えは「守り」（トレンド−2・短期リスク−1・需給0）。",
+    "機械の3軸の構えは「やや守り」（トレンド−1・短期リスク−1・需給0）。",
     "数週間の地合いの目安です。今日1日の向きの見立てではないので、当日の○×には入れません。",
     "検証では、この構えで今日1日の向きを当てる力は確かめられませんでした（構えと先物の向きが逆の朝に外れが集まっていた）。"
    ],
    "big": {
     "label": "機械の3軸の構え",
-    "value": "守り",
-    "sub": "合計−3"
+    "value": "やや守り",
+    "sub": "合計−2"
    }
   }
  ],
@@ -150,61 +133,8 @@
  },
  "news_hints": {
   "tried": true,
-  "items": [
-   {
-    "url": "https://arynews.tv/gold-and-silver-prices-decline-in-pakistan",
-    "domain": "arynews.tv",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   },
-   {
-    "url": "https://investinglive.com/commodities/gold-remains-rangebound-near-recent-lows-amid-lack-of-catalysts-as-traders-await-us-data-and-fed-decision/",
-    "domain": "investinglive.com",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   },
-   {
-    "url": "https://aninews.in/news/business/sensex-falls-over-500-points-nifty-slips-below-25900-amid-profit-booking20261201155050/",
-    "domain": "aninews.in",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   },
-   {
-    "url": "https://www.dailyforex.com/forex-technical-analysis/2026/12/eurusd-forex-signal-1-december-2026/252357",
-    "domain": "dailyforex.com",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   },
-   {
-    "url": "https://www.vol.at/fueling-up-is-getting-more-expensive-again-whats-changing-in-december/11626181",
-    "domain": "vol.at",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   },
-   {
-    "url": "https://investinglive.com/commodities/crude-oil-is-caught-between-middle-east-tensions-and-weakening-demand-risks/",
-    "domain": "investinglive.com",
-    "seen": "20261201T113000Z",
-    "kw": "oil prices"
-   },
-   {
-    "url": "https://www.energylivenews.com/2026/12/01/iea-boss-warns-energy-prices-will-be-even-higher-if-europe-has-harsh-winter/",
-    "domain": "energylivenews.com",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   },
-   {
-    "url": "https://www.dailyliberal.com.au/story/9401437/global-shares-rise-dollar-eases-ahead-of-fed-rates-bet/",
-    "domain": "dailyliberal.com.au",
-    "seen": "20261201T113000Z",
-    "kw": "Treasury yields"
-   }
-  ],
-  "query": "(\"Treasury yields\" OR \"oil prices\") sourcelang:english",
-  "note": ""
+  "items": [],
+  "note": "GDELT の返事が 429（この朝はニュース無しで出す）"
  },
- "tables_made": "2026-11-30",
- "answer_at": "2026-12-02 06:27",
- "answer_searched": 6,
- "answer_sha": "d6f7ee5827705aa6"
+ "tables_made": "2026-11-30"
 }
