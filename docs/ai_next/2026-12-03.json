@@ -2,7 +2,7 @@
  "date": "2026-12-03",
  "made_at": "2026-12-03 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-02",
  "missing": [],
@@ -12,44 +12,57 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "銅",
-     "move": "銅 +3.0%",
-     "ratio": "ふだんの2.2倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "非鉄金属（市場平均より高く始まった朝が81回のうち61回）",
-      "医薬品（市場平均より安く始まった朝が81回のうち54回）"
-     ]
-    },
-    {
-     "name": "米公益XLU",
-     "move": "米公益XLU +1.4%",
-     "ratio": "ふだんの1.9倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
-    },
-    {
      "name": "米ヘルスケアXLV",
      "move": "米ヘルスケアXLV +1.6%",
      "ratio": "ふだんの1.8倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "ハイテクから医薬品など守りの業種へ資金が移ったと報じられている",
+     "url": "https://www.stocktitan.net/articles/stock-market-today-live-december-2-2026",
+     "urls": [
+      "https://www.stocktitan.net/articles/stock-market-today-live-december-2-2026"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 3
+    },
+    {
+     "name": "SOX",
+     "move": "SOX −2.6%",
+     "ratio": "ふだんの0.9倍",
+     "what": "AI関連の半導体が利益確定の動きで下げたと報じられている",
+     "url": "https://www.stocktitan.net/articles/stock-market-today-live-december-2-2026",
+     "urls": [
+      "https://www.stocktitan.net/articles/stock-market-today-live-december-2-2026"
+     ],
+     "related": [
+      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 6
+    },
+    {
+     "name": "ダウ",
+     "move": "ダウ +0.6%",
+     "ratio": "ふだんの0.8倍",
+     "what": "ダウ平均は夜に上げ、ナスダックは下げ圏での推移と報じられている",
+     "url": "https://fx.minkabu.jp/news/386038",
+     "urls": [
+      "https://fx.minkabu.jp/news/386038"
+     ],
+     "related": [
+      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
+     ],
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": 7
     }
    ],
-   "mode": "machine",
-   "few": "ふだんの2倍以上動いたものは1つです。残りは、その次に大きかった動きです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 銅 +3.0%（2.2倍）・米公益XLU +1.4%（1.9倍）・米ヘルスケアXLV +1.6%（1.8倍）・金 +1.7%（1.5倍）・米生活必需XLP +1.3%（1.4倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
   },
   {
    "key": "open",
@@ -137,5 +150,8 @@
   "query": "(\"copper prices\") sourcelang:english",
   "note": "記事が返らなかった"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-03 06:27",
+ "answer_searched": 5,
+ "answer_sha": "cf334ad9b8f1253d"
 }
