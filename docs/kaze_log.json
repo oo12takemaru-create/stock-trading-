@@ -44,7 +44,15 @@
      "p": 0.289,
      "stage_i": 2,
      "t_lo": -8,
-     "t_hi": 0
+     "t_hi": 0,
+     "act": {
+      "rng": 0.949,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -2,
+     "t_in": true
     },
     {
      "d": "2026-12-04",
@@ -116,7 +124,15 @@
      "p": 0.254,
      "stage_i": 1,
      "t_lo": -7,
-     "t_hi": 0
+     "t_hi": 0,
+     "act": {
+      "rng": 0.949,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -2,
+     "t_in": true
     },
     {
      "d": "2026-12-04",
@@ -179,7 +195,15 @@
      "p": 0.149,
      "stage_i": 1,
      "t_lo": -4,
-     "t_hi": 0
+     "t_hi": 0,
+     "act": {
+      "rng": 0.949,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -2,
+     "t_in": true
     },
     {
      "d": "2026-12-04",
@@ -231,9 +255,10 @@
     "d": "2026-12-11",
     "t_lo": -7,
     "t_hi": 9
-   }
+   },
+   "graded_any": true
   }
  ],
- "graded_at": "2026-12-03 08:05",
+ "graded_at": "2026-12-03 10:49",
  "note": "相場の風予報の控え。毎朝の見込みを残し、引けのあとに答えを付ける（外れも消さない）。sample=true は手元で作った見本で、成績には入れない"
 }
