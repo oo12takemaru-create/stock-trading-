@@ -2,7 +2,7 @@
  "date": "2026-12-04",
  "made_at": "2026-12-04 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-03",
  "missing": [],
@@ -12,45 +12,26 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "米地銀KRE",
-     "move": "米地銀KRE −2.1%",
-     "ratio": "ふだんの2.4倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "食料品（市場平均より高く始まった朝が70回のうち59回）",
-      "小売業（市場平均より高く始まった朝が70回のうち56回）"
-     ]
-    },
-    {
-     "name": "金",
-     "move": "金 +2.4%",
-     "ratio": "ふだんの2.0倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "保険業（市場平均より安く始まった朝が86回のうち57回）",
-      "金属製品（市場平均より安く始まった朝が86回のうち54回）"
-     ]
-    },
-    {
-     "name": "原油WTI",
-     "move": "原油WTI −3.2%",
-     "ratio": "ふだんの1.4倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "ナスダック",
+     "move": "ナスダック +0.3%",
+     "ratio": "ふだんの0.3倍",
+     "what": "ナスダックは下げから持ち直し、エヌビディアの公聴会とビットコインの急落が注目されたと報じられている",
+     "url": "https://finance.yahoo.com/markets/live/stock-market-today-thursday-december-3-dow-sp-500-nasdaq-crypto-encryption-nvidia-ceo-jensen-huang-173424234.html",
+     "urls": [
+      "https://finance.yahoo.com/markets/live/stock-market-today-thursday-december-3-dow-sp-500-nasdaq-crypto-encryption-nvidia-ceo-jensen-huang-173424234.html"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": 17
     }
    ],
-   "mode": "machine",
-   "few": "ふだんの2倍以上動いたものは2つです。残りは、その次に大きかった動きです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米地銀KRE −2.1%（2.4倍）・金 +2.4%（2.0倍）・原油WTI −3.2%（1.4倍）・銅 +1.8%（1.4倍）・SOX +3.9%（1.3倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。",
+   "few": "出どころのリンクを付けられたものは1つでした（水増ししません）。"
   },
   {
    "key": "open",
@@ -138,5 +119,8 @@
   "items": [],
   "note": "GDELT の返事が 429（この朝はニュース無しで出す）"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-04 06:27",
+ "answer_searched": 10,
+ "answer_sha": "cbee86b7b55920bb"
 }
