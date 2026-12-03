@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-03T12:04:07+09:00",
+ "updated": "2026-12-03T14:54:52+09:00",
  "trade_date": "2026-12-03",
  "value": 24,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 38.0,
- "overall_position": 23.2,
+ "position_in_band": 39.4,
+ "overall_position": 24.3,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -1.64,
-   "pos": 18.5,
+   "raw": -1.28,
+   "pos": 19.8,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -2.77,
-   "pos": 16.0,
+   "raw": -2.42,
+   "pos": 18.5,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -2.56,
-   "pos": 21.9,
+   "raw": -2.2,
+   "pos": 23.7,
    "weight": 0.2
   },
   {
@@ -391,7 +391,7 @@
      },
      "r20": {
       "n": 736,
-      "avg": 0.46,
+      "avg": 0.47,
       "med": 0.6,
       "up_pct": 57.2
      },
