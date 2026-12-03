@@ -8,6 +8,8 @@ name: Kessan Flash (kaburadar.jp)
 #   fc_revision.py : 業績予想・配当予想の修正の XBRL（0912 の zip）から修正前→修正後と向き → docs/fc_revision/YYYY-MM.json
 #                    XBRL の無い修正の開示は PDF の表を読む（fc_revision_pdf.py・検算が合ったものだけ・1件ずつ1秒あける）
 #                    tdnet_hist・tdnet_list.json の該当行に rv を足す（2026-11-12・足すだけ）
+#   warui_kouhyou.py: tdnet_hist の題名から、調査委員会の設置・決算発表の延期・継続企業の前提・取引所の指定（確認中・
+#                    特別注意・改善報告書）を銘柄ごとに → docs/warui/（2026-12-03・銘柄ページ／マイボードの事実の札）
 # TDnetの一覧は約1か月で消えるので、月別履歴が資産になる。
 #
 # 15:00の決算集中に合わせて 15:30 / 16:30 / 18:30 JST の3回。
@@ -63,6 +65,7 @@ jobs:
           python -X utf8 tests/test_kessan_flash.py
           python -X utf8 tests/test_fc_revision.py
           python -X utf8 tests/test_fc_revision_pdf.py
+          python -X utf8 tests/test_warui.py
 
       - name: Fetch TDnet list
         env:
@@ -85,6 +88,11 @@ jobs:
           # 失敗しても決算速報は公開する（rv が無くてもサイトは今までどおり動く）
           python -X utf8 fc_revision.py ${FC_BACKFILL:+--backfill $FC_BACKFILL} $DATES || echo "::warning::fc_revision.py が失敗（決算速報は公開する）"
 
+      # 会社の公表の札（2026-12-03・銘柄ページ／マイボード）。tdnet_hist の題名を言葉で分けるだけ（通信なし・数秒）。
+      # 失敗しても決算速報は公開する（前回の docs/warui/ が残る）
+      - name: Build warui (company disclosures for fact badges)
+        run: python -X utf8 warui_kouhyou.py || echo "::warning::warui_kouhyou.py が失敗（決算速報は公開する）"
+
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
@@ -92,6 +100,7 @@ jobs:
           git add -f docs/tdnet_list.json docs/kessan_flash.json docs/kessan_flash_hist/ docs/dividend_hist/
           git add -f docs/tdnet_hist/ 2>/dev/null || true   # 日ごとの開示の記録（2026-11-11・無い回は飛ばす）
           git add -f docs/fc_revision/ 2>/dev/null || true  # 業績・配当予想の修正前→修正後（2026-11-12・無い回は飛ばす）
+          git add -A -f docs/warui/ 2>/dev/null || true     # 会社の公表の札（2026-12-03・消えたファイルも反映）
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
