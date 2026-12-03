@@ -15,15 +15,24 @@
   拾いすぎより拾い漏れを許す（誤った札は会社の信用にかかわる）。打ち消しの題名（「ありません」「解消」
   「行わない旨」「…との報道について」など）は除く。
 
+■ a の中の印（2026-12-03 統括）
+  a1 = 調べが始まった・不正が分かった題名（調査委員会・第三者委員会・特別調査・不正行為・不適切な会計・疑義・判明など）
+  a2 = 訂正だけの題名（過年度の有価証券報告書等の訂正報告書の提出・修正再表示など。a1 の言葉が無いもの）
+       ただし同じ会社で前後90日以内に a1 があれば a1 に寄せる（同じ件の訂正）
+  サイトの「過去の記録」（検証の棚）へのリンクは a1 で最初の公表の札にだけ付ける（a2・続報には付けない）。
+
 ■ 続報
-  同じ会社・同じ種類で365日以内の2本目以降、または題名が「続報・第2報・経過・調査報告書・調査結果・お詫び」など
-  のものは f=1（続報）。札は「最初の公表」（f=0）を主にし、続報は同じ札に日付を足す材料。
+  同じ会社・同じ種類で365日以内の2本目以降、または題名が「続報・第2報・経過・調査報告書・調査結果・お詫び」や
+  後始末（経営責任・今後の対応・再発防止策・処分）のものは 続報=1・最初=0。
+  記録（tdnet_hist）は 2026-10-30 から。最初の公表がそれより前で続報しか無い銘柄は、どの行も 最初=0 になる。
 
 ■ 材料
   docs/tdnet_hist/YYYY-MM-DD.json だけ（tdnet_list.py が1日1ファイルで残す。2026-10-30〜）。外の写しは使わない。
 
 ■ 出力
-  docs/warui/index.json  {"v":1,"updated","from","to","types":{種類:名前},"pdf_base","items":{コード:[[日付,時刻,種類,題名,id,続報],...]}}
+  docs/warui/index.json  {"v":2,"updated","from","to","types":{種類:名前},"subs":{印:名前},"pdf_base",
+                          "items":{コード:[[日付,時刻,種類,題名,id,続報,印,最初],...]}}
+     種類 = a/b/c/f、印 = a1/a2（a 以外は ""）、続報・最初 = 0/1。v1（6列）を読む側は 7・8列目が無くても動くこと
   docs/warui/{コード}.json  その銘柄の分だけ（同じ形の行）。中身が変わらないファイルは書き直さない
 
 使い方:
@@ -73,9 +82,15 @@ RULES = {
         r"解除|ありません|公開買付|株式交換|株式併合|株式移転|合併|完全子会社|スクイーズ|審査中|整理銘柄|上場廃止申請|報道について",
     ),
 }
+# 修正再表示（過年度の誤りを直す）も a に入れる（6574 コンヴァノ「過年度の修正再表示及び訂正報告書の提出予定」）
+RULES["a"] = (RULES["a"][0] + r"|修正再表示", RULES["a"][1])
 _RX = {k: (re.compile(a), re.compile(b)) for k, (a, b) in RULES.items()}
+SUBS = {"a1": "調査委員会の設置・不正や不適切な会計が分かったこと", "a2": "過年度の決算の訂正だけ"}
+A1 = re.compile(r"調査委員会|第三者委員会|特別調査|調査の開始|不正|不適切|疑義|疑い|発覚|判明|着服|横領|流用|誤謬|法令違反")
+A1_NEAR_DAYS = 90
 FOLLOW = re.compile(r"^\(訂正\)|^\(続報\)|^\(開示事項の経過\)|第[2-9２-９]報|続報|経過|進捗|再発防止策|調査報告|調査結果|"
-                    r"最終報告|中間報告|お詫び|委員の選任|委員構成")
+                    r"最終報告|中間報告|お詫び|委員の選任|委員構成|"
+                    r"経営責任|今後の対応|再発防止|処分|報酬の減額|報酬の返上|辞任")
 
 
 def norm(s):
@@ -91,6 +106,11 @@ def classify(title):
 
 def is_follow(title):
     return bool(FOLLOW.search(norm(title)))
+
+
+def sub_a(title):
+    """a の題名 → a1（調べが始まった・不正が分かった）/ a2（訂正だけ）"""
+    return "a1" if A1.search(norm(title)) else "a2"
 
 
 def code4(c):
@@ -120,7 +140,7 @@ def load_hist(hist=HIST):
 
 
 def build(rows):
-    """題名の行 → {コード: [[日付,時刻,種類,題名,id,続報]]}（新しい順）"""
+    """題名の行 → {コード: [[日付,時刻,種類,題名,id,続報,印,最初]]}（新しい順）"""
     items, last, seen = {}, {}, set()
     for d, t, c, ti, i in rows:
         if not c or not ti:
@@ -134,7 +154,14 @@ def build(rows):
             prev = last.get((c, k))
             follow = 1 if (is_follow(ti) or (prev is not None and (dd - prev).days <= FOLLOW_DAYS)) else 0
             last[(c, k)] = dd
-            items.setdefault(c, []).append([d, t, k, ti, i, follow])
+            sub = sub_a(ti) if k == "a" else ""
+            items.setdefault(c, []).append([d, t, k, ti, i, follow, sub, 0 if follow else 1])
+    # 訂正だけ（a2）でも、同じ会社で前後90日以内に a1 があれば同じ件として a1 に寄せる
+    for c, v in items.items():
+        a1d = [date.fromisoformat(r[0]) for r in v if r[2] == "a" and r[6] == "a1"]
+        for r in v:
+            if r[2] == "a" and r[6] == "a2" and any(abs((date.fromisoformat(r[0]) - x).days) <= A1_NEAR_DAYS for x in a1d):
+                r[6] = "a1"
     for c in items:
         items[c].sort(key=lambda r: (r[0], r[1]), reverse=True)
     return items
@@ -144,16 +171,17 @@ def write(items, rows, out=OUT, stamp=None):
     out.mkdir(parents=True, exist_ok=True)
     stamp = stamp or datetime.now(JST).strftime("%Y-%m-%dT%H:%M:%S+09:00")
     days = sorted({r[0] for r in rows})
-    body = {"v": 1, "updated": stamp, "from": days[0] if days else None, "to": days[-1] if days else None,
+    body = {"v": 2, "updated": stamp, "from": days[0] if days else None, "to": days[-1] if days else None,
             "note": "適時開示（TDnet）の題名の言葉だけで分けた、会社自身の公表。f=1 は続報。PDF は pdf_base＋id＋.pdf",
-            "types": TYPES, "pdf_base": PDF_BASE, "items": items}
+            "types": TYPES, "subs": SUBS, "pdf_base": PDF_BASE,
+            "cols": ["日付", "時刻", "種類", "題名", "id", "続報", "印", "最初"], "items": items}
     (out / "index.json").write_text(json.dumps(body, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     n = 0
     for c, v in items.items():
         if not re.fullmatch(r"[0-9A-Z]{4}", c):
             continue
         f = out / f"{c}.json"
-        txt = json.dumps({"v": 1, "code": c, "pdf_base": PDF_BASE, "items": v}, ensure_ascii=False, separators=(",", ":"))
+        txt = json.dumps({"v": 2, "code": c, "pdf_base": PDF_BASE, "items": v}, ensure_ascii=False, separators=(",", ":"))
         if f.exists() and f.read_text(encoding="utf-8") == txt:
             continue
         f.write_text(txt, encoding="utf-8")
