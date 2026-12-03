@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-04",
+   "issue": 40,
+   "title": "22:30の米雇用統計待ち、寄りは小高い想定",
+   "stance": "lean_defense",
+   "machine": "lean_defense",
+   "first": "今日はやや守りの構えです。",
+   "watch": "9:00の寄りは61,760円近辺の想定で、前日終値61,610円を保てば戻りが続く形、割れば雇用統計前の手じまいと読みます。",
+   "chars": 1904,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-03",
    "issue": 39,
    "title": "円安160円台、高く寄って伸びを保てるか",
@@ -842,5 +862,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-03T06:17:55+09:00"
+ "updated": "2026-12-04T06:19:18+09:00"
 }
