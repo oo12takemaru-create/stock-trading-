@@ -31,21 +31,131 @@
       TOPIX は指数そのものが yfinance で取れないため、連動ETF（1306.T）の値で代用（世界の値動きの地図と同じ）。
       株価の取引日が trade_date と違う指数は出さない。取れなければキーごと出さない（サイトは「—」）
 
+■ 2026-12-04 場中15分おき（下調べ _調査_ヒートマップの更新間隔_2026-12-04.md の B）
+  場中の回（JST 9:00〜15:59・その日のベースがあるとき）は 400日分を取り直さず、Yahoo の spark で
+  「今の値・前日終値・今日の出来高」だけ取り、朝の回に貯めた「今日より前の足」（.hm_base/base.json.gz・
+  actions/cache に置く）の最後に1行足して同じ式で計算する（hm_light.py）。出す JSON のキー・列は変えない。
+  spark で取れない銘柄が1割を超えたら今までどおり yf.download で全部取る。1割以下なら、その銘柄は前の回の値を残す。
+  環境変数 HM_MODE=full で今までの取り方に固定できる（auto が既定・light はベースがあれば時刻を問わず使う）。
+
 使い方: python heatmap_fetch.py docs/heatmap.json
 依存: yfinance, pandas
 """
 import csv
 import json
+import os
 import sys
+import time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from stale_guard import keep_newest
 from heatmap_abbr import abbr
+import hm_light
 
 JST = timezone(timedelta(hours=9))
 HERE = Path(__file__).resolve().parent
 GROWTH_TOP = 300
+BASE_PATH = HERE / ".hm_base" / "base.json.gz"
+
+
+class Source:
+    """日足の DataFrame を渡す役（full = yf.download 400日分／light = ベース＋spark の今日の1行）"""
+
+    def __init__(self, yf, mode="auto", base_path=BASE_PATH, now=None, spark_get=None, wait=0.3):
+        self.yf, self.now = yf, now or datetime.now(JST)
+        self.today = self.now.strftime("%Y-%m-%d")
+        self.base_path = Path(base_path)
+        self.spark_get, self.wait = spark_get, wait
+        self.base = None
+        if mode in ("auto", "light"):
+            b = hm_light.load_base(self.base_path, self.today)
+            if b and (mode == "light" or hm_light.light_window(self.now)):
+                self.base = b
+        self.light = self.base is not None
+        self.known_none = hm_light.load_asked(self.base_path) if self.base else set()
+        self.asked_full = set()
+        self.started_light = self.light
+        self.missing = set()          # 今の値を取れなかった銘柄（コード。.T を外したもの・指数はそのまま）
+        self.new_base = {}
+        self.calls = {"spark": 0, "yf": 0}
+        self.fellback = False
+        self.quotes, self.asked = {}, set()
+
+    def _yf(self, tickers):
+        self.calls["yf"] += len(tickers)
+        return self.yf.download(tickers, period="400d", progress=False, auto_adjust=False,
+                                group_by="ticker", threads=True)
+
+    def _full(self, tickers):
+        df = self._yf(tickers)
+        self.new_base.update(hm_light.base_from_df(df, self.today))
+        self.asked_full.update(tickers)
+        return df
+
+    def download(self, tickers):
+        if not self.light:
+            return self._full(tickers)
+        kw = {"wait": self.wait}
+        if self.spark_get:
+            kw["get"] = self.spark_get
+        # 主要と日経225・グロースで重なる銘柄は取り直さない（同じ回の中で1銘柄1回）
+        need = [t for t in tickers if t not in self.asked]
+        if need:
+            got, calls = hm_light.fetch_spark(need, **kw)
+            self.quotes.update(got)
+            self.asked.update(need)
+            self.calls["spark"] += calls
+        df, missing, nobase = hm_light.build_df(self.base, self.quotes, tickers)
+        judged = len(tickers) - len(nobase)
+        if not judged or len(missing) / judged > hm_light.MAX_MISS:
+            print(f"::warning::spark で今の値を取れない銘柄が多い（{len(missing)}/{judged}）。今までの取り方（400日分）で取り直す",
+                  file=sys.stderr)
+            self.fellback = True
+            self.light = False          # この回の残り（日経225・グロース）も今までの取り方で
+            return self._full(tickers)
+        nobase = [t for t in nobase if t not in self.known_none]   # 朝の回でも取れなかった銘柄（上場廃止など）は飛ばす
+        if nobase:
+            import pandas as pd
+            print(f"ベースに無い {len(nobase)}銘柄は yf.download で取る（{'・'.join(nobase[:5])}）")
+            df2 = self._yf(nobase)
+            if df2 is not None and not df2.empty:
+                if not isinstance(df2.columns, pd.MultiIndex) and len(nobase) == 1:
+                    df2.columns = pd.MultiIndex.from_product([nobase, df2.columns])
+                if getattr(df2.index, "tz", None) is not None:
+                    df2.index = df2.index.tz_localize(None)
+                df = pd.concat([df, df2], axis=1).sort_index() if not df.empty else df2
+        self.missing |= {t[:-2] if t.endswith(".T") else t for t in missing}
+        return df
+
+    def finish(self):
+        """full で取った回は、その日のベースが無ければ書く（workflow が actions/cache に置く）"""
+        if self.new_base and hm_light.load_base(self.base_path, self.today) is None:
+            hm_light.save_base(self.base_path, self.new_base, self.today, self.now, asked=self.asked_full)
+            print(f"ベースを書いた: {len(self.new_base)}銘柄（{self.today} より前の足）→ {self.base_path.name}")
+
+    def summary(self):
+        mode = "light" + ("→full" if self.fellback else "") if self.started_light else "full"
+        return (f"取り方: {mode} / spark {self.calls['spark']}本 / yf.download {self.calls['yf']}銘柄"
+                f" / 取れなかった {len(self.missing)}銘柄")
+
+
+def carry_ix(ix, dst, trade_date, missing):
+    """light で指数の今の値を取れなかったとき、前の回の ix（同じ取引日のもの）を残す"""
+    if not missing:
+        return ix
+    try:
+        prev = json.loads(Path(dst).read_text(encoding="utf-8"))
+    except Exception:
+        return ix
+    if prev.get("trade_date") != trade_date:
+        return ix
+    out = dict(ix or {})
+    for k, t in IX_TICKERS.items():
+        code = t[:-2] if t.endswith(".T") else t
+        if k not in out and code in missing and (prev.get("ix") or {}).get(k):
+            out[k] = prev["ix"][k]
+    return out
 
 
 def load_shares():
@@ -242,7 +352,7 @@ def universe():
     return u
 
 
-def extra_maps(yf, shares, facts, asof):
+def extra_maps(src, shares, facts, asof):
     """日経225とグロース上位300（heatmap_225.json / heatmap_growth.json）"""
     import unicodedata
     u = universe()
@@ -263,11 +373,12 @@ def extra_maps(yf, shares, facts, asof):
     for c in nk + gr:
         meta[c + ".T"] = (name(c, c), (u.get(c) or ("", "その他", ""))[1] or "その他")
     tickers = sorted(meta) + ["^N225"]      # 日経平均は寄与度の検算に使う（タイルにはしない）
-    df = yf.download(tickers, period="400d", progress=False, auto_adjust=False, group_by="ticker", threads=True)
+    df = src.download(tickers)
     for key, codes, dst, floor in (("日経225", nk, "docs/heatmap_225.json", 200),
                                    ("グロース", gr, "docs/heatmap_growth.json", 200)):
         td = {}
         items = make_items(df, [c + ".T" for c in codes], meta, shares, td)
+        hm_light.carry_prev(items, dst, src.missing & set(codes))
         enrich(items, facts)
         head = dict(asof)
         if key == "日経225":
@@ -291,19 +402,24 @@ def main():
     import yfinance as yf
     from daily_scanner_v2_8_0 import STOCKS
 
+    t0 = time.time()
+    src = Source(yf, mode=os.environ.get("HM_MODE", "auto"))
+    print(f"取り方: {'light（ベース＋今の値）' if src.light else 'full（400日分）'}・JST {src.now:%H:%M}")
     shares = load_shares()
     facts, asof = load_facts()
     tickers = list(STOCKS.keys())
     # 52週高値とMA200の計算に約1年分が必要（400暦日≒270営業日）。指数2本（今日の3行）は同じ回で取る
-    df = yf.download(tickers + list(IX_TICKERS.values()), period="400d", progress=False, auto_adjust=False,
-                     group_by="ticker", threads=True)
+    # （light のときは、その分を朝の回のベースから使い回す）
+    df = src.download(tickers + list(IX_TICKERS.values()))
     trade_dates = {}
     items = make_items(df, tickers, STOCKS, shares, trade_dates)
     if len(items) < 200:
         print(f"取得数が少なすぎる: {len(items)}", file=sys.stderr)
         sys.exit(1)
+    hm_light.carry_prev(items, dst, src.missing & {t.replace(".T", "") for t in tickers})
     enrich(items, facts)
-    ix = index_moves(df, max(trade_dates, key=trade_dates.get) if trade_dates else None)
+    td_main = max(trade_dates, key=trade_dates.get) if trade_dates else None
+    ix = carry_ix(index_moves(df, td_main), dst, td_main, src.missing)
     if ix:
         asof = dict(asof, ix=ix)
     # 既に出ている取引日より古ければ書かない（stale_guard 参照）
@@ -311,9 +427,14 @@ def main():
 
     # 追加分（日経225・グロース）。失敗しても上の heatmap.json には影響させない
     try:
-        extra_maps(yf, shares, facts, asof)
+        extra_maps(src, shares, facts, asof)
     except Exception as e:
         print(f"::warning::日経225/グロースのヒートマップを作れなかった: {e}", file=sys.stderr)
+    try:
+        src.finish()
+    except Exception as e:
+        print(f"::warning::ベースを書けなかった（次の回も full になるだけ）: {e}", file=sys.stderr)
+    print(f"{src.summary()} / {time.time() - t0:.1f}秒")
 
 
 if __name__ == "__main__":
