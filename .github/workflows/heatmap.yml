@@ -1,22 +1,36 @@
 name: Heatmap (kaburadar.jp)
 
-# 日本株ヒートマップ用データを平日6回更新 → docs/heatmap.json
-# ★GitHub Actionsの定時実行は混雑時に2〜3時間遅延することがあるため、
-#   (a)キリの良い分を避ける (b)回数を増やして「その日の更新が必ず入る」ようにする
-#   の2点で対策している。1回あたり約45秒。
+# 日本株ヒートマップ用データ → docs/heatmap.json（＋heatmap_225.json・heatmap_growth.json）
+#
+# ■ 起こし方（2026-12-04 から場中15分おき）
+#   本命は Cloudflare Worker「ruletrade-cron」の workflow_dispatch。
+#     :00/:30 … PLAN（9:00〜11:30・12:30〜16:00）
+#     :15/:45 … HEATMAP_QUARTER（9:15〜11:45・12:45〜15:45）。cron-worker/src/index.js
+#   GitHub の schedule は 37分〜14時間遅れて走り、場中は本命の回と push がぶつかって失敗していた
+#   （12/4 の 11:01・15:00）。場中の4本（9:03・10:23・12:23・14:23）と、Worker の 16:00 と重なる 16:03 は外した。
+#   19:03 は残す: Worker（や GitHub の PAT）が止まった日でも、その日の確定値が夜までに1回は入るための別の道。
+#   遅れて走っても場中の外なので full で取り直すだけ（同じ取引日なら上書き・古ければ stale_guard が書かない）。
+#
+# ■ 取り方（heatmap_fetch.py・hm_light.py）
+#   その日の最初の回（と 16:00 以降の回）は 400日分を yf.download で取る（full・約860本）。
+#   そのとき「今日より前の足」を .hm_base/base.json.gz に書き、actions/cache に「その日の鍵」で置く。
+#   場中の2回目以降は、それを戻して Yahoo の spark で今の値だけ取る（light・20銘柄ずつ約33本）。
+#   spark が落ちたら（取れない銘柄が1割超）その回だけ full に戻る。出す JSON の形は同じ。
+#   日経225の構成・係数（n225_list.py・n225_coef.py）は full の回だけ（1日の中で変わらない。分割の朝も 9:00 の回で直る）。
+#
 # JST = UTC+9 / 東証は 9:00-15:30 JST
 on:
   schedule:
-    - cron: '3 0 * * 1-5'    # 09:03 JST 寄り付き直後
-    - cron: '23 1 * * 1-5'   # 10:23 JST
-    - cron: '23 3 * * 1-5'   # 12:23 JST 後場寄り
-    - cron: '23 5 * * 1-5'   # 14:23 JST
-    - cron: '3 7 * * 1-5'    # 16:03 JST 大引け後(確定値)
-    - cron: '3 10 * * 1-5'   # 19:03 JST 保険(遅延時の取りこぼし防止)
+    - cron: '3 10 * * 1-5'   # 19:03 JST 保険（Worker が止まった日の確定値）
   workflow_dispatch:
 
 permissions:
   contents: write
+
+# 同時に1本だけ（前の回の push と次の回がぶつからないように）。走っている回は止めない
+concurrency:
+  group: heatmap
+  cancel-in-progress: false
 
 jobs:
   fetch:
@@ -34,6 +48,22 @@ jobs:
           #   （actions/checkout は ssh-key が空なら token 経路に落ちる）
           ssh-key: ${{ secrets.DEPLOY_KEY }}
 
+      - name: Today (JST) and market window
+        id: day
+        run: |
+          echo "d=$(TZ=Asia/Tokyo date +%Y-%m-%d)" >> $GITHUB_OUTPUT
+          hm=$(TZ=Asia/Tokyo date +%H%M)
+          if [ "$hm" -ge 0900 ] && [ "$hm" -lt 1600 ]; then echo "window=true" >> $GITHUB_OUTPUT; else echo "window=false" >> $GITHUB_OUTPUT; fi
+
+      # その日のベース（今日より前の足）。無ければこの回は full になり、終わりに置く
+      - name: Restore today's base
+        id: base
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .hm_base
+          key: hm-base-${{ steps.day.outputs.d }}
+
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
@@ -45,16 +75,31 @@ jobs:
 
       # 日経225の構成（日経の公表リスト）。取れなければ既存の data/n225.csv を使う（入口強化 A-1）
       - name: Refresh Nikkei 225 list
+        if: steps.base.outputs.cache-hit != 'true' || steps.day.outputs.window != 'true'
         run: python -X utf8 n225_list.py || true
 
       # 日経225の寄与度とウエートの係数（株レーダーの割り戻し・data/n225_coef.json）。月末ウエートの原本は保存しない。
       # 失敗しても前の係数のまま。検算が ±3円を超えた回は heatmap_fetch.py が寄与度を出さない（2026-10-24）
       - name: Refresh Nikkei 225 coefficients
+        if: steps.base.outputs.cache-hit != 'true' || steps.day.outputs.window != 'true'
         run: python -X utf8 n225_coef.py || true
 
       # heatmap.json に加えて heatmap_225.json / heatmap_growth.json も作る（追加分の失敗は heatmap.json に響かない）
       - name: Fetch heatmap data
         run: python heatmap_fetch.py docs/heatmap.json
+
+      - name: Has base file
+        id: hasbase
+        run: test -f .hm_base/base.json.gz && echo "yes=true" >> $GITHUB_OUTPUT || echo "yes=false" >> $GITHUB_OUTPUT
+
+      # 戻せなかった日だけ置く（同じ鍵は上書きできない。2回目以降の full は置かない）
+      - name: Save today's base
+        if: steps.base.outputs.cache-hit != 'true' && steps.hasbase.outputs.yes == 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .hm_base
+          key: hm-base-${{ steps.day.outputs.d }}
 
       # その日ぶんを月次ファイルに貯める（画面はまだ無い。後から作れないので保存だけ先に）
       - name: Append daily history
@@ -76,5 +121,18 @@ jobs:
             exit 0
           fi
           git commit -m "🗾 ヒートマップデータを更新"
-          git pull --rebase origin main
-          git push
+          # ★push のやり直し（2026-12-04）★
+          #   ほかのワークフローの push と重なると non-fast-forward で落ちるので、取り直して最大5回。
+          #   ここで書くファイルを書くのはこのワークフローだけ（concurrency で同時に1本）なので、
+          #   万一ぶつかったら今回の中身を正とする（-X theirs = rebase で載せ直す側＝今回のコミット）。
+          #   rebase が途中で止まったら必ず abort してから次へ（止まったままだと以降の試行が全部落ちる）。
+          for i in 1 2 3 4 5; do
+            if git pull --rebase -X theirs origin main && git push; then
+              echo "✓ push 成功（試行${i}回目）"; exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            echo "push 失敗。${i}回目のやり直し待ち"
+            sleep $((i * 5))
+          done
+          echo "::error::push に5回失敗しました"
+          exit 1

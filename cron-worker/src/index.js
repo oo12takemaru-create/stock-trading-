@@ -208,6 +208,21 @@ const INTRADAY = {
 };
 
 /**
+ * ヒートマップを15分おきにするための :15 / :45 の回（2026-12-04）。
+ *
+ * PLAN（:00/:30）の14回に、ザラ場の :15/:45 を足して場中は15分おきにする。
+ * cron は増やさない（:15/:45 は2本目の cron "15,45 * * * *" で既に発火している）。
+ * 昼休み（11:30〜12:30）の 12:15 は置かない（値は動かない。12:00 を PLAN に置いていないのと同じ考え）。
+ * 15:45 は大引け（15:30）の約20分遅れの値がまだ届き切らない時刻。確定値は 16:00（PLAN）の回。
+ * heatmap.yml は NO_DEDUP に入っているので、ここに足した回も毎回起きる。
+ * heatmap.yml の側は、場中の回は「今の値と前日比だけ」を軽く取る（heatmap_fetch.py の light）。
+ */
+export const HEATMAP_QUARTER = new Set([
+  "09:15", "09:45", "10:15", "10:45", "11:15", "11:45",
+  "12:45", "13:15", "13:45", "14:15", "14:45", "15:15", "15:45",
+]);
+
+/**
  * 一日に何度も走るのが**正常**なもの（二重起動の確認をしない）。
  *
  * ★ここに入れ忘れると黙って2回目以降が全部消える★
@@ -585,8 +600,11 @@ export function targetsFor(jst) {
   const base = [...(PLAN[key] || []), ...(weekly || [])];
   const why = weekly ? `${dow}曜だけの予定` : "平日の予定";
 
+  // ヒートマップの :15/:45（2026-12-04）。:00/:30 は PLAN が起こすので、ここでは足すだけ
+  if (HEATMAP_QUARTER.has(key) && !base.includes("heatmap.yml")) base.push("heatmap.yml");
+
   // ザラ場中は realtime-signal を上乗せする（:00 :15 :30 :45 の15分間隔）。
-  // :15/:45 は base が空なので realtime-signal だけになる。
+  // :15/:45 は base が空なので realtime-signal だけになる（ヒートマップの枠を除く）。
   if (!inIntraday(key)) return { targets: base, why };
   return {
     targets: [...base, INTRADAY.workflow],
