@@ -356,6 +356,16 @@ def main():
     print(f"OK shorts.json: 機関{len(sellers_out)} / 報告{len(evs)}件（JPXから抜けを足した {added}件・"
           f"基準日より後で除外 {skipped_future}件） / 公表日 {pubs[0] if pubs else '-'}〜{last_pub} "
           f"({OUT.stat().st_size // 1024}KB)")
+    # 銘柄ごとの機関別の履歴（銘柄ページの空売りの欄・2026-12-04）。JPXの抜けを足した同じ履歴から作る（取得は増えない）。
+    # 失敗しても shorts.json・sellers.json は出したまま（ここだけ見送る）
+    try:
+        import karauri_by_code as KB
+        positions = json.loads(KB.STATE.read_text(encoding="utf-8")).get("positions") or {}
+        kb = KB.build(evs, positions, by_name, stock_codes)
+        KB.report(kb, *KB.write(kb))
+    except Exception as e:
+        print(f"  karauri_by_code を作れなかった（見送り）: {e}", file=sys.stderr)
+
     shown = sum(1 for s in sellers_out if not s["score"]["low_n"])
     print(f"  成績を出せる機関 {shown} / 件数不足 {len(sellers_out) - shown}")
     print(f"  順位 {len(rank)} / 全機関が解消 {len(closed)} / 昨日の動き "

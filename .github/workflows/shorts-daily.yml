@@ -3,6 +3,7 @@ name: Shorts Daily (kaburadar.jp)
 # 空売り機関トラッカー（積上④）のデータ。
 #   shorts_build.py → docs/shorts.json（機関ごとの今日の数字・成績・推移・保有・直近の動き）
 #                   → docs/sellers.json（報告書上の名前 → 機関ID。銘柄ページのリンクに使う）
+#                   → docs/karauri_by_code/{コード}.json（銘柄ごとの機関別の履歴。銘柄ページの空売りの欄・2026-12-04）
 # ページの生成はサイト側（kaburadar の gen_shorts.py・Site Rebuild）が行う。
 #
 # 今日の残高（karauri.json）が更新された直後に走らせたいので、karauri-daily の完了に続ける。
@@ -48,6 +49,8 @@ jobs:
 
       - name: Test
         run: python -X utf8 tests/test_shorts.py
+      - name: Test karauri_by_code
+        run: python -X utf8 tests/test_karauri_by_code.py
 
       - name: Build shorts.json
         run: python -X utf8 shorts_build.py
@@ -62,6 +65,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/shorts.json docs/sellers.json docs/karauri_hist.json
+          # 銘柄ごとの機関別の履歴（shorts_build.py の最後で書く・変わった銘柄だけ。2026-12-04）
+          if [ -d docs/karauri_by_code ]; then git add -f docs/karauri_by_code; fi
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
