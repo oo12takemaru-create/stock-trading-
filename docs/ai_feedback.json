@@ -1,6 +1,23 @@
 {
  "issues": [
   {
+   "kind": "sat",
+   "date": "2026-12-05",
+   "issue": null,
+   "title": "四日上げて金曜に削った、半導体の週",
+   "first": "日経は週間+2.10%。",
+   "chars": 1260,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "morning",
    "date": "2026-12-04",
    "issue": 40,
@@ -862,5 +879,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-04T06:19:18+09:00"
+ "updated": "2026-12-05T08:12:51+09:00"
 }
