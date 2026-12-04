@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-05T04:20:47+09:00",
+ "updated": "2026-12-05T06:34:19+09:00",
  "trade_date": "2026-12-04",
- "value": 20,
+ "value": 19,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 19.6,
- "overall_position": 15.2,
+ "position_in_band": 18.0,
+ "overall_position": 14.4,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 24,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -4
+   "diff": -5
   },
   "week": {
    "d": "2026-11-27",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 3
+   "diff": 2
   },
   "month": {
    "d": "2026-11-05",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 3
+   "diff": 2
   }
  },
  "year": {
@@ -80,8 +80,8 @@
    "label": "S&P500と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -0.81,
-   "pos": 15.5,
+   "raw": -0.95,
+   "pos": 15.0,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 20.82,
-   "pos": 27.6,
+   "raw": 21.67,
+   "pos": 24.1,
    "weight": 0.2
   }
  ],
@@ -130,8 +130,8 @@
   "sources": "Yahoo! Finance の ^N225・^GSPC・^VIX（公開の指数値のみ）"
  },
  "celsius": {
-  "value": -4,
-  "label": "−4℃",
+  "value": -5,
+  "label": "−5℃",
   "scale": {
    "min": -20,
    "max": 60
@@ -146,21 +146,21 @@
     "value": -1,
     "label": "−1℃",
     "regime_jp": "弱気",
-    "diff": -3
+    "diff": -4
    },
    "week": {
     "d": "2026-11-27",
     "value": -6,
     "label": "−6℃",
     "regime_jp": "弱気",
-    "diff": 2
+    "diff": 1
    },
    "month": {
     "d": "2026-11-05",
     "value": -6,
     "label": "−6℃",
     "regime_jp": "弱気",
-    "diff": 2
+    "diff": 1
    }
   },
   "year": {
