@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-04T15:35:21+09:00",
+ "updated": "2026-12-04T18:20:15+09:00",
  "trade_date": "2026-12-04",
- "value": 22,
+ "value": 20,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 27.3,
- "overall_position": 18.7,
+ "position_in_band": 20.6,
+ "overall_position": 15.6,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 24,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -2
+   "diff": -4
   },
   "week": {
    "d": "2026-11-27",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 5
+   "diff": 3
   },
   "month": {
    "d": "2026-11-05",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 5
+   "diff": 3
   }
  },
  "year": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -3.97,
-   "pos": 10.3,
+   "raw": -4.12,
+   "pos": 9.8,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -4.92,
-   "pos": 6.7,
+   "raw": -5.06,
+   "pos": 6.3,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -3.46,
-   "pos": 17.4,
+   "raw": -3.61,
+   "pos": 16.6,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 18.46,
-   "pos": 40.3,
+   "raw": 21.12,
+   "pos": 26.7,
    "weight": 0.2
   }
  ],
@@ -130,8 +130,8 @@
   "sources": "Yahoo! Finance の ^N225・^GSPC・^VIX（公開の指数値のみ）"
  },
  "celsius": {
-  "value": -2,
-  "label": "−2℃",
+  "value": -4,
+  "label": "−4℃",
   "scale": {
    "min": -20,
    "max": 60
@@ -146,21 +146,21 @@
     "value": -1,
     "label": "−1℃",
     "regime_jp": "弱気",
-    "diff": -1
+    "diff": -3
    },
    "week": {
     "d": "2026-11-27",
     "value": -6,
     "label": "−6℃",
     "regime_jp": "弱気",
-    "diff": 4
+    "diff": 2
    },
    "month": {
     "d": "2026-11-05",
     "value": -6,
     "label": "−6℃",
     "regime_jp": "弱気",
-    "diff": 4
+    "diff": 2
    }
   },
   "year": {
@@ -225,8 +225,8 @@
     "label": "温度20以下",
     "label_c": "−4℃以下",
     "n225": {
-     "n_days": 303,
-     "episodes": 37,
+     "n_days": 304,
+     "episodes": 38,
      "r5": {
       "n": 301,
       "avg": 0.53,
@@ -242,8 +242,8 @@
      "sankou": false
     },
     "etf1306": {
-     "n_days": 303,
-     "episodes": 37,
+     "n_days": 304,
+     "episodes": 38,
      "r5": {
       "n": 300,
       "avg": 0.53,
@@ -509,8 +509,8 @@
     "label": "温度20以下",
     "label_c": "−4℃以下",
     "n225": {
-     "n_days": 1238,
-     "episodes": 135,
+     "n_days": 1239,
+     "episodes": 136,
      "r5": {
       "n": 1236,
       "avg": -0.05,
@@ -709,8 +709,8 @@
      "label": "温度20以下・入った初日",
      "label_c": "−4℃以下・入った初日",
      "y35": {
-      "n_days": 135,
-      "episodes": 135,
+      "n_days": 136,
+      "episodes": 136,
       "r5": {
        "n": 135,
        "avg": -0.29,
@@ -732,8 +732,8 @@
       "sankou": false
      },
      "y10": {
-      "n_days": 37,
-      "episodes": 37,
+      "n_days": 38,
+      "episodes": 38,
       "r5": {
        "n": 37,
        "avg": -0.2,
