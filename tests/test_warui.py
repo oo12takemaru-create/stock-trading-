@@ -156,5 +156,168 @@ class TestA2Near(unittest.TestCase):
         self.assertEqual(it["2222"][0][6], "a2")
 
 
+class TestLogClassify(unittest.TestCase):
+    """記録（log.csv）だけに入れる d・e。サイトの classify には入らない"""
+    def hit(self, title, want):
+        self.assertEqual(sorted(W.classify_log(title)), sorted(want), title)
+
+    def test_d(self):
+        self.hit("当社ホームページへの不正アクセスによる個人情報漏えいに関するお知らせ", ["d"])
+        self.hit("ランサムウェア被害の発生について", ["d"])
+        self.hit("当社米国子会社に対するサイバー攻撃に関するお知らせ", ["d"])
+        self.hit("当社グループにおけるシステム障害について", ["d"])
+        self.hit("マルウェア感染による個人情報等漏洩の可能性に関するお知らせとお詫び", ["d"])
+
+    def test_d_not(self):
+        self.hit("当社サーバーへの不正アクセスの事実はありませんでした", [])
+        self.hit("RSウイルス感染症治療薬S-337395の第2相臨床試験における良好な結果について", [])
+        self.hit("新型コロナウイルス感染拡大の影響に関するお知らせ", [])
+        self.hit("当社サービス「Cacoo」における不正アクセスの「Backlog」その他の当社サービスへの影響について（影響なし・通常どおりご利用可能）", [])
+        self.hit("「〇〇社にサイバー攻撃」との報道について", [])
+        self.hit("クラウド型セキュリティサービスの提供開始に関するお知らせ", [])
+
+    def test_e(self):
+        self.hit("公正取引委員会からの排除措置命令および課徴金納付命令について", ["e"])
+        self.hit("金融庁による行政処分（業務改善命令）について", ["e"])
+        self.hit("当社製品搭載車両の市場回収処置（リコール）に関するお知らせ", ["e"])
+
+    def test_e_not(self):
+        self.hit("三谷伸銅株式会社の株式取得に係る公正取引委員会からの排除措置命令を行わない旨の通知受領について", [])
+        self.hit("「〇〇社に業務停止命令へ」との報道について", [])
+        self.hit("業務停止命令の解除に関するお知らせ", [])
+
+    def test_site_unchanged(self):
+        # a/b/c/f は classify と同じ、d・e はサイトの classify に出ない
+        t = "連結子会社における不適切な会計処理の疑い及び2021年12月期第３四半期決算発表の延期に関するお知らせ"
+        self.assertEqual(W.classify_log(t), W.classify(t))
+        self.assertEqual(W.classify("ランサムウェア被害の発生について"), [])
+
+    def test_follow_de(self):
+        # d・e は「お詫び」では続報にしない（最初の公表が「お詫びとお知らせ」のことが多い）
+        self.assertFalse(W.is_follow_log("不正アクセスによる個人情報漏えいに関するお詫びとお知らせ", "d"))
+        self.assertTrue(W.is_follow_log("当社サービスへの不正アクセスに関するお知らせ（第二報）", "d"))
+        self.assertTrue(W.is_follow_log("連結子会社における不正アクセスに関する調査完了のお知らせ（最終報）", "d"))
+        self.assertTrue(W.is_follow_log("当社が提供するサービスにおける不正アクセスに関する補償の対応状況に関するお知らせ", "d"))
+        self.assertFalse(W.is_follow_log("当社サービスへの不正アクセスに関するお知らせ（第一報）", "d"))
+        # a〜f はサイトと同じ（お詫びは続報）
+        self.assertTrue(W.is_follow_log("不適切な会計処理に関するお詫び", "a"))
+
+
+class TestLog(unittest.TestCase):
+    COLS = ["c", "n", "t", "ti", "id", "x", "p"]
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.hist = self.tmp / "hist"
+        self.hist.mkdir()
+        self.out = self.tmp / "out"
+        self.day("2026-11-02", [["70400", "Ａ社", "15:30", "第三者委員会の設置及び決算発表の延期に関するお知らせ", "id1", 0, "東"],
+                                ["13060", "ETF", "15:00", "ETFの収益分配のお知らせ", "id2", 0, "東"]])
+        self.day("2026-11-04", [["90510", "Ｃ社", "17:00", "不正アクセスによる個人情報漏えいに関するお詫びとお知らせ", "id3", 0, "東"],
+                                ["90510", "Ｃ社", "18:00", "不正アクセスによる個人情報漏えいに関するお知らせ（第２報）", "id4", 0, "東"],
+                                ["41110", "Ｄ社", "16:00", "金融庁による行政処分について", "id5", 0, "東"]])
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def day(self, d, rows):
+        (self.hist / f"{d}.json").write_text(json.dumps({"d": d, "cols": self.COLS, "rows": rows}, ensure_ascii=False),
+                                             encoding="utf-8")
+
+    def run_once(self, today, stamp):
+        rows, info = W.load_hist_info(self.hist)
+        return W.run_log(rows, info, self.out, stamp=stamp, today=today)
+
+    def log(self):
+        with (self.out / "log.csv").open(encoding="utf-8", newline="") as fh:
+            return list(W.csv.DictReader(fh))
+
+    def test_append_only(self):
+        r1 = self.run_once("2026-11-04", "2026-11-04T18:30:00+09:00")
+        self.assertEqual((r1["status"], r1["added"]), ("ok", 5))
+        recs = self.log()
+        got = {(r["id"], r["type"]): r for r in recs}
+        self.assertEqual(set(got), {("id1", "a"), ("id1", "b"), ("id3", "d"), ("id4", "d"), ("id5", "e")})
+        self.assertEqual((got[("id1", "a")]["sub"], got[("id1", "a")]["group"]), ("a1", "kowareru"))
+        self.assertEqual(got[("id1", "b")]["group"], "tetsuzuki")
+        self.assertEqual((got[("id3", "d")]["group"], got[("id3", "d")]["follow"], got[("id3", "d")]["first"]), ("ikkasei", "0", "1"))
+        self.assertEqual((got[("id4", "d")]["follow"], got[("id4", "d")]["first"]), ("1", "0"))
+        self.assertEqual(got[("id5", "e")]["source"], "tdnet")
+        self.assertEqual(got[("id5", "e")]["rule"], W.RULE_VERSION)
+        before = (self.out / "log.csv").read_bytes()
+        # 2回走らせても増えない・既にある行は変わらない
+        r2 = self.run_once("2026-11-04", "2026-11-04T19:00:00+09:00")
+        self.assertEqual((r2["status"], r2["added"]), ("ok", 0))
+        self.assertEqual((self.out / "log.csv").read_bytes(), before)
+        # 新しい日が入ったら、その分だけ末尾に足す（前の行はそのまま）
+        self.day("2026-11-05", [["90510", "Ｃ社", "15:00", "当社サーバーへのサイバー攻撃に関するお知らせ（第３報）", "id6", 0, "東"]])
+        r3 = self.run_once("2026-11-05", "2026-11-05T15:30:00+09:00")
+        self.assertEqual(r3["added"], 1)
+        after = (self.out / "log.csv").read_bytes()
+        self.assertTrue(after.startswith(before))
+        self.assertEqual(self.log()[-1]["id"], "id6")
+        self.assertEqual(self.log()[-1]["seen_at"], "2026-11-05T15:30:00+09:00")
+        # runs.csv は1回1行
+        with (self.out / "runs.csv").open(encoding="utf-8", newline="") as fh:
+            runs = list(W.csv.DictReader(fh))
+        self.assertEqual([r["added"] for r in runs], ["5", "0", "1"])
+
+    def test_rule_change_does_not_rewrite(self):
+        # 既に記録した id は、分け方が変わっても行を足さない・書き換えない
+        self.out.mkdir()
+        old = ",".join(W.LOG_COLS) + "\n" + "2026-11-01T00:00:00+09:00,9051,2026-11-04,17:00,d,,ikkasei,0,1,前の題名,id3,tdnet,2026-01-01\n"
+        (self.out / "log.csv").write_bytes(old.encode("utf-8"))
+        self.run_once("2026-11-04", "2026-11-04T18:30:00+09:00")
+        b = (self.out / "log.csv").read_bytes()
+        self.assertTrue(b.startswith(old.encode("utf-8")))
+        self.assertEqual(sum(1 for r in self.log() if r["id"] == "id3"), 1)
+
+    def test_site_files_have_no_d_e(self):
+        rows, info = W.load_hist_info(self.hist)
+        W.write(W.build(rows), rows, self.out, stamp="x")
+        W.run_log(rows, info, self.out, stamp="x", today="2026-11-04")
+        idx = json.loads((self.out / "index.json").read_text(encoding="utf-8"))
+        self.assertEqual(set(idx["items"]), {"7040"})
+        self.assertEqual(set(idx["types"]), {"a", "b", "c", "f"})
+        self.assertFalse((self.out / "9051.json").exists())
+        self.assertTrue((self.out / "log.csv").exists())
+
+    def test_ng_when_today_missing(self):
+        r = self.run_once("2026-11-05", "s")        # 11/5 の tdnet_hist が無い
+        self.assertEqual(r["status"], "ng")
+        self.assertIn("2026-11-05 の tdnet_hist が無い", r["reason"])
+        self.assertEqual(r["target_rows"], "")
+        self.assertEqual(r["added"], 5)             # 読めた分は記録する
+
+    def test_ng_when_today_empty(self):
+        self.day("2026-11-05", [])
+        r = self.run_once("2026-11-05", "s")
+        self.assertEqual((r["status"], r["target_rows"]), ("ng", 0))
+        self.assertIn("0本", r["reason"])
+
+    def test_ok_zero_hits(self):
+        # 題名はあるが当たらない日 = ok・added=0（失敗と区別できる）
+        self.run_once("2026-11-04", "s")
+        self.day("2026-11-05", [["13060", "ETF", "15:00", "ETFの収益分配のお知らせ", "id9", 0, "東"]])
+        r = self.run_once("2026-11-05", "s2")
+        self.assertEqual((r["status"], r["added"], r["target_rows"]), ("ok", 0, 1))
+
+    def test_ng_unreadable_and_holiday_target(self):
+        (self.hist / "2026-11-05.json").write_text("{壊れた", encoding="utf-8")
+        r = self.run_once("2026-11-08", "s")        # 日曜 → 見るべき日は 11/6(金)
+        self.assertEqual(r["target"], "2026-11-06")
+        self.assertEqual(r["status"], "ng")
+        self.assertIn("読めないファイル 1 本", r["reason"])
+        self.assertEqual(r["bad_files"], "2026-11-05.json")
+        # 11/3 は文化の日（営業日でない）ので抜けに入らない。11/5・11/6 は抜け
+        self.assertEqual(r["missing_bizdays"], "2026-11-05 2026-11-06")
+
+    def test_ng_no_hist(self):
+        r = W.run_log([], {"per_day": {}, "bad": []}, self.out, stamp="s", today="2026-11-04")
+        self.assertEqual((r["status"], r["added"]), ("ng", ""))
+        self.assertIn("tdnet_hist が無い", r["reason"])
+        self.assertFalse((self.out / "log.csv").exists())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
