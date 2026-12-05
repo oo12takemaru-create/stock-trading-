@@ -84,8 +84,21 @@ RE_RATIO = [
     re.compile(r"1株に?(?:つき|付き)[,、]?(\d+(?:\.\d+)?)株"),
 ]
 # 基準日。文の形（最も確か）と、日程表の形
-RE_REC_SENT = re.compile(D + WD + r"(?:\(予定\))?を(?:分割の)?基準日(?:と|に)")
+# ★2026-12-05★ 商船三井(9104) 2026-11-09 は「2026年12月31日(同日は株主名簿管理人の休業日につき、実質上の基準日は
+#   2026年12月30日)を基準日として」と日付の後ろに長い括弧書きが入り、文の形が読めなかった。代わりに配当予想の注記
+#   「2026年9月30日を基準日とする…中間配当」を拾い、日程表(12/31)と食い違って基準日が空になった。
+#   → 日付の後ろの括弧書き（入れ子なし・80字まで）を許す。文の形は全部拾い、配当・優待などの文は外す
+PAREN = r"(?:\([^()]{0,80}\))?"
+RE_REC_SENT = re.compile(D + WD + PAREN + r"(?:\(予定\))?を(?:株式)?(?:分割の)?基準日(?:と|に)")
+# 「基準日」の語が無く「2026年12月31日最終の株主名簿に記載…1株につき2株の割合をもって分割」と書く型
+RE_REC_MEIBO = re.compile(D + WD + PAREN + r"(?:\(予定\))?(?:の)?最終の株主名簿")
 RE_REC_TBL = re.compile(r"(?<!公告)(?<!公告日)基準日(?!公告)(?:\(予定\))?[:：]?" + D)
+# 文の形の後ろ（句点まで）にこれがあれば分割の基準日ではない（配当・優待・新株予約権などの基準日）
+RE_NOT_SPLIT_CLAUSE = re.compile(r"配当|優待|新株予約権|議決権")
+RE_SPLIT_CLAUSE = re.compile(r"分割|割合")
+# 和暦（令和）→ 西暦。「令和8年12月31日」「令和元年」
+RE_REIWA = re.compile(r"令和(元|\d{1,2})年")
+EXTRACT_VER = 2      # 読み方を変えたら上げる（split_fetch が、読めなかった過去の開示をこの版で読み直す）
 RE_EFF = re.compile(r"効力発生日(?:\(予定\))?[:：]?" + D)
 # 分割前・後の発行済株式総数（確認用。比率と食い違えば印を付ける）
 RE_SH_BEFORE = re.compile(r"(?:株式)?分割前の(?:当社)?発行済株式(?:総)?数[^0-9]{0,8}([0-9][0-9,]*)株")
@@ -114,6 +127,30 @@ def _num(x):
     return int(v) if v.is_integer() else v
 
 
+def _seireki(t):
+    return RE_REIWA.sub(lambda m: f"{2018 + (1 if m.group(1) == '元' else int(m.group(1)))}年", t)
+
+
+def _clause(t, end, n=200):
+    """一致の後ろ、句点まで（最大 n 字）"""
+    s = t[end:end + n]
+    k = s.find("。")
+    return s if k < 0 else s[:k]
+
+
+def _record_sentence(t):
+    """分割の基準日の文 → YYYY-MM-DD。「…を基準日として」の型を先に、無ければ「…日最終の株主名簿」の型。
+    配当・優待などの基準日の文（後ろの句点までに「配当」等がある）は外す"""
+    for m in RE_REC_SENT.finditer(t):
+        if not RE_NOT_SPLIT_CLAUSE.search(_clause(t, m.end())):
+            return _iso(m)
+    for m in RE_REC_MEIBO.finditer(t):
+        c = _clause(t, m.end())
+        if RE_SPLIT_CLAUSE.search(c) and not RE_NOT_SPLIT_CLAUSE.search(c):
+            return _iso(m)
+    return None
+
+
 def extract(data_or_text):
     """開示PDF（バイト列）か本文 → {ratio, record, effective, shares_before, shares_after, extract_ok, extract_note}
 
@@ -126,6 +163,7 @@ def extract(data_or_text):
             return {"extract_ok": False, "extract_note": f"PDFを開けない: {e}"}
     else:
         t = normalize(data_or_text)
+    t = _seireki(t)
     if len(t) < 50:
         return {"extract_ok": False, "extract_note": "本文が取れない（画像PDFの可能性）"}
     corrected = False
@@ -143,9 +181,8 @@ def extract(data_or_text):
         ratio = None                       # 1株→1株・桁違いは読み違い
 
     notes = []
-    rs = RE_REC_SENT.search(t)
     rt = RE_REC_TBL.search(t)
-    a = _iso(rs) if rs else None
+    a = _record_sentence(t)
     b = _iso(rt) if rt else None
     record = a or b
     if a and b and a != b:
