@@ -59,6 +59,7 @@ import requests
 # ── 既存スキャナー / ロガーをモジュールとして読み込む(main()は走らない) ──
 import daily_scanner_v2_8_0 as ds
 import signal_logger as sl  # append_log / LOG_FIELDS を再利用
+from jp_bizday import is_bizday  # 東証の営業日(朝ダイジェストの安全網 schedule 回の判定)
 
 SEEN_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notifier_seen.json")
 STRAT_EMOJI = {"BNF-LITE": "🔄", "MOMENTUM": "🚀", "MINERVINI": "🌱"}
@@ -537,22 +538,65 @@ def build_breakout_watchlist(max_gap_pct=4.0, top_n=12,
     return out[:top_n], breadth
 
 
+# 安全網の schedule 回は、この時刻(JST)より前なら送らない。
+#   本筋は Worker の 07:15 dispatch。GitHub の schedule は前日の回が翌朝 03:03 や
+#   07:01 に動くことがあり、dispatch より先に送って二重送信になっていた(12/03・12/04)。
+#   07:40 は「07:15 の dispatch が終わって stops.json を書き戻した後」の目安。
+DIGEST_SCHEDULE_NOT_BEFORE = (7, 40)
+
+
+def digest_sent_today(stops_path, today):
+    """stops.json の updated が today(date)なら「本日分は送信済み」。読めなければ False"""
+    if not os.path.exists(stops_path):
+        return False
+    try:
+        with open(stops_path, encoding="utf-8") as f:
+            prev_updated = json.load(f).get("updated", "") or ""
+        return prev_updated[:10] == today.strftime("%Y-%m-%d")
+    except Exception:
+        return False
+
+
+def digest_gate(now, sent_today, force=False, dry_run=False, schedule_gate=False):
+    """朝ダイジェストを送るか。(送る, 理由) を返す。now は JST の datetime。
+
+    ・schedule_gate(安全網の schedule 回): 休場日・07:40 より前・本日送信済み なら送らない。
+      force / dry_run が付いていても同日ガードは外さない(schedule 回は再送の意図がない)。
+    ・それ以外(dispatch は --force 付き・手元の手動実行): 従来どおり。
+      force か dry_run なら送る。どちらも無ければ同日ガードだけ見る。
+    """
+    if schedule_gate:
+        if not is_bizday(now.date()):
+            return False, f"{now:%Y-%m-%d} は東証の休場日"
+        if (now.hour, now.minute) < DIGEST_SCHEDULE_NOT_BEFORE:
+            h, m = DIGEST_SCHEDULE_NOT_BEFORE
+            return False, f"安全網の schedule 回で {now:%H:%M} は {h:02d}:{m:02d} より前(本筋の dispatch を待つ)"
+        if sent_today:
+            return False, "本日分のダイジェストは送信済み(安全網の schedule 回)"
+        return True, "安全網の schedule 回: 本日未送信なので送る"
+    if force or dry_run:
+        return True, "--force / --dry-run のため同日ガードを外して実行"
+    if sent_today:
+        return False, "本日分のダイジェストは送信済み(--force で再送可)"
+    return True, "本日未送信"
+
+
 def run_digest(trades_path="trades.json", stops_path="stops.json",
                base_capital=1_000_000, dry_run=False, force=False,
                watchlist=True, watch_gap=4.0, watch_top=12,
-               watchlist_path="watchlist.json"):
+               watchlist_path="watchlist.json", schedule_gate=False, gate_now=None):
     """朝ダイジェスト: 保有の現在値/含み損益/今日の逆指値を1通のメールに。
-       同時に stops.json を書き出してダッシュボードにも反映する。"""
-    # 同日二重送信ガード(外部クロック+GitHub遅延スケジュールの両発火対策)
-    if not force and not dry_run and os.path.exists(stops_path):
-        try:
-            with open(stops_path, encoding="utf-8") as f:
-                prev_updated = json.load(f).get("updated", "") or ""
-            if prev_updated[:10] == datetime.now().strftime("%Y-%m-%d"):
-                log("本日分のダイジェストは送信済み → スキップ(--force で再送可)")
-                return
-        except Exception:
-            pass
+       同時に stops.json を書き出してダッシュボードにも反映する。
+       gate_now は送信判定だけに使う時刻の差し込み(テスト用。既定は現在時刻。Actions は TZ=Asia/Tokyo)。
+       逆指値の計算・書き出しの日時は従来どおり後段の datetime.now() を使う。"""
+    # 送るかの判定(同日二重送信ガード+安全網 schedule 回の時刻・営業日ガード)
+    gate_now = gate_now or datetime.now()
+    send, reason = digest_gate(gate_now, digest_sent_today(stops_path, gate_now.date()),
+                               force=force, dry_run=dry_run, schedule_gate=schedule_gate)
+    if not send:
+        log(f"{reason} → スキップ")
+        return
+    log(f"送信判定: {reason}")
 
     opens, closed, balance_linked = load_trades_json(trades_path)
     realized = sum(float(t.get("pnl") or 0) for t in closed)
@@ -1042,6 +1086,8 @@ def parse_args():
                    help="資金を 初期資金+確定損益 に自動連動(推奨株数の計算が実残高に追随)")
     p.add_argument("--dry-run", action="store_true", help="通知せず判定のみ表示")
     p.add_argument("--force", action="store_true", help="市場時間ゲートを無視")
+    p.add_argument("--schedule-gate", action="store_true",
+                   help="朝ダイジェストの安全網(schedule)回: 休場日・JST 07:40 より前・本日送信済みなら送らない")
     p.add_argument("--test", action="store_true", help="全チャネルにテスト通知")
     return p.parse_args()
 
@@ -1061,7 +1107,8 @@ def main():
                    base_capital=args.capital, dry_run=args.dry_run, force=args.force,
                    watchlist=not args.no_watchlist,
                    watch_gap=args.watch_gap, watch_top=args.watch_top,
-                   watchlist_path=args.watchlist_json)
+                   watchlist_path=args.watchlist_json,
+                   schedule_gate=args.schedule_gate)
         return
 
     enable_intraday_fetch()
