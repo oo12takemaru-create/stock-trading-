@@ -105,7 +105,7 @@ def load_hist():
 def append_hist(rows):
     by_year = {}
     for r in rows:
-        y = (r.get("d") if r["src"] == "tdnet" else r.get("record") or r.get("ex") or "")[:4]
+        y = (r.get("d") if r["src"] in ("tdnet", "reread") else r.get("record") or r.get("ex") or "")[:4]
         by_year.setdefault(y, []).append(r)
     HIST.mkdir(parents=True, exist_ok=True)
     for y, rs in by_year.items():
@@ -188,10 +188,84 @@ def read_tdnet(items, known_ids, state):
             time.sleep(SLEEP)
             pending.pop(it["id"], None)
             row.update(ex)
+            row["ver"] = X.EXTRACT_VER
             if row.get("record"):
                 row["kenri"], row["ex"] = X.kenri_last(row["record"])
         new.append(row)
     return new, n_pdf
+
+
+REREAD_KEYS = ("ratio", "record", "effective", "shares_before", "shares_after", "extract_ok", "extract_note",
+               "corrected_part")
+
+
+def reread_tdnet(rows, state):
+    """読み方を直した（X.EXTRACT_VER を上げた）とき、前の版で3項目そろわなかった開示を読み直す。
+
+    履歴は書き換えないので、読み直した値は {"src":"reread","id":元の開示のid,...} の行として足し、
+    build_events で元の行に重ねる。TDnet の PDF は約30日で消える（2026-12-05 実測: 404）ので、
+    消えていたら諦める（state["reread"] に版を記録して二度と取りに行かない）。通信の失敗は次の回に読み直す"""
+    done = state.setdefault("reread", {})
+    have = {r["id"] for r in rows if r["src"] == "reread" and r.get("ver", 0) >= X.EXTRACT_VER}
+    today = datetime.now(JST).date().isoformat()
+    new = []
+    for r in rows:
+        if (r["src"] != "tdnet" or r["kind"] not in ("split", "correction") or r.get("extract_ok")
+                or r.get("ver", 1) >= X.EXTRACT_VER or r["id"] in have
+                or done.get(r["id"], 1) >= X.EXTRACT_VER or not r.get("pdf")):
+            continue
+        try:
+            ex = X.extract(http(r["pdf"]))
+        except urllib.error.HTTPError as e:
+            if e.code == 404:
+                done[r["id"]] = X.EXTRACT_VER
+                log(f"  読み直し {r['d']} {r['code']}: PDFが消えている")
+            continue
+        except Exception as e:
+            log(f"  読み直し {r['d']} {r['code']}: 取れない {e}（次の回に）")
+            continue
+        finally:
+            time.sleep(SLEEP)
+        done[r["id"]] = X.EXTRACT_VER
+        if all(ex.get(k) == r.get(k) for k in ("ratio", "record", "effective", "extract_ok")):
+            continue
+        row = {"src": "reread", "id": r["id"], "d": r["d"], "code": r["code"], "at": today, "ver": X.EXTRACT_VER,
+               **{k: ex.get(k) for k in REREAD_KEYS if k in ex}}
+        new.append(row)
+        log(f"  読み直し {r['d']} {r['code']} {r.get('name')}: "
+            + "・".join(f"{k} {r.get(k)}→{ex.get(k)}" for k in ("ratio", "record", "effective") if r.get(k) != ex.get(k)))
+    return new
+
+
+def apply_reread(rows):
+    """reread の行を元の TDnet の行に重ねた行の並びを返す（元の行は書き換えない）。後から読んだほうが勝つ"""
+    rr = {}
+    for r in rows:
+        if r["src"] == "reread":
+            rr[r["id"]] = r
+    if not rr:
+        return [r for r in rows if r["src"] != "reread"]
+    out = []
+    for r in rows:
+        if r["src"] == "reread":
+            continue
+        if r["src"] == "tdnet" and r["id"] in rr:
+            x = rr[r["id"]]
+            r = {**r, **{k: x.get(k) for k in REREAD_KEYS}, "ver": x.get("ver"), "reread_at": x.get("at")}
+            r.pop("kenri", None)
+            r.pop("ex", None)
+            if r.get("record"):
+                r["kenri"], r["ex"] = X.kenri_last(r["record"])
+        out.append(r)
+    return out
+
+
+def estimate_record(effective):
+    """効力発生日 → 推定の基準日（前日）。日本の株式分割は「基準日の翌日を効力発生日」とするのが通例
+    （2026-09〜11 の TDnet 32件で31件が翌日。残る1件はエクシオHDの訂正前＝基準日10/31(土)・効力11/2(月)で、
+    のちに11/1へ訂正）。前日が休みでも暦の前日をそのまま基準日とする（商船三井: 基準日12/31・効力1/1、
+    エクシオHD訂正後: 基準日10/31(土)・効力11/1(日)）。推定なので record には入れず record_est に置く"""
+    return (date.fromisoformat(effective) - timedelta(days=1)).isoformat()
 
 
 # ─────────────────────────── JPX 月次一覧
@@ -243,6 +317,7 @@ def build_events(rows, listed=None):
     # （札証単独・TOKYO PRO Market を外す）。JPX の行は区分の見出しで外す（上場廃止した内国株は残す）
     if listed is None:
         listed = listed_codes()
+    rows = apply_reread(rows)          # 読み直した値を重ねる（2026-12-05）
     rows = [r for r in rows
             if not (r["src"] == "jpx" and r.get("section") in JPX_SKIP)
             and not (r["src"] == "tdnet" and listed is not None and r["code"] not in listed)]
@@ -286,6 +361,20 @@ def build_events(rows, listed=None):
         if r["src"] != "jpx":
             continue
         key = (r["code"], r["record"])
+        if key not in ev:
+            # 本文から基準日が取れなかった TDnet の発表に、JPX の確定日（基準日）を入れる（2026-12-05）。
+            # 同じ銘柄で、発表日〜180日後に JPX の基準日があり、効力発生日が分かっていればその1〜4日前のときだけ
+            for e in ev.values():
+                if (e["code"] == r["code"] and not e.get("record") and e.get("ann") and e["status"] != "中止"
+                        and e["ann"] <= r["record"]
+                        <= (date.fromisoformat(e["ann"]) + timedelta(days=180)).isoformat()
+                        and (not e.get("effective") or 1 <= (date.fromisoformat(e["effective"])
+                                                             - date.fromisoformat(r["record"])).days <= 4)):
+                    e["record"] = r["record"]
+                    e["record_src"] = "jpx"
+                    e["kenri"], e["ex"] = X.kenri_last(r["record"])
+                    ev[key] = e
+                    break
         if key in ev:
             e = ev[key]
             e["ex_jpx"] = r["ex"]          # JPX が公表した権利落ち日（計算した ex と突き合わせる）
@@ -303,9 +392,17 @@ def build_events(rows, listed=None):
                    "src": ["jpx"], "status": "実施済み", "fix": []}
     today = datetime.now(JST).date().isoformat()
     out = []
+    seen = set()
     for e in ev.values():
-        if e["status"] != "中止" and e.get("record"):
-            e["status"] = "予定" if e["record"] >= today else "実施済み"
+        if id(e) in seen:              # JPX で基準日を入れた発表は2つのキーから指される
+            continue
+        seen.add(id(e))
+        if not e.get("record") and e.get("effective"):
+            # 推定（印つき）。record には入れない。サイトは record_est があれば「推定」と分かる形で出す
+            e["record_est"] = estimate_record(e["effective"])
+            e["kenri_est"], e["ex_est"] = X.kenri_last(e["record_est"])
+        if e["status"] != "中止" and (e.get("record") or e.get("record_est")):
+            e["status"] = "予定" if (e.get("record") or e["record_est"]) >= today else "実施済み"
         e["group"] = X.market_group(e.get("section"))
         out.append(e)
     return sorted(out, key=lambda e: (e.get("record") or e.get("ann") or "", e["code"]))
@@ -313,7 +410,7 @@ def build_events(rows, listed=None):
 
 def slim(e, keys=("code", "name", "ann", "ann_time", "ratio", "record", "kenri", "ex", "ex_jpx",
                   "effective", "status", "src", "pdf", "title", "note", "fix", "group",
-                  "shares_before", "shares_after")):
+                  "shares_before", "shares_after", "record_src", "record_est", "kenri_est", "ex_est")):
     return {k: e[k] for k in keys if e.get(k) not in (None, "", [])}
 
 
@@ -331,8 +428,9 @@ def main():
     if "--no-jpx" not in args:
         new_jpx = [r for r in read_jpx(state, only_new_page=not since)
                    if (r["code"], r["record"]) not in known_jpx]
-    append_hist(new_td + new_jpx)
-    rows += new_td + new_jpx
+    new_rr = reread_tdnet(rows, state)        # 読み方を直す前に読めなかった開示を読み直す（2026-12-05）
+    append_hist(new_td + new_jpx + new_rr)
+    rows += new_td + new_jpx + new_rr
 
     st = state.setdefault("tdnet_days", [])
     state["tdnet_days"] = sorted(set(st) | set(got_days) |
@@ -355,7 +453,8 @@ def main():
         if e["status"] == "中止":
             continue
         by_code.setdefault(e["code"], []).append(
-            {k: e[k] for k in ("ann", "ratio", "record", "kenri", "ex", "effective", "status") if e.get(k)})
+            {k: e[k] for k in ("ann", "ratio", "record", "kenri", "ex", "effective", "status",
+                               "record_est", "kenri_est") if e.get(k)})
     other = [slim(dict(code=r["code"], name=r.get("name"), ann=r["d"], title=r["title"], pdf=r.get("pdf"),
                        status=r["kind"]))
              for r in rows if r["src"] == "tdnet" and r["kind"] in ("gratis", "reverse") and r["d"] >= lo
@@ -365,7 +464,9 @@ def main():
     out = {
         "updated": now.isoformat(timespec="seconds"),
         "source": "TDnet（適時開示情報閲覧サービス）の開示本文と、JPX「新株落・権利落等一覧」（月次）",
-        "note": ("分割比率・基準日・効力発生日は開示本文から機械的に抜いたもの。取れなかった項目は空で、推測では埋めていない。"
+        "note": ("分割比率・基準日・効力発生日は開示本文から機械的に抜いたもの。取れなかった項目は空で、record は推測では埋めていない。"
+                 "基準日が本文から取れず効力発生日だけ取れたものは、その前日を record_est（推定。kenri_est・ex_est も推定）に置く。"
+                 "のちに JPX の月次一覧に載れば、その確定日を record に入れる（record_src=jpx）。"
                  "権利付き最終日は基準日（休みならその前の営業日）の2営業日前として計算した。"
                  "TDnetの一覧は約1か月で消えるため、発表日が分かるのは tdnet_since 以降の開示だけ。"
                  "それより前の分割は JPX の月次一覧（権利落ち日・基準日・比率）だけで、発表日は持たない。"
