@@ -250,76 +250,16 @@
     "入替"
    ],
    "pressure": "買い",
-   "what_happened": "入替の発表日と実施日を起点に測っている。該当する回数が少なく、いずれも統計的に有意ではない",
-   "measurements": [
-    {
-     "category": "買い(日経225採用)",
-     "target": "実施日",
-     "window": "CAR(-20,-1)",
-     "mean_car_pct": 0.65,
-     "samples": "32件",
-     "p_value": 0.6921,
-     "significant": false,
-     "note": "サンプル制約で有意でない"
-    },
-    {
-     "category": "買い(日経225採用)",
-     "target": "実施日",
-     "window": "CAR(-3,-1)",
-     "mean_car_pct": 0.76,
-     "samples": "33件",
-     "p_value": 0.2476,
-     "significant": false,
-     "note": "サンプル制約で有意でない"
-    },
-    {
-     "category": "買い(日経225採用)",
-     "target": "実施日",
-     "window": "CAR(0,0)",
-     "mean_car_pct": 0.18,
-     "samples": "45件",
-     "p_value": 0.2014,
-     "significant": false,
-     "note": "サンプル制約で有意でない"
-    },
-    {
-     "category": "買い(日経225採用)",
-     "target": "発表日",
-     "window": "発表前20日 CAR(-20,-1)",
-     "mean_car_pct": 2.07,
-     "samples": "14件",
-     "p_value": 0.1585,
-     "significant": false,
-     "note": "サンプル制約で有意でない"
-    },
-    {
-     "category": "買い(日経225採用)",
-     "target": "発表日",
-     "window": "発表当日 CAR(0,0)",
-     "mean_car_pct": 0.1,
-     "samples": "17件",
-     "p_value": 0.6406,
-     "significant": false,
-     "note": "サンプル制約で有意でない"
-    },
-    {
-     "category": "買い(日経225採用)",
-     "target": "発表日",
-     "window": "発表直後5日 CAR(0,+5)",
-     "mean_car_pct": 1.42,
-     "samples": "17件",
-     "p_value": 0.3742,
-     "significant": false,
-     "note": "サンプル制約で有意でない"
-    }
-   ]
+   "what_happened": "2026-12-05 訂正: 元データの日付のずれにより取り下げ。数え直した結果は kaburadar.jp/schedule/nikkei225-2027.html",
+   "measurements": [],
+   "correction": "2026-12-05 訂正: 元データの日付のずれにより取り下げ。数え直した結果は kaburadar.jp/schedule/nikkei225-2027.html"
   }
  ],
  "how_to_read": [
   "CAR は対TOPIX の超過収益。市場全体の動きは引いてある",
   "除外側の「10回」は実施の回数で、銘柄数ではない。同じ回の銘柄は独立ではないため回を1観測として検定している",
   "「実施後は無風」は「上がる」という意味ではない。統計的に動きが確認できなかったということ",
-  "日経225 の採用は該当回数が少なく、いずれも有意ではない。参考値として載せている"
+  "日経225 の採用は 2026-12-05 訂正: 元データの日付のずれにより取り下げ。数え直した結果は kaburadar.jp/schedule/nikkei225-2027.html"
  ],
  "not_included": "銘柄名・銘柄コードは含まない。自社株買いの検証は含まない（元データに集計表が無く、銘柄コードと企業名を伴う明細しか存在しないため）。",
  "disclaimer": "過去の指数入替への当てはめであり、将来の値動きを示すものではありません。特定の銘柄や売買を勧めるものでもありません。指数の算出ルールは変更されることがあり、過去と同じ動きになるとは限りません。"
