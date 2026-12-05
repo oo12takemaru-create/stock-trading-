@@ -208,20 +208,14 @@ def from_free_scanner():
             code = tk.replace(".T", "")
             sid = r.get("signal_id") or f"{r.get('scan_date')}_{st}_{code}"
             ts = r.get("scan_timestamp") or ""
+            # 買値・損切り・利確は記録しない(2026-12-05)。台帳は docs/ 配下＝公開されるため。
+            #   公開の signals_log.csv からもこれらの列は外した(signal_logger.PUBLIC_FIELDS)。
             out.append(rec("free_scanner", r["scan_date"], code,
                            {"strategy": st, "slot": r.get("scan_slot"), "regime": r.get("regime"),
-                            "entry": _f(r.get("entry_price")), "stop": _f(r.get("stop_price")),
-                            "target": _f(r.get("target_price")), "signal_id": sid},
+                            "signal_id": sid},
                            f"free_scanner|{sid}", time=ts[11:16] or None,
                            what=f"{st}の条件（{r.get('name') or code}）"))
     return out
-
-
-def _f(v):
-    try:
-        return round(float(v), 2)
-    except Exception:
-        return None
 
 
 def from_movers():

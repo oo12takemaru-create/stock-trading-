@@ -98,12 +98,60 @@ jobs:
           else
             python realtime_notifier.py --once \
               --log-csv signals_log.csv \
+              --full-log-csv private/signals_log.csv \
               --prices-json prices.json \
               --capital-from-trades \
               --trades-json private/trades.json \
               --capital "$CAPITAL" \
               --risk "$RISK"
           fi
+
+      # 🔒 全列の記録(買値・損切り・利確・株数など)は非公開リポジトリへ(2026-12-05)
+      #   公開側の signals_log.csv には公開列だけを書く(signal_logger.PUBLIC_FIELDS)。
+      #   公開側より**先に**こちらを push する(全列の記録を先に確保する)。
+      #   push が5回とも失敗しても公開側の記録は続ける(continue-on-error)。
+      #   ログに行の中身は出さない(Actions のログは公開)。
+      - name: Commit full signals log (非公開リポジトリへ)
+        continue-on-error: true
+        run: |
+          if [ ! -d private/.git ]; then
+            echo "::warning::非公開リポジトリを取得できなかったため、全列の記録は保存していません(GH_PAT を確認)"
+            exit 0
+          fi
+          if [ ! -f private/signals_log.csv ]; then
+            echo "全列の記録はまだありません(この回は追記なし)"
+            exit 0
+          fi
+          cd private
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add signals_log.csv
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          BR=$(git rev-parse --abbrev-ref HEAD)
+          cp signals_log.csv /tmp/ours_full_signals.csv
+          git reset --hard HEAD
+          for i in 1 2 3 4 5; do
+            git fetch origin "$BR"
+            git reset --hard "origin/$BR"
+            python ../merge_signals_log.py /tmp/ours_full_signals.csv signals_log.csv
+            git add signals_log.csv
+            if git diff --staged --quiet; then
+              echo "リモートに反映済み → 完了"
+              exit 0
+            fi
+            git commit -m "🔔 全列のシグナル記録(ザラ場) ($(TZ='Asia/Tokyo' date +'%Y-%m-%d %H:%M') JST)"
+            if git push; then
+              echo "✓ 全列の記録を非公開リポジトリへ保存(試行${i}回目で成功)"
+              exit 0
+            fi
+            echo "push失敗(試行${i}/5) → リモート最新で再マージして再試行"
+            sleep 7
+          done
+          echo "::error::非公開リポジトリへの全列の記録の push に5回失敗しました(行の中身は表示しません)"
+          exit 1
 
       # 📌 lost-update対策(2026-07-13改修): 旧実装は pull --rebase の失敗を || true で
       #    握り潰し、他コミット(夕方スキャン/デプロイ)と衝突すると通知済みシグナルの

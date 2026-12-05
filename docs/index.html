@@ -895,7 +895,7 @@ body{
         <p style="margin-bottom: 4px;">🚀 BULLISH: MOMENTUM 主力</p>
         <p style="margin-bottom: 4px;">⚖️ NEUTRAL: BNF + MINERVINI</p>
         <p style="margin-bottom: 4px;">⚠️ BEARISH: BNF のみ</p>
-        <p style="margin-bottom: 16px;">🚨 PANIC: BNF のみ(リスク半減)</p>
+        <p style="margin-bottom: 16px;">🚨 PANIC: BNF のみ(建てる量を減らす)</p>
 
         <p style="margin-bottom: 12px;"><strong>📱 SBI証券発注</strong></p>
         <p style="margin-bottom: 8px;">シグナルカードをタップでコピー → SBI証券アプリに貼り付け</p>
@@ -1266,6 +1266,37 @@ function parseCSVLine(line) {
 // ============================================
 let allSignals = [];
 
+// ============================================
+// 🔒 シグナル記録は非公開リポジトリから読む (2026-12-05)
+// ============================================
+// 公開リポジトリの signals_log.csv は「日付・銘柄・戦略・地合いの区分」だけになった
+// (買値・損切り・利確・株数・コスト・info は閾値や資金管理が逆算できるため公開しない)。
+// 全列そろった記録は stock-trading-private/signals_log.csv にあり、PAT で読む。
+// PAT が無い・読めないときは公開側を読む(銘柄と戦略は出るが、価格の欄は空になる)。
+const SIGNALS_PRIV_REPO = 'stock-trading-private';
+let signalsFromPrivate = false;
+async function fetchSignalsLog(opt) {
+  const o = opt || {};
+  const pat = localStorage.getItem(PAT_KEY);
+  if (pat) {
+    try {
+      const res = await fetch(
+        `https://api.github.com/repos/${user}/${SIGNALS_PRIV_REPO}/contents/signals_log.csv?_=${Date.now()}`,
+        {
+          signal: o.signal,
+          cache: 'no-store',
+          headers: { 'Authorization': `Bearer ${pat}`, 'Accept': 'application/vnd.github.raw' }
+        }
+      );
+      if (res.ok) { signalsFromPrivate = true; return res; }
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw e;
+    }
+  }
+  signalsFromPrivate = false;
+  return fetchRepoFile('signals_log.csv', o);
+}
+
 let _signalRetry = 0;
 async function loadSignals() {
   try {
@@ -1273,7 +1304,7 @@ async function loadSignals() {
     const ctrl = new AbortController();
     const tid = setTimeout(() => ctrl.abort(), 8000);
     let res;
-    try { res = await fetchRepoFile('signals_log.csv', { signal: ctrl.signal }); }
+    try { res = await fetchSignalsLog({ signal: ctrl.signal }); }
     finally { clearTimeout(tid); }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
@@ -4392,7 +4423,7 @@ function todayStopRow(t) {
   const dateStr = stopsUpdated ? stopsUpdated.slice(5, 10).replace('-', '/') : '';
   return `<div style="margin-top:6px;padding:6px 8px;background:#102a43;border:1px solid #1f6feb;border-radius:4px;font-size:11px;color:#a8c5e0;">
     📌 今日の逆指値: <strong style="color:#58a6ff;">¥${Number(st.stop).toLocaleString()}</strong>
-    <span style="color:#6e7681;">(${dateStr} 朝ダイジェスト計算${st.strategy === 'MOMENTUM' ? '・高値-10%トレール' : ''})</span><br>
+    <span style="color:#6e7681;">(${dateStr} 朝ダイジェスト計算${st.strategy === 'MOMENTUM' ? '・高値からのトレール' : ''})</span><br>
     SBIの逆指値をこの価格に訂正してください</div>`;
 }
 
@@ -4625,7 +4656,7 @@ function renderMorningOrders() {
     const isChecked = !!done[key];
     total++; if (isChecked) checked++;
     const tk = (t.ticker || '').replace('.T', '');
-    const trail = (t.strategy === 'MOMENTUM') ? '・高値-10%トレール(切上げのみ)' : '';
+    const trail = (t.strategy === 'MOMENTUM') ? '・高値からのトレール(切上げのみ)' : '';  // 幅の数値は公開しない(2026-12-05)
     const sub = breach
       ? '⚠ 現在値が逆指値以下 → 寄りでの決済を検討'
       : `SBIの逆指値売りをこの価格に${st && st.stop ? '(朝ダイジェスト計算)' : '(記録の損切り)'}${trail}`;

@@ -1578,14 +1578,16 @@ def generate_markdown_report(result, concise=False):
     # 戦略の説明
     if not concise:
         lines.append("---")
-        lines.append("## 📖 戦略メモ (v2.7.3)")
+        lines.append("## 📖 戦略メモ")
         lines.append("")
-        lines.append("- **BNF-LITE**: セクター別実証閾値で-8〜-22%乖離を狙う逆張り(保有14日)")
-        lines.append("- **MOMENTUM**: 20日高値ブレイクアウトの順張り(保有10日、+10%利確/-5%損切り)")
-        lines.append("- **MINERVINI**: Trend Template 8条件通過 + VCP or MA50押し目(保有最大90日)")
+        # ★数値は書かない(2026-12-05 本人指示「シグナルの実際の数値はどこにも出さない」)★
+        #   この本文は公開の Issue と Actions のログ(標準出力)にそのまま出る。
+        #   閾値の範囲・地合いの倍率・保有日数・利確/損切りの幅は書かない。
+        lines.append("- **BNF-LITE**: 業種別の規定値の条件で判定する逆張り")
+        lines.append("- **MOMENTUM**: 規定値の条件で判定する高値ブレイクの順張り")
+        lines.append("- **MINERVINI**: 規定値の条件で判定する成長株(トレンド+押し目/VCP)")
         lines.append("")
-        lines.append(f"- 地合い倍率: BULLISH×0.8 / NEUTRAL×1.0 / BEARISH×1.15 / PANIC×1.3")
-        lines.append(f"- PANIC時のBNFはリスク半減 (panic-risk-mult=0.5)")
+        lines.append("- 閾値は地合いに応じて規定値の条件で調整。PANIC のときは建てる量を減らす")
         lines.append("")
 
     lines.append("---")
