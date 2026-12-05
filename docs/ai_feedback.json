@@ -1,6 +1,24 @@
 {
  "issues": [
   {
+   "kind": "sun",
+   "date": "2026-12-06",
+   "issue": 9,
+   "title": "FOMC週、米半導体安を映す下寄りの入り",
+   "first": "来週の焦点は木曜。",
+   "chars": 3055,
+   "view": "down",
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sat",
    "date": "2026-12-05",
    "issue": null,
@@ -879,5 +897,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-05T08:12:51+09:00"
+ "updated": "2026-12-06T07:02:05+09:00"
 }
