@@ -87,6 +87,8 @@ python sector_threshold_analyzer.py --years 10
 
 ## 🎯 戦略ロジック
 
+> **規定値(閾値・倍率・保有日数・利確/損切りの幅・HALT の条件など)の数値は公開しません。**
+
 ### 3つの戦略が相場環境で切り替わる
 
 | 相場環境 | 使う戦略 |
@@ -94,41 +96,23 @@ python sector_threshold_analyzer.py --years 10
 | 🚀 BULLISH | MOMENTUM(主力) + MINERVINI(押し目) |
 | ⚖️ NEUTRAL | BNF-LITE + MINERVINI |
 | ⚠️ BEARISH | BNF-LITE のみ |
-| 🚨 PANIC | BNF-LITE のみ(HALT貫通、リスク半減) |
+| 🚨 PANIC | BNF-LITE のみ(HALT 中も継続・建てる量を減らす) |
 
 ### BNF-LITE(逆張り)
 
-25日移動平均線乖離率でエントリー。**セクター別 × 地合い別**の閾値を使用:
-
-| セクター例 | 基準閾値 |
-|---|---|
-| 銀行・商社・電子部品・自動車 | -22% |
-| 半導体製造装置 | -22% |
-| 電機・投資会社・人材 | -18% |
-| 医薬品・総合電機 | -15% |
-| ECファッション・IT・小売 | -12% |
-| ゲーム・モーター・空運 | -10% |
-| ITサービス・重工業・保険 | -8% |
-
-地合い倍率: BULLISH×0.8 / NEUTRAL×1.0 / BEARISH×1.15 / PANIC×1.3
+移動平均線からの乖離でエントリー。**業種別 × 地合い別**の規定値で判定する。
 
 ### MOMENTUM(順張り)
 
-20日高値ブレイクアウト + 出来高1.5倍。200MA・50MA上の強気銘柄のみ。BULLISH相場でのみ発動。
+高値ブレイクアウト + 出来高の増加。長期・中期の移動平均より上の強気銘柄のみ。BULLISH 相場でのみ発動。
 
 ### MINERVINI(成長株)
 
-Trend Template 8条件通過銘柄が、VCP(Volatility Contraction Pattern)ブレイクアウト または MA50押し目で反発した時にエントリー。ストップ -9%、+25%で半分利確。
+Trend Template の条件を通過した銘柄が、VCP(Volatility Contraction Pattern)ブレイクアウト または移動平均への押し目で反発した時にエントリー。
 
 ## 🛡 サーキットブレーカー
 
-以下のいずれかで HALT 発動(MOMENTUM/MINERVINI停止、BNF-LITEのみ継続):
-
-- VIX > 35(極度のパニック)
-- 日経1ヶ月変化率 < -15%(急落)
-- 5連敗(手法不適合期)
-
-クールダウン期間は5営業日。
+規定値の条件(相場の急変・連敗)がそろうと HALT を発動し、MOMENTUM/MINERVINI の新規を止める(BNF-LITE のみ継続)。一定期間たつと解除する。
 
 ## ⚠️ 実運用の注意事項
 

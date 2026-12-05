@@ -32,7 +32,9 @@ def main() -> None:
         "scanner_timestamp": d.get("timestamp"),
         "regime": d.get("regime"),          # BULLISH / NEUTRAL / BEARISH / PANIC
         "is_halt": bool(d.get("is_halt")),
-        "halt_reason": d.get("halt_reason") or "",
+        # 理由の文(下落率・VIX の境界の数値を含む)は公開しない(2026-12-05 本人指示)。
+        #   HALT 中かどうかだけを決まった文で出す。scanner_free.HALT_REASON_TEXT と同じ文。
+        "halt_reason": "相場環境の悪化" if d.get("is_halt") else "",
         "vix": _num(d.get("vix")),
         "n225": _num(d.get("n225")),
         "signal_count": len(d.get("signals") or []),

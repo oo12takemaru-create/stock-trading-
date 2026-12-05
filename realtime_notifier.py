@@ -14,7 +14,9 @@ realtime_notifier.py ― ザラ場中シグナル即時通知(メール + Discor
 【重複排除(ゴミを溜めない設計)】
   ・ローカル既定 : notifier_seen.json(日付で自動リセット / .gitignore済)
   ・--log-csv 指定: signals_log.csv を参照し「同日・同銘柄・同戦略」は再通知しない。
-                    新規シグナルだけを signals_log.csv に追記(=ダッシュボードに反映)。
+                    新規シグナルだけを signals_log.csv に追記(公開列だけ)。
+  ・--full-log-csv 指定: 全列(買値・損切り等)の記録を非公開側に追記(=ダッシュボードに反映)。
+                    公開側には価格・閾値の列を書かない(signal_logger.append_split)。
                     ★毎回の空レコードは書かないので、コミットは新規発生時のみ。
 
 ────────────────────────────────────────────────────────────
@@ -154,8 +156,11 @@ def load_seen_csv(csv_path):
     return seen
 
 
-def append_signals_csv(csv_path, new_signals, result):
-    """新規シグナルだけを signals_log.csv に追記(空レコードは書かない=ゴミ抑制)"""
+def append_signals_csv(csv_path, new_signals, result, full_csv_path=None):
+    """新規シグナルだけを signals_log.csv に追記(空レコードは書かない=ゴミ抑制)
+
+    公開側(csv_path)には公開列だけ、非公開側(full_csv_path)には全列を書く。
+    full_csv_path が無い・置き場が無いときは公開側だけ(全列は公開側に書かない)。"""
     ts = result.get("timestamp", datetime.now().isoformat())
     scan_date = ts[:10]
     rows = []
@@ -183,7 +188,7 @@ def append_signals_csv(csv_path, new_signals, result):
             "signal_id": f"{scan_date}_{s['ticker']}_{s['strategy']}_ザラ場",
         })
     if rows:
-        sl.append_log(csv_path, rows)
+        sl.append_split(csv_path, full_csv_path, rows)
         log(f"📝 signals_log.csv に {len(rows)}件追記")
 
 
@@ -953,7 +958,7 @@ def dump_prices(path, balance_linked=True):
 # ⑥ 1サイクル(スキャン → 新規シグナルだけ通知)
 # ============================================================================
 def run_once(capital, risk_pct, dry_run=False, force=False, log_csv=None, prices_json=None,
-             balance_linked=True):
+             balance_linked=True, full_log_csv=None):
     if not market_open_now(force=force):
         log("市場時間外のためスキップ(--force で強制実行可)")
         return
@@ -1002,7 +1007,8 @@ def run_once(capital, risk_pct, dry_run=False, force=False, log_csv=None, prices
         return
 
     for s in fresh:
-        log(f"  ★新規: {s['name']} ({s['ticker']}) [{s['strategy']}] @¥{s['entry_price']:,.1f}")
+        # Actions のログは公開。価格は出さない(銘柄と戦略だけ)
+        log(f"  ★新規: {s['name']} ({s['ticker']}) [{s['strategy']}]")
     for s in continuing:
         log(f"  🔁継続: {s['name']} ({s['ticker']}) [{s['strategy']}] {s.get('run_day')}日目")
 
@@ -1026,7 +1032,7 @@ def run_once(capital, risk_pct, dry_run=False, force=False, log_csv=None, prices
     #   ・継続を通知しないようにすると、継続ぶんの行までログから消えてしまう
     #   という2つの問題があった。ログは遵守率レポート・サイト履歴・相場フィルタ検証が読む。
     if use_csv:
-        append_signals_csv(log_csv, new_signals, result)
+        append_signals_csv(log_csv, new_signals, result, full_csv_path=full_log_csv)
 
     if fresh:
         if not notify_all(subject, body):
@@ -1043,12 +1049,13 @@ def run_once(capital, risk_pct, dry_run=False, force=False, log_csv=None, prices
 # ============================================================================
 # ⑥ 常駐ループ
 # ============================================================================
-def run_loop(capital, risk_pct, interval_min, dry_run=False, force=False, log_csv=None, prices_json=None):
+def run_loop(capital, risk_pct, interval_min, dry_run=False, force=False, log_csv=None, prices_json=None,
+             full_log_csv=None):
     log(f"常駐監視を開始(間隔{interval_min}分 / 平日9:00〜15:30)。Ctrl+Cで停止。")
     while True:
         try:
             run_once(capital, risk_pct, dry_run=dry_run, force=force,
-                     log_csv=log_csv, prices_json=prices_json)
+                     log_csv=log_csv, prices_json=prices_json, full_log_csv=full_log_csv)
         except KeyboardInterrupt:
             log("停止しました。")
             break
@@ -1065,7 +1072,9 @@ def parse_args():
     p.add_argument("--capital", type=float, default=1_000_000, help="運用資金(円)")
     p.add_argument("--risk", type=float, default=1.0, help="1トレードリスク(%)")
     p.add_argument("--log-csv", default=None,
-                   help="signals_log.csv で重複排除&追記(GitHub Actions向け)")
+                   help="signals_log.csv で重複排除&追記(GitHub Actions向け・公開列だけ)")
+    p.add_argument("--full-log-csv", default=None,
+                   help="全列の記録の追記先(非公開リポジトリの signals_log.csv)")
     p.add_argument("--prices-json", default=None,
                    help="全銘柄の最新値を prices.json に書き出す(ダッシュボードの現在値表示用)")
     p.add_argument("--digest", action="store_true",
@@ -1128,11 +1137,12 @@ def main():
     if args.once:
         run_once(capital, args.risk, dry_run=args.dry_run,
                  force=args.force, log_csv=args.log_csv, prices_json=args.prices_json,
-                 balance_linked=balance_linked)
+                 balance_linked=balance_linked, full_log_csv=args.full_log_csv)
     else:
         run_loop(capital, args.risk, args.interval,
                  dry_run=args.dry_run, force=args.force,
-                 log_csv=args.log_csv, prices_json=args.prices_json)
+                 log_csv=args.log_csv, prices_json=args.prices_json,
+                 full_log_csv=args.full_log_csv)
 
 
 if __name__ == "__main__":

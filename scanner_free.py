@@ -33,7 +33,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import sys
 import warnings
 from datetime import datetime, timedelta, timezone
@@ -53,18 +52,24 @@ STRATEGY_LABELS = {
     "MINERVINI": "成長株（トレンド）",
 }
 
-# reason から落とす表記:
-#   ・価格(¥1260) = 実質的なエントリーライン。無料側には出さない(指示書§10-5)
-#   ・(閾値-10.0%) = 本番システムの調整済みパラメータ。指示書には明記が無いが、
-#     完全版で売る中身そのものなので price と同じ扱いで落とす。
-_PRICE_RE = re.compile(r"\s*[¥￥]\s*[\d,]+(?:\.\d+)?")
-_THRESHOLD_RE = re.compile(r"\s*[（(]\s*閾値[^）)]*[）)]")
+# signal_of_day.reason(無料公開の「検出理由」)は戦略ごとの決まった文にする(2026-12-05)
+#   以前は info 列(乖離率・N日高値・ピボット価格)から価格と閾値を消して出していたが、
+#   残る数値(銘柄の乖離率・高値の日数)から規定値が逆算できる。本人指示
+#   「シグナルの実際の数値はどこにも出さない」により、数値を含まない文に固定する。
+#   公開の signals_log.csv からも info 列は外した(signal_logger.PUBLIC_FIELDS)。
+REASON_TEXT = {
+    "MOMENTUM":  "直近高値のブレイク(規定値の条件)",
+    "BNF-LITE":  "移動平均からの下方乖離(規定値の条件)",
+    "MINERVINI": "上昇トレンド中の押し目・ピボット(規定値の条件)",
+}
+
+# HALT の理由も数値(下落率・VIX の境界)を含むので公開しない。決まった文だけ出す。
+HALT_REASON_TEXT = "相場環境の悪化"
 
 
-def clean_reason(info: str) -> str:
-    """info 列から価格・閾値を除いた、無料公開して良い理由テキストを返す"""
-    s = _THRESHOLD_RE.sub("", _PRICE_RE.sub("", info or ""))
-    return s.strip()
+def strategy_reason(strategy: str) -> str:
+    """戦略コードから、数値を含まない検出理由の文を返す"""
+    return REASON_TEXT.get(strategy, "規定値の条件")
 
 
 # ─────────────────────────────────────────────
@@ -153,7 +158,7 @@ def load_today_signals(csv_path: str, today: str) -> dict | None:
     except Exception as e:
         print(f"  signals_log.csv の読み込みに失敗: {e}")
         return None
-    need = {"scan_date", "scan_timestamp", "ticker", "strategy", "name", "sector", "info"}
+    need = {"scan_date", "scan_timestamp", "ticker", "strategy", "name", "sector"}
     if not need.issubset(df.columns):
         print(f"  signals_log.csv に必要な列がありません(必要: {sorted(need)})")
         return None
@@ -165,10 +170,10 @@ def load_today_signals(csv_path: str, today: str) -> dict | None:
     out: dict = {"signals_today_date": today}
 
     # HALT(危険な相場で新規建て停止)は当日行のどれかが Y なら立っているとみなす
+    #   理由の文は数値を含むので出さない(HALT_REASON_TEXT 参照)
     if "is_halt" in df.columns and (today_rows["is_halt"] == "Y").any():
         out["is_halt"] = True
-        reasons = [r for r in today_rows["halt_reason"].unique() if r] if "halt_reason" in df.columns else []
-        out["halt_reason"] = reasons[0] if reasons else "相場環境の悪化"
+        out["halt_reason"] = HALT_REASON_TEXT
     else:
         out["is_halt"] = False
 
@@ -220,7 +225,7 @@ def load_today_signals(csv_path: str, today: str) -> dict | None:
             "code":           r["ticker"].replace(".T", ""),
             "name":           r["name"],
             "sector":         r["sector"],
-            "reason":         clean_reason(r["info"]),
+            "reason":         strategy_reason(r["strategy"]),
             # true = その銘柄は前営業日以前にも条件を満たしていた(当日が初出ではない)
             "carried_over":   bool(carried),
         }
