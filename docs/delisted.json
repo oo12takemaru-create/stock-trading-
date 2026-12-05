@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-05T20:04:15+09:00",
+ "updated": "2026-12-05T23:06:23+09:00",
  "note": "今日から先の上場廃止を取りこぼさないための記録。廃止後の集計は最終終値で打ち切る。JPX の上場廃止銘柄一覧に載っている分（約1年）は記録したが、それより前の廃止は取れていない（過去の集計は生存者バイアスを含む）。株価が取れない廃止銘柄は集計から外れる",
  "items": {
   "1382": {
@@ -9,7 +9,9 @@
    "d": "2027-01-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-07-23",
+   "last_trade_d": "2026-12-30"
   },
   "1726": {
    "code": "1726",
@@ -18,7 +20,9 @@
    "d": "2026-06-01",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-15",
+   "last_trade_d": "2026-05-29"
   },
   "176A": {
    "code": "176A",
@@ -36,7 +40,9 @@
    "d": "2026-05-29",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-08",
+   "last_trade_d": "2026-05-28"
   },
   "1841": {
    "code": "1841",
@@ -45,7 +51,9 @@
    "d": "2026-03-27",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-06",
+   "last_trade_d": "2026-03-26"
   },
   "1909": {
    "code": "1909",
@@ -54,7 +62,9 @@
    "d": "2026-09-14",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-24",
+   "last_trade_d": "2026-09-11"
   },
   "1948": {
    "code": "1948",
@@ -63,7 +73,9 @@
    "d": "2026-09-25",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-25",
+   "last_trade_d": "2026-09-24"
   },
   "1949": {
    "code": "1949",
@@ -72,7 +84,9 @@
    "d": "2026-03-03",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-09",
+   "last_trade_d": "2026-03-02"
   },
   "202A": {
    "code": "202A",
@@ -81,7 +95,9 @@
    "d": "2026-04-14",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-26",
+   "last_trade_d": "2026-04-13"
   },
   "2162": {
    "code": "2162",
@@ -90,7 +106,9 @@
    "d": "2026-08-28",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-30",
+   "last_trade_d": "2026-08-27"
   },
   "2180": {
    "code": "2180",
@@ -99,7 +117,9 @@
    "d": "2026-09-16",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-28",
+   "last_trade_d": "2026-09-15"
   },
   "2196": {
    "code": "2196",
@@ -117,7 +137,9 @@
    "d": "2026-05-08",
    "reason": "支配株主等による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-15",
+   "last_trade_d": "2026-05-07"
   },
   "2374": {
    "code": "2374",
@@ -126,7 +148,9 @@
    "d": "2026-03-13",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-18",
+   "last_trade_d": "2026-03-12"
   },
   "2388": {
    "code": "2388",
@@ -135,7 +159,9 @@
    "d": "2027-04-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-09-30",
+   "last_trade_d": "2027-03-31"
   },
   "2389": {
    "code": "2389",
@@ -144,7 +170,9 @@
    "d": "2026-03-19",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-25",
+   "last_trade_d": "2026-03-18"
   },
   "2540": {
    "code": "2540",
@@ -153,7 +181,9 @@
    "d": "2026-06-18",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-01",
+   "last_trade_d": "2026-06-17"
   },
   "2686": {
    "code": "2686",
@@ -162,7 +192,9 @@
    "d": "2026-06-23",
    "reason": "支配株主等による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-22",
+   "last_trade_d": "2026-06-22"
   },
   "2692": {
    "code": "2692",
@@ -171,7 +203,9 @@
    "d": "2026-05-19",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-28",
+   "last_trade_d": "2026-05-18"
   },
   "2743": {
    "code": "2743",
@@ -189,7 +223,9 @@
    "d": "2026-07-30",
    "reason": "光通信の完全子会社化（株式交換）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-03",
+   "last_trade_d": "2026-07-29"
   },
   "2997": {
    "code": "2997",
@@ -198,7 +234,9 @@
    "d": "2026-12-16",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-11-16",
+   "last_trade_d": "2026-12-15"
   },
   "3079": {
    "code": "3079",
@@ -234,7 +272,9 @@
    "d": "2026-07-28",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-09",
+   "last_trade_d": "2026-07-27"
   },
   "3276": {
    "code": "3276",
@@ -243,7 +283,9 @@
    "d": "2026-12-29",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-11-27",
+   "last_trade_d": "2026-12-28"
   },
   "3294": {
    "code": "3294",
@@ -252,7 +294,9 @@
    "d": "2026-06-15",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-27",
+   "last_trade_d": "2026-06-12"
   },
   "3480": {
    "code": "3480",
@@ -261,7 +305,9 @@
    "d": "2026-09-02",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-10",
+   "last_trade_d": "2026-09-01"
   },
   "3526": {
    "code": "3526",
@@ -270,7 +316,9 @@
    "d": "2026-02-26",
    "reason": "支配株主等による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-01-27",
+   "last_trade_d": "2026-02-25"
   },
   "3541": {
    "code": "3541",
@@ -279,7 +327,9 @@
    "d": "2026-04-27",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-10",
+   "last_trade_d": "2026-04-24"
   },
   "3544": {
    "code": "3544",
@@ -290,7 +340,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 1249.0,
-   "last_close_date": "2026-11-27"
+   "last_close_date": "2026-11-27",
+   "seiri_d": "2026-11-06",
+   "last_trade_d": "2026-11-24"
   },
   "3546": {
    "code": "3546",
@@ -299,7 +351,9 @@
    "d": "2026-06-26",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-27",
+   "last_trade_d": "2026-06-25"
   },
   "3593": {
    "code": "3593",
@@ -308,7 +362,9 @@
    "d": "2026-05-15",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-24",
+   "last_trade_d": "2026-05-14"
   },
   "3655": {
    "code": "3655",
@@ -317,7 +373,9 @@
    "d": "2026-03-17",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-26",
+   "last_trade_d": "2026-03-16"
   },
   "3670": {
    "code": "3670",
@@ -326,7 +384,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-30",
+   "last_trade_d": "2026-09-30"
   },
   "3676": {
    "code": "3676",
@@ -335,7 +395,9 @@
    "d": "2026-12-11",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-11-20",
+   "last_trade_d": "2026-12-10"
   },
   "3681": {
    "code": "3681",
@@ -344,7 +406,9 @@
    "d": "2026-07-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-30",
+   "last_trade_d": "2026-06-30"
   },
   "3787": {
    "code": "3787",
@@ -353,7 +417,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-03",
+   "last_trade_d": "2026-09-30"
   },
   "3856": {
    "code": "3856",
@@ -362,7 +428,9 @@
    "d": "2026-09-26",
    "reason": "内部管理体制確認書の提出前で、内部管理体制等が適切に整備される又は適切に運用される見込みがなくなったと当取引所が認める場合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-25",
+   "last_trade_d": "2026-09-25"
   },
   "3902": {
    "code": "3902",
@@ -371,7 +439,9 @@
    "d": "2026-04-24",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-24",
+   "last_trade_d": "2026-04-23"
   },
   "3924": {
    "code": "3924",
@@ -389,7 +459,9 @@
    "d": "2026-03-23",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-20",
+   "last_trade_d": "2026-03-19"
   },
   "4059": {
    "code": "4059",
@@ -398,7 +470,9 @@
    "d": "2027-04-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-10-28",
+   "last_trade_d": "2027-03-31"
   },
   "4080": {
    "code": "4080",
@@ -416,7 +490,9 @@
    "d": "2026-08-13",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-13",
+   "last_trade_d": "2026-08-12"
   },
   "4178": {
    "code": "4178",
@@ -436,7 +512,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-31",
+   "last_trade_d": "2026-09-30"
   },
   "4333": {
    "code": "4333",
@@ -463,7 +541,9 @@
    "d": "2026-05-29",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-12",
+   "last_trade_d": "2026-05-28"
   },
   "4449": {
    "code": "4449",
@@ -481,7 +561,9 @@
    "d": "2026-12-17",
    "reason": "支配株主等による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-11-26",
+   "last_trade_d": "2026-12-16"
   },
   "4494": {
    "code": "4494",
@@ -499,7 +581,9 @@
    "d": "2026-05-11",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-17",
+   "last_trade_d": "2026-05-08"
   },
   "4556": {
    "code": "4556",
@@ -508,7 +592,9 @@
    "d": "2026-06-11",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-25",
+   "last_trade_d": "2026-06-10"
   },
   "4659": {
    "code": "4659",
@@ -517,7 +603,9 @@
    "d": "2026-06-19",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-02",
+   "last_trade_d": "2026-06-18"
   },
   "4690": {
    "code": "4690",
@@ -526,7 +614,9 @@
    "d": "2026-04-15",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-26",
+   "last_trade_d": "2026-04-14"
   },
   "4722": {
    "code": "4722",
@@ -535,7 +625,9 @@
    "d": "2026-12-23",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-11-30",
+   "last_trade_d": "2026-12-22"
   },
   "4745": {
    "code": "4745",
@@ -553,7 +645,9 @@
    "d": "2027-03-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-09-16",
+   "last_trade_d": "2027-02-26"
   },
   "4800": {
    "code": "4800",
@@ -562,7 +656,9 @@
    "d": "2026-09-28",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-09-07",
+   "last_trade_d": "2026-09-25"
   },
   "4917": {
    "code": "4917",
@@ -571,7 +667,9 @@
    "d": "2026-05-15",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-24",
+   "last_trade_d": "2026-05-14"
   },
   "4957": {
    "code": "4957",
@@ -580,7 +678,9 @@
    "d": "2026-03-06",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-10",
+   "last_trade_d": "2026-03-05"
   },
   "4974": {
    "code": "4974",
@@ -589,7 +689,9 @@
    "d": "2026-06-12",
    "reason": "支配株主等による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-20",
+   "last_trade_d": "2026-06-11"
   },
   "5017": {
    "code": "5017",
@@ -607,7 +709,9 @@
    "d": "2026-08-25",
    "reason": "内部管理体制等が適切に整備される又は適切に運用される見込みがないと当取引所が認める場合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-24",
+   "last_trade_d": "2026-08-24"
   },
   "5191": {
    "code": "5191",
@@ -625,7 +729,9 @@
    "d": "2026-09-28",
    "reason": "他社による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-31",
+   "last_trade_d": "2026-09-25"
   },
   "5259": {
    "code": "5259",
@@ -643,7 +749,9 @@
    "d": "2026-03-30",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-11",
+   "last_trade_d": "2026-03-27"
   },
   "5386": {
    "code": "5386",
@@ -652,7 +760,9 @@
    "d": "2026-03-17",
    "reason": "申請による上場廃止",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-16",
+   "last_trade_d": "2026-03-16"
   },
   "5476": {
    "code": "5476",
@@ -672,7 +782,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 4455.0,
-   "last_close_date": "2026-10-23"
+   "last_close_date": "2026-10-23",
+   "seiri_d": "2026-09-16",
+   "last_trade_d": "2026-10-16"
   },
   "5596": {
    "code": "5596",
@@ -681,7 +793,9 @@
    "d": "2026-02-25",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-01-28",
+   "last_trade_d": "2026-02-24"
   },
   "5660": {
    "code": "5660",
@@ -708,7 +822,9 @@
    "d": "2026-06-26",
    "reason": "内部管理体制確認書が提出され、内部管理体制等が適切に整備されていない又は適切に運用される見込みがなくなったと当取引所が認める場合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-25",
+   "last_trade_d": "2026-06-25"
   },
   "5903": {
    "code": "5903",
@@ -717,7 +833,9 @@
    "d": "2026-07-22",
    "reason": "ＭＢＯ（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-01",
+   "last_trade_d": "2026-07-21"
   },
   "6044": {
    "code": "6044",
@@ -755,7 +873,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-27",
+   "last_trade_d": "2026-09-30"
   },
   "6173": {
    "code": "6173",
@@ -764,7 +884,9 @@
    "d": "2026-06-01",
    "reason": "内部管理体制確認書が提出され、内部管理体制等が適切に整備されていない又は適切に運用される見込みがなくなったと当取引所が認める場合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-30",
+   "last_trade_d": "2026-05-29"
   },
   "6197": {
    "code": "6197",
@@ -773,7 +895,9 @@
    "d": "2026-08-06",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-06",
+   "last_trade_d": "2026-08-05"
   },
   "6201": {
    "code": "6201",
@@ -782,7 +906,9 @@
    "d": "2026-06-01",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-12",
+   "last_trade_d": "2026-05-29"
   },
   "6210": {
    "code": "6210",
@@ -818,7 +944,9 @@
    "d": "2026-06-24",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-01",
+   "last_trade_d": "2026-06-23"
   },
   "6406": {
    "code": "6406",
@@ -827,7 +955,9 @@
    "d": "2026-03-23",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-20",
+   "last_trade_d": "2026-03-19"
   },
   "6486": {
    "code": "6486",
@@ -863,7 +993,9 @@
    "d": "2026-05-01",
    "reason": "申請による上場廃止",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-30",
+   "last_trade_d": "2026-04-30"
   },
   "6670": {
    "code": "6670",
@@ -872,7 +1004,9 @@
    "d": "2026-06-16",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-27",
+   "last_trade_d": "2026-06-15"
   },
   "6734": {
    "code": "6734",
@@ -881,7 +1015,9 @@
    "d": "2026-03-23",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-19",
+   "last_trade_d": "2026-03-19"
   },
   "6901": {
    "code": "6901",
@@ -890,7 +1026,9 @@
    "d": "2026-05-15",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-14",
+   "last_trade_d": "2026-05-14"
   },
   "6957": {
    "code": "6957",
@@ -908,7 +1046,9 @@
    "d": "2026-09-29",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-08-28",
+   "last_trade_d": "2026-09-28"
   },
   "7088": {
    "code": "7088",
@@ -917,7 +1057,9 @@
    "d": "2026-05-13",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-01",
+   "last_trade_d": "2026-05-12"
   },
   "7092": {
    "code": "7092",
@@ -926,7 +1068,9 @@
    "d": "2026-04-20",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-19",
+   "last_trade_d": "2026-04-17"
   },
   "7105": {
    "code": "7105",
@@ -935,7 +1079,9 @@
    "d": "2026-04-27",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-09",
+   "last_trade_d": "2026-04-24"
   },
   "7116": {
    "code": "7116",
@@ -944,7 +1090,9 @@
    "d": "2026-03-25",
    "reason": "支配株主等による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-25",
+   "last_trade_d": "2026-03-24"
   },
   "7183": {
    "code": "7183",
@@ -955,7 +1103,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 861195520.0,
-   "last_close_date": "2026-10-08"
+   "last_close_date": "2026-10-08",
+   "seiri_d": "2026-09-10",
+   "last_trade_d": "2026-10-08"
   },
   "7205": {
    "code": "7205",
@@ -973,7 +1123,9 @@
    "d": "2026-06-10",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-15",
+   "last_trade_d": "2026-06-09"
   },
   "7240": {
    "code": "7240",
@@ -991,7 +1143,9 @@
    "d": "2026-04-13",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-24",
+   "last_trade_d": "2026-04-10"
   },
   "7255": {
    "code": "7255",
@@ -1000,7 +1154,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-15",
+   "last_trade_d": "2026-09-30"
   },
   "7317": {
    "code": "7317",
@@ -1009,7 +1165,9 @@
    "d": "2026-07-17",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-25",
+   "last_trade_d": "2026-07-16"
   },
   "7420": {
    "code": "7420",
@@ -1027,7 +1185,9 @@
    "d": "2026-09-28",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-22",
+   "last_trade_d": "2026-09-25"
   },
   "7445": {
    "code": "7445",
@@ -1045,7 +1205,9 @@
    "d": "2026-04-01",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-12",
+   "last_trade_d": "2026-03-31"
   },
   "7455": {
    "code": "7455",
@@ -1054,7 +1216,9 @@
    "d": "2026-03-30",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-06",
+   "last_trade_d": "2026-03-27"
   },
   "7467": {
    "code": "7467",
@@ -1074,7 +1238,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 2192.0,
-   "last_close_date": "2026-10-08"
+   "last_close_date": "2026-10-08",
+   "seiri_d": "2026-09-10",
+   "last_trade_d": "2026-10-08"
   },
   "7523": {
    "code": "7523",
@@ -1085,7 +1251,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 1884.0,
-   "last_close_date": "2026-11-13"
+   "last_close_date": "2026-11-13",
+   "seiri_d": "2026-10-20",
+   "last_trade_d": "2026-11-10"
   },
   "7635": {
    "code": "7635",
@@ -1094,7 +1262,9 @@
    "d": "2026-03-24",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-03",
+   "last_trade_d": "2026-03-23"
   },
   "7709": {
    "code": "7709",
@@ -1103,7 +1273,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-22",
+   "last_trade_d": "2026-09-30"
   },
   "7718": {
    "code": "7718",
@@ -1112,7 +1284,9 @@
    "d": "2026-03-13",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-26",
+   "last_trade_d": "2026-03-12"
   },
   "7739": {
    "code": "7739",
@@ -1121,7 +1295,9 @@
    "d": "2026-04-21",
    "reason": "支配株主等による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-19",
+   "last_trade_d": "2026-04-20"
   },
   "7743": {
    "code": "7743",
@@ -1130,7 +1306,9 @@
    "d": "2026-12-21",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-12-02",
+   "last_trade_d": "2026-12-18"
   },
   "7817": {
    "code": "7817",
@@ -1139,7 +1317,9 @@
    "d": "2026-02-05",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-01-19",
+   "last_trade_d": "2026-02-04"
   },
   "7851": {
    "code": "7851",
@@ -1148,7 +1328,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-13",
+   "last_trade_d": "2026-09-30"
   },
   "7878": {
    "code": "7878",
@@ -1159,7 +1341,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 902.0,
-   "last_close_date": "2026-12-04"
+   "last_close_date": "2026-12-04",
+   "seiri_d": "2026-10-30",
+   "last_trade_d": "2026-11-30"
   },
   "7922": {
    "code": "7922",
@@ -1168,7 +1352,9 @@
    "d": "2026-06-25",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-05",
+   "last_trade_d": "2026-06-24"
   },
   "7923": {
    "code": "7923",
@@ -1177,7 +1363,9 @@
    "d": "2026-03-27",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-27",
+   "last_trade_d": "2026-03-26"
   },
   "7925": {
    "code": "7925",
@@ -1195,7 +1383,9 @@
    "d": "2026-07-09",
    "reason": "他社による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-06-18",
+   "last_trade_d": "2026-07-08"
   },
   "7946": {
    "code": "7946",
@@ -1204,7 +1394,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-15",
+   "last_trade_d": "2026-09-30"
   },
   "7985": {
    "code": "7985",
@@ -1213,7 +1405,9 @@
    "d": "2026-10-01",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-04-15",
+   "last_trade_d": "2026-09-30"
   },
   "7999": {
    "code": "7999",
@@ -1222,7 +1416,9 @@
    "d": "2026-06-10",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-21",
+   "last_trade_d": "2026-06-09"
   },
   "8141": {
    "code": "8141",
@@ -1233,7 +1429,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 1571.0,
-   "last_close_date": "2026-10-30"
+   "last_close_date": "2026-10-30",
+   "seiri_d": "2026-10-09",
+   "last_trade_d": "2026-10-28"
   },
   "8209": {
    "code": "8209",
@@ -1242,7 +1440,9 @@
    "d": "2026-04-27",
    "reason": "支配株主等による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-03-27",
+   "last_trade_d": "2026-04-24"
   },
   "8254": {
    "code": "8254",
@@ -1251,7 +1451,9 @@
    "d": "2026-12-11",
    "reason": "ＡＦＣ－ＨＤアムスライフサイエンスの完全子会社化（株式交換）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-09-16",
+   "last_trade_d": "2026-12-10"
   },
   "8283": {
    "code": "8283",
@@ -1260,7 +1462,9 @@
    "d": "2026-08-10",
    "reason": "支配株主等による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-07-15",
+   "last_trade_d": "2026-08-07"
   },
   "8289": {
    "code": "8289",
@@ -1287,7 +1491,9 @@
    "d": "2026-06-04",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-08",
+   "last_trade_d": "2026-06-03"
   },
   "9223": {
    "code": "9223",
@@ -1305,7 +1511,9 @@
    "d": "2026-12-11",
    "reason": "他社による買収（公開買付け、株式等売渡請求による取得）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "scheduled"
+   "status": "scheduled",
+   "seiri_d": "2026-11-19",
+   "last_trade_d": "2026-12-10"
   },
   "9338": {
    "code": "9338",
@@ -1314,7 +1522,9 @@
    "d": "2026-06-16",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-26",
+   "last_trade_d": "2026-06-15"
   },
   "9508": {
    "code": "9508",
@@ -1332,7 +1542,9 @@
    "d": "2026-02-26",
    "reason": "他社による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-01-30",
+   "last_trade_d": "2026-02-25"
   },
   "9691": {
    "code": "9691",
@@ -1343,7 +1555,9 @@
    "source": "JPX 上場廃止銘柄一覧",
    "status": "delisted",
    "last_close": 5160.0,
-   "last_close_date": "2026-10-08"
+   "last_close_date": "2026-10-08",
+   "seiri_d": "2026-09-16",
+   "last_trade_d": "2026-10-08"
   },
   "9719": {
    "code": "9719",
@@ -1352,7 +1566,9 @@
    "d": "2026-03-12",
    "reason": "支配株主等による買収（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-02-09",
+   "last_trade_d": "2026-03-11"
   },
   "9776": {
    "code": "9776",
@@ -1361,7 +1577,9 @@
    "d": "2026-02-16",
    "reason": "他社による買収（株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-01-13",
+   "last_trade_d": "2026-02-13"
   },
   "9914": {
    "code": "9914",
@@ -1370,7 +1588,9 @@
    "d": "2026-09-21",
    "reason": "上場維持基準への不適合",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-13",
+   "last_trade_d": "2026-09-18"
   },
   "9927": {
    "code": "9927",
@@ -1379,7 +1599,9 @@
    "d": "2026-06-19",
    "reason": "ＭＢＯ（公開買付け、株式併合）",
    "source": "JPX 上場廃止銘柄一覧",
-   "status": "delisted"
+   "status": "delisted",
+   "seiri_d": "2026-05-29",
+   "last_trade_d": "2026-06-18"
   }
  }
 }
