@@ -950,6 +950,8 @@ async function getEventReaction(args, { load }) {
           pressure: e.pressure,
           what_happened: e.what_happened,
           measurements: e.measurements,
+          // 2026-12-05 日経225 採用は元データの日付のずれで取り下げた。訂正の注記を必ず添える
+          ...(e.correction ? { correction: e.correction } : {}),
         })),
         how_to_read: sd.how_to_read,
         // ★自社株買いが無い理由もここに出る★ 黙って落とさない

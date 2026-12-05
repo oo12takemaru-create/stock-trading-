@@ -193,8 +193,11 @@ def check_supply_demand():
     k = list(src[0].keys())
 
     got = [m for e in doc["events"] for m in e["measurements"]]
+    # 2026-12-05 訂正: 日経225 採用の行は元データの日付のずれで取り下げた（build_supply_demand.py の WITHDRAWN_CATEGORIES）
+    wd = [r for r in src if r[k[0]].strip() == "買い(日経225採用)"]
+    src = [r for r in src if r[k[0]].strip() != "買い(日経225採用)"]
     if len(got) == len(src):
-        ok("元CSV %d 行をすべて分類している（落としていない）" % len(src))
+        ok("元CSV %d 行（取り下げ %d 行を除く）をすべて分類している（落としていない）" % (len(src), len(wd)))
     else:
         ng("行数が違う: JSON %d / CSV %d（分類から漏れた行がある）"
            % (len(got), len(src)))
@@ -253,12 +256,14 @@ def check_supply_demand():
     else:
         ng("自社株買いが無いことの説明が not_included に無い")
 
-    # 日経225 は有意でないものばかり。そう読めるようになっているか
+    # 日経225 は 2026-12-05 に取り下げた。数字を返さず、訂正の注記が読めるか
     n225 = next(e for e in doc["events"] if e["event_id"] == "nikkei225_addition")
-    if any(m["significant"] for m in n225["measurements"]):
-        ng("日経225 に有意な項目がある（元データでは無い）")
+    if n225["measurements"]:
+        ng("日経225 の取り下げた数字が残っている")
+    elif "訂正" not in n225.get("correction", "") or not any("訂正" in t for t in doc["how_to_read"]):
+        ng("日経225 の訂正の注記が無い")
     else:
-        ok("日経225 はすべて「有意でない」と出ている")
+        ok("日経225 は取り下げ（数字なし・訂正の注記あり）")
 
     check_legal(doc, "需給イベント", allowed_codes=("1306",))
 

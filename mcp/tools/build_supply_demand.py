@@ -43,6 +43,15 @@ SRC = os.path.join(r"D:\マイドキュメント\Claude\Projects\株式投資開
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))), "docs", "supply_demand_events.json")
 
+# ★取り下げた行（2026-12-05 訂正）★
+# 書籍29の events_nikkei.csv は、101行中81行で実施日が1回ぶん前（古い側）にずれていた（日経の銘柄変更履歴PDFと照合）。
+# そのデータから出した「日経225 採用」の6行（元CSVの 買い(日経225採用)）は数字が誤りなので返さない。
+# 同じ窓（実施日・発表日の CAR(-20,-1) など、書籍の標本の選び方と日付単位の検定）では数え直していない。
+# 正しい日付で数え直した結果は株レーダーのページにある（下の CORRECTION）。元CSV（書籍側）はこのリポジトリの外で、ここでは直さない。
+WITHDRAWN_CATEGORIES = {"買い(日経225採用)"}
+CORRECTION = ("2026-12-05 訂正: 元データの日付のずれにより取り下げ。"
+              "数え直した結果は kaburadar.jp/schedule/nikkei225-2027.html")
+
 # カテゴリ列 → どのイベントの話か
 EVENTS = [
     {
@@ -73,9 +82,8 @@ EVENTS = [
         "aliases": ["日経", "日経平均", "225", "nikkei", "採用", "入替"],
         "pressure": "買い",
         "match": lambda c: c == "買い(日経225採用)",
-        "what_happened":
-            "入替の発表日と実施日を起点に測っている。"
-            "該当する回数が少なく、いずれも統計的に有意ではない",
+        "what_happened": CORRECTION,
+        "correction": CORRECTION,
     },
 ]
 
@@ -100,12 +108,16 @@ def main():
 
     events = []
     used = 0
+    withdrawn = 0
     for spec in EVENTS:
         ms = []
         for r in rows:
             if not spec["match"](str(r[CAT]).strip()):
                 continue
             used += 1
+            if str(r[CAT]).strip() in WITHDRAWN_CATEGORIES:
+                withdrawn += 1
+                continue
             p = f(r[P])
             m = {
                 "category": r[CAT],
@@ -124,14 +136,17 @@ def main():
                 m["p_note"] = ("元データで 0.0 と記録されている。厳密なゼロではなく、"
                                "0.0001 を下回る値")
             ms.append(m)
-        events.append({
+        ev = {
             "event_id": spec["id"],
             "name": spec["name"],
             "aliases": spec["aliases"],
             "pressure": spec["pressure"],
             "what_happened": spec["what_happened"],
             "measurements": ms,
-        })
+        }
+        if spec.get("correction"):
+            ev["correction"] = spec["correction"]
+        events.append(ev)
 
     if used != len(rows):
         print("分類できなかった行があります: %d / %d" % (used, len(rows)),
@@ -181,7 +196,7 @@ def main():
             "CAR は対TOPIX の超過収益。市場全体の動きは引いてある",
             "除外側の「10回」は実施の回数で、銘柄数ではない。同じ回の銘柄は独立ではないため回を1観測として検定している",
             "「実施後は無風」は「上がる」という意味ではない。統計的に動きが確認できなかったということ",
-            "日経225 の採用は該当回数が少なく、いずれも有意ではない。参考値として載せている",
+            "日経225 の採用は " + CORRECTION,
         ],
         "not_included":
             "銘柄名・銘柄コードは含まない。"
@@ -202,8 +217,8 @@ def main():
     print("→ %s" % OUT)
     for e in events:
         print("   %-22s %d 件" % (e["name"][:20], len(e["measurements"])))
-    print("   全 %d 行 / %s バイト（上限の %.0f%%）"
-          % (len(rows), format(size, ","), size / 51200 * 100))
+    print("   全 %d 行（うち取り下げ %d 行）/ %s バイト（上限の %.0f%%）"
+          % (len(rows), withdrawn, format(size, ","), size / 51200 * 100))
     return 0
 
 
