@@ -193,9 +193,10 @@ def check_supply_demand():
     k = list(src[0].keys())
 
     got = [m for e in doc["events"] for m in e["measurements"]]
-    # 2026-12-05 訂正: 日経225 採用の行は元データの日付のずれで取り下げた（build_supply_demand.py の WITHDRAWN_CATEGORIES）
-    wd = [r for r in src if r[k[0]].strip() == "買い(日経225採用)"]
-    src = [r for r in src if r[k[0]].strip() != "買い(日経225採用)"]
+    # 取り下げ中の分類があれば除く（2026-12-05 に日経225 採用を取り下げ、2026-12-06 に再掲して今は空）
+    from build_supply_demand import WITHDRAWN_CATEGORIES, clean_text
+    wd = [r for r in src if r[k[0]].strip() in WITHDRAWN_CATEGORIES]
+    src = [r for r in src if r[k[0]].strip() not in WITHDRAWN_CATEGORIES]
     if len(got) == len(src):
         ok("元CSV %d 行（取り下げ %d 行を除く）をすべて分類している（落としていない）" % (len(src), len(wd)))
     else:
@@ -206,8 +207,8 @@ def check_supply_demand():
     bad = 0
     for r in src:
         hit = [m for m in got
-               if m["category"] == r[k[0]] and m["target"] == r[k[1]]
-               and m["window"] == r[k[2]]]
+               if m["category"] == r[k[0]] and m["target"] == clean_text(r[k[1]])
+               and m["window"] == clean_text(r[k[2]])]
         if len(hit) != 1:
             ng("元CSVの行が見つからない/重複: %s %s %s" % (r[k[0]], r[k[1]], r[k[2]]))
             bad += 1
@@ -217,7 +218,8 @@ def check_supply_demand():
             ng("%s %s: 平均CARが違う" % (r[k[1]], r[k[2]])); bad += 1
         if not close(m["p_value"], num(r[k[5]]), 0.0001):
             ng("%s %s: p値が違う" % (r[k[1]], r[k[2]])); bad += 1
-        if m["note"] != r[k[6]]:
+        # 銘柄コード・NG語に当たる語だけ言い換えている（build_supply_demand.TEXT_REPLACE）
+        if m["note"] != clean_text(r[k[6]]):
             ng("%s %s: 備考が違う" % (r[k[1]], r[k[2]])); bad += 1
     if bad == 0:
         ok("全 %d 行の数字と備考が元CSVと一致" % len(src))
@@ -256,14 +258,38 @@ def check_supply_demand():
     else:
         ng("自社株買いが無いことの説明が not_included に無い")
 
-    # 日経225 は 2026-12-05 に取り下げた。数字を返さず、訂正の注記が読めるか
+    # 日経225 は 2026-12-05 に取り下げ、2026-12-06 に正しい日付で再掲した
     n225 = next(e for e in doc["events"] if e["event_id"] == "nikkei225_addition")
-    if n225["measurements"]:
-        ng("日経225 の取り下げた数字が残っている")
-    elif "訂正" not in n225.get("correction", "") or not any("訂正" in t for t in doc["how_to_read"]):
-        ng("日経225 の訂正の注記が無い")
+    n225x = next((e for e in doc["events"] if e["event_id"] == "nikkei225_exclusion"), None)
+    if not n225["measurements"]:
+        ng("日経225 の採用の数字が空（再掲されていない）")
+    elif n225x is None or not n225x["measurements"]:
+        ng("日経225 の除外の数字が空")
+    elif not ("取り下げ" in n225.get("correction", "") and "再掲" in n225.get("correction", "")):
+        ng("日経225 の訂正の経緯（取り下げ→再掲）が無い")
+    elif not n225.get("differs_from_site"):
+        ng("日経225 の株レーダーのページとの件数の違いの注記が無い")
     else:
-        ok("日経225 は取り下げ（数字なし・訂正の注記あり）")
+        ok("日経225 は再掲（採用 %d 行・除外 %d 行・経緯と件数の違いの注記あり）"
+           % (len(n225["measurements"]), len(n225x["measurements"])))
+    # ★取り下げた誤りの値が測定値に残っていないか★（旧: 実施日 CAR(-20,-1) +0.65%・p=0.6921 など）
+    old = [m for m in n225["measurements"] if m["p_value"] in (0.6921, 0.2476, 0.2014, 0.1585, 0.6406, 0.3742)]
+    if old:
+        ng("日経225 に取り下げ前の値が残っている: %s" % [m["window"] for m in old])
+    else:
+        ok("日経225 に取り下げ前の値は残っていない")
+    # key_finding の日経225 の数字が集計と合うか
+    def pick_exact(eid, t, w):
+        ms = next(e for e in doc["events"] if e["event_id"] == eid)["measurements"]
+        return next(m for m in ms if m["target"] == t and m["window"] == w)
+    miss = [w for w in ("発表の翌営業日 CAR(+1,+1)", "うち夜間(発表日終値→翌朝始値)",
+                        "翌朝始値→5日目終値", "翌朝始値→20日目終値")
+            if not has_number(doc["key_finding"],
+                              pick_exact("nikkei225_addition", "発表日", w)["mean_car_pct"])]
+    if miss:
+        ng("key_finding の日経225 の数字が集計と合わない: %s" % miss)
+    else:
+        ok("key_finding の日経225 の数字（翌営業日・夜間・5日・20日）が集計と一致")
 
     check_legal(doc, "需給イベント", allowed_codes=("1306",))
 

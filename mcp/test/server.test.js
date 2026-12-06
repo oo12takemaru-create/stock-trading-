@@ -385,9 +385,13 @@ test("get_event_reaction: 指数の入替(書籍29)は通過前に動く", async
   // ★自社株買いが無いことを黙って落とさない★
   assert.ok(sd.not_included.includes("自社株買い"), "自社株買いが無い理由が書かれていない");
 
-  // 日経225 でも引ける
-  assert.ok((await call("get_event_reaction", { event: "日経225" }))
-    .structuredContent.matched.supply_demand >= 1);
+  // 日経225 でも引ける（2026-12-06 再掲: 数字があり、取り下げ→再掲の経緯を添えている）
+  const nk = (await call("get_event_reaction", { event: "日経225" })).structuredContent;
+  assert.ok(nk.matched.supply_demand >= 1);
+  const nkAdd = nk.supply_demand.events.find((e) => e.event_id === "nikkei225_addition");
+  assert.ok(nkAdd.measurements.length > 0, "日経225 の採用の数字が空");
+  assert.ok(nkAdd.correction.includes("再掲"), "日経225 の訂正の経緯が無い");
+  assert.ok(nkAdd.differs_from_site, "株レーダーのページとの件数の違いが無い");
   // どれにも当たらないときは案内を返す
   const none = (await call("get_event_reaction", { event: "存在しない出来事" })).structuredContent;
   assert.deepEqual(none.matched, { market_events: 0, earnings_drift: 0, supply_demand: 0 });
