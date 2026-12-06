@@ -2,7 +2,7 @@
  "date": "2026-12-07",
  "made_at": "2026-12-07 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-04",
  "missing": [],
@@ -15,42 +15,59 @@
      "name": "米ハイテクXLK",
      "move": "米ハイテクXLK −3.8%",
      "ratio": "ふだんの2.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "オープンAIの売上が社内目標に届かないと米紙が報じ、AI関連株が売られた",
+     "url": "https://www.adn.com/business-economy/2026/12/04/nvidia-other-ai-stocks-drag-down-wall-street-even-as-most-stocks-rise/",
+     "urls": [
+      "https://www.adn.com/business-economy/2026/12/04/nvidia-other-ai-stocks-drag-down-wall-street-even-as-most-stocks-rise/",
+      "https://www.ajc.com/news/2026/12/sharp-drops-for-nvidia-and-other-ai-stocks-wipe-out-wall-streets-gain-for-the-week/"
+     ],
      "related": [
       "水産・農林業（市場平均より高く始まった朝が81回のうち75回）",
       "電気機器（市場平均より安く始まった朝が81回のうち75回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 1
     },
     {
      "name": "SOX",
      "move": "SOX −6.4%",
      "ratio": "ふだんの2.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "エヌビディアが四半期報告の提出を遅らせる見通しと報じられた",
+     "url": "https://investinglive.com/stocks/nvidia-shares-tumble-on-a-report-they-will-delay-10-q-filing/",
+     "urls": [
+      "https://investinglive.com/stocks/nvidia-shares-tumble-on-a-report-they-will-delay-10-q-filing/",
+      "https://www.fool.com/investing/2026/12/04/why-nvidia-just-dropped-again/"
+     ],
      "related": [
       "電気機器（市場平均より安く始まった朝が85回のうち82回）",
       "水産・農林業（市場平均より高く始まった朝が85回のうち79回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 2
     },
     {
-     "name": "VIX",
-     "move": "VIX +17.4%",
-     "ratio": "ふだんの2.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "米10年金利",
+     "move": "米10年金利 −0.05ポイント",
+     "ratio": "ふだんの1.2倍",
+     "what": "11月の米雇用統計で雇用者数が市場の見方を下回る減少だったと発表された",
+     "url": "https://www.dol.gov/newsroom/economicdata/empsit_12042026.pdf",
+     "urls": [
+      "https://www.dol.gov/newsroom/economicdata/empsit_12042026.pdf",
+      "https://foxbusiness.com/economy/us-jobs-report-november-2026"
+     ],
      "related": [
-      "倉庫・運輸関連業（市場平均より高く始まった朝が103回のうち89回）",
-      "食料品（市場平均より高く始まった朝が103回のうち89回）"
-     ]
+      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
+     ],
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": 10
     }
    ],
-   "mode": "machine",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米ハイテクXLK −3.8%（2.1倍）・SOX −6.4%（2.1倍）・VIX +17.4%（2.1倍）・ナスダック −2.4%（1.9倍）・上海総合（前日） −1.2%（1.8倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
   },
   {
    "key": "open",
@@ -133,5 +150,8 @@
   "items": [],
   "note": "GDELT の返事が 429（この朝はニュース無しで出す）"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-07 06:27",
+ "answer_searched": 4,
+ "answer_sha": "8cd5a5dff222efbb"
 }
