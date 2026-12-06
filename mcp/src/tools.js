@@ -951,8 +951,10 @@ async function getEventReaction(args, { load }) {
           pressure: e.pressure,
           what_happened: e.what_happened,
           measurements: e.measurements,
-          // 2026-12-05 日経225 採用は元データの日付のずれで取り下げた。訂正の注記を必ず添える
+          // 日経225 は 2026-12-05 に元データの日付のずれで取り下げ、2026-12-06 に正しい日付で再掲した。
+          // 経緯（correction）と、株レーダーのページとの件数の違い（differs_from_site）を必ず添える
           ...(e.correction ? { correction: e.correction } : {}),
+          ...(e.differs_from_site ? { differs_from_site: e.differs_from_site } : {}),
         })),
         how_to_read: sd.how_to_read,
         // ★自社株買いが無い理由もここに出る★ 黙って落とさない

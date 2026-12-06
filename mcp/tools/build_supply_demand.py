@@ -43,14 +43,38 @@ SRC = os.path.join(r"D:\マイドキュメント\Claude\Projects\株式投資開
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__)))), "docs", "supply_demand_events.json")
 
-# ★取り下げた行（2026-12-05 訂正）★
+# ★日経225 の訂正と再掲（2026-12-05 取り下げ → 2026-12-06 再掲）★
 # 書籍29の events_nikkei.csv は、101行中81行で実施日が1回ぶん前（古い側）にずれていた（日経の銘柄変更履歴PDFと照合）。
-# そのデータから出した「日経225 採用」の6行（元CSVの 買い(日経225採用)）は数字が誤りなので返さない。
-# 同じ窓（実施日・発表日の CAR(-20,-1) など、書籍の標本の選び方と日付単位の検定）では数え直していない。
-# 正しい日付で数え直した結果は株レーダーのページにある（下の CORRECTION）。元CSV（書籍側）はこのリポジトリの外で、ここでは直さない。
-WITHDRAWN_CATEGORIES = {"買い(日経225採用)"}
-CORRECTION = ("2026-12-05 訂正: 元データの日付のずれにより取り下げ。"
-              "数え直した結果は kaburadar.jp/schedule/nikkei225-2027.html")
+# 2026-12-05 にその数字（+0.65%・p=0.69 など）を取り下げた。
+# 2026-12-06 に書籍側が元データを直し（102件・2013/3/27〜2026/4/1・発表34回）、本の物差しで測り直して
+# 00_マスター検定結果.csv の日経225の行を置き換えた（採用14行・除外3行）。ここではその行をそのまま載せる。
+# 記録: 需給イベント検証/nikkei_fix_2026-12-06/照合と比較_2026-12-06.md・検定結果_2026-12-06.md
+# 取り下げの仕組みは残しておく（空のとき何も落とさない）。
+WITHDRAWN_CATEGORIES: set = set()
+CORRECTION = ("2026-12-05 元データの日付のずれ（101行中81行で実施日が1回ぶん前）で一時取り下げ／"
+              "2026-12-06 正しい実施日（日経の銘柄変更履歴と102件すべて照合）で数え直して再掲。"
+              "取り下げ前に載せていた値は誤りで、ここには残していない")
+# 株レーダーのページとの件数の違い（期間と1件の扱い）
+SITE_DIFF = ("kaburadar.jp/schedule/nikkei225-2027.html の「+3.7%・46件」は株レーダー自前の計算で、"
+             "2026/10/1 の回（採用3件）を含み、上場前の別会社の株価がつながっていた1件を除いた数え方。"
+             "ここは書籍29の検証期間（実施 2026/4/1 まで）で1件も含めた44件（+3.63%）。"
+             "差はおもに期間の違い")
+
+# ★元CSVの文字列のうち、そのまま出せないもの★
+# ・銘柄コードは載せない（「543A除く」→ 言い換え）
+# ・「買える」は NG語「買え」に当たり、サーバー側で伏せ字になって文が壊れる → 事実の言い方に
+# verify_event_datasets.py も同じ表で元CSVと突き合わせる。
+TEXT_REPLACE = [
+    ("発表日(543A除く)", "発表日(株価が上場前の別会社とつながっていた1件を除く)"),
+    ("発表を見てから買える区間", "発表を知ったあと最初の寄り付きから測る区間"),
+]
+
+
+def clean_text(s):
+    s = str(s)
+    for a, b in TEXT_REPLACE:
+        s = s.replace(a, b)
+    return s
 
 # カテゴリ列 → どのイベントの話か
 EVENTS = [
@@ -60,7 +84,8 @@ EVENTS = [
         "aliases": ["topix", "除外", "低減", "ウエイト", "指数除外",
                     "topix exclusion", "index deletion", "リバランス"],
         "pressure": "売り",
-        "match": lambda c: c.startswith("売り"),
+        # 2026-12-06 から元CSVに「売り(日経225除外)」が入った。TOPIX の除外に混ぜない
+        "match": lambda c: c.startswith("売り") and "日経225" not in c,
         "what_happened":
             "2022年10月の公表にもとづき、10回に分けて指数のウエイトが下げられた。"
             "その各回で何が起きたかを測っている",
@@ -82,8 +107,23 @@ EVENTS = [
         "aliases": ["日経", "日経平均", "225", "nikkei", "採用", "入替"],
         "pressure": "買い",
         "match": lambda c: c == "買い(日経225採用)",
-        "what_happened": CORRECTION,
+        "what_happened":
+            "2013/3/27〜2026/4/1 に実施された入れ替え102件（採用51・除外51、発表34回）のうち、"
+            "株価の取れた採用44件（発表29回）を、発表日と実施日のそれぞれを起点に測っている。"
+            "p 値は同じ日付の銘柄をまとめて1観測にした日付単位",
         "correction": CORRECTION,
+        "differs_from_site": SITE_DIFF,
+    },
+    {
+        "id": "nikkei225_exclusion",
+        "name": "日経225 からの除外",
+        "aliases": ["日経", "日経平均", "225", "nikkei", "除外", "入替"],
+        "pressure": "売り",
+        "match": lambda c: c == "売り(日経225除外)",
+        "what_happened":
+            "採用と同じ102件のうち、株価の取れた除外34件（発表20回）を発表日を起点に測っている。"
+            "上場廃止（合併・TOB など）による除外は株価が無く入っていないため、定期の除外に寄っている",
+        "correction": "2026-12-06 正しい実施日で測った結果を新しく載せた（取り下げ前は載せていなかった）",
     },
 ]
 
@@ -121,13 +161,13 @@ def main():
             p = f(r[P])
             m = {
                 "category": r[CAT],
-                "target": r[EV],
-                "window": r[WIN],
+                "target": clean_text(r[EV]),
+                "window": clean_text(r[WIN]),
                 "mean_car_pct": f(r[CAR], 2),
                 "samples": r[N],
                 "p_value": p,
                 "significant": p is not None and p < 0.05,
-                "note": r[NOTE],
+                "note": clean_text(r[NOTE]),
             }
             # ★「p=0」と読ませない★
             # 元CSVで 0.0 に丸められている行がある。厳密なゼロではないので
@@ -144,8 +184,9 @@ def main():
             "what_happened": spec["what_happened"],
             "measurements": ms,
         }
-        if spec.get("correction"):
-            ev["correction"] = spec["correction"]
+        for key in ("correction", "differs_from_site"):
+            if spec.get(key):
+                ev[key] = spec[key]
         events.append(ev)
 
     if used != len(rows):
@@ -162,6 +203,17 @@ def main():
     ex20 = pick("topix_exclusion", "低減10回", "CAR(0,+20)")
     ad20 = pick("topix_addition", "指定日", "CAR(-20,-1)")
     ad5 = pick("topix_addition", "組入れ日", "CAR(+1,+5)")
+
+    def pick_exact(eid, target, window):
+        ms = next(e for e in events if e["event_id"] == eid)["measurements"]
+        return next(m for m in ms if m["target"] == target and m["window"] == window)
+
+    nk1 = pick_exact("nikkei225_addition", "発表日", "発表の翌営業日 CAR(+1,+1)")
+    nkn = pick_exact("nikkei225_addition", "発表日", "うち夜間(発表日終値→翌朝始値)")
+    nk5 = pick_exact("nikkei225_addition", "発表日", "翌朝始値→5日目終値")
+    nk20 = pick_exact("nikkei225_addition", "発表日", "翌朝始値→20日目終値")
+    nr5 = pick_exact("nikkei225_addition", "発表日(定期だけ)", "翌朝始値→5日目終値")
+    nx1 = pick_exact("nikkei225_exclusion", "発表日", "発表の翌営業日 CAR(+1,+1)")
 
     doc = {
         "schema": "supply_demand_events/1",
@@ -190,13 +242,28 @@ def main():
             f" {ad20['mean_car_pct']:+.1f}%（勝率73.5%）動く一方、"
             f"組入れ日の直後5営業日は {ad5['mean_car_pct']:+.2f}%"
             f"（p={ad5['p_value']:.4f}）で逆を向いている。"
-            f"指数に入るための買いが終わった時点が、値動きの区切りになっている。"),
+            f"指数に入るための買いが終わった時点が、値動きの区切りになっている。"
+            # 2026-12-06 再掲した日経225 の採用（発表日起点）
+            f"日経225 の採用も、発表の翌営業日に {nk1['mean_car_pct']:+.2f}%"
+            f"（p={nk1['p_value']:.4f}・{nk1['samples']}）動き、その大半は発表日の終値から"
+            f"翌朝の始値までの夜のあいだ（{nkn['mean_car_pct']:+.2f}%）に起きている。"
+            f"翌朝の始値から先は5営業日 {nk5['mean_car_pct']:+.2f}%（p={nk5['p_value']:.2f}）・"
+            f"20営業日 {nk20['mean_car_pct']:+.2f}%（p={nk20['p_value']:.2f}）で、"
+            f"統計的に確かな動きとは言えない。"),
         "events": events,
         "how_to_read": [
             "CAR は対TOPIX の超過収益。市場全体の動きは引いてある",
             "除外側の「10回」は実施の回数で、銘柄数ではない。同じ回の銘柄は独立ではないため回を1観測として検定している",
             "「実施後は無風」は「上がる」という意味ではない。統計的に動きが確認できなかったということ",
-            "日経225 の採用は " + CORRECTION,
+            "日経225 の採用は、発表の翌営業日の上昇は統計的に確かだが、翌朝の始値から5営業日・20営業日は"
+            "マイナス寄りで有意ではない（定期の入れ替えだけ%sでは、翌朝の始値から5営業日が"
+            " %+.2f%%・p=%.3f）。件数は採用44件・発表29回と少ない" % (
+                nr5["samples"], nr5["mean_car_pct"], nr5["p_value"]),
+            "日経225 の除外は、発表の翌営業日に %+.2f%%（p=%.4f・%s）と採用の逆を向く。"
+            "上場廃止による除外は株価が無く入っていない" % (
+                nx1["mean_car_pct"], nx1["p_value"], nx1["samples"]),
+            "日経225 の数字の経緯: " + CORRECTION,
+            "日経225 の件数の違い: " + SITE_DIFF,
         ],
         "not_included":
             "銘柄名・銘柄コードは含まない。"
