@@ -517,7 +517,7 @@ def main():
         # （様子見／注意／無視できない警告）なので、キー名を分けないと上書きされる
         "phase": phase,
         "book": {"title": "暴落は、減衰する", "asin": "B0H8HHC16H",
-                 "url": "https://www.amazon.co.jp/dp/B0H8HHC16H?tag=ruletrade-22",
+                 "url": "https://www.amazon.co.jp/dp/B0H8HHC16H?tag=kabureda-22",
                  "basis": "第2章「5つの前兆を、一つずつ読む」／第5章「今の日米相場を、実データで採点する」"},
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
