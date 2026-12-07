@@ -47,7 +47,9 @@ def make_market(seed=7, n=1400):
     sp = 3000 * np.exp(np.cumsum(s_dr + rng.normal(0, 0.009, n)))
     vix = np.clip(vx + rng.normal(0, 2.5, n), 9, 80)
     frame = lambda x, i=idx: pd.DataFrame({"Close": x}, index=i)  # noqa: E731
-    return {"^N225": frame(n225), "^GSPC": frame(sp), "^VIX": frame(vix)}
+    # 日経平均には始値も持たせる（前日の終値から少しずれて寄り付く）。その後の集計は翌営業日の始値から測る
+    n_open = np.r_[n225[0], n225[:-1]] * np.exp(rng.normal(0, 0.004, n))
+    return {"^N225": pd.DataFrame({"Close": n225, "Open": n_open}, index=idx), "^GSPC": frame(sp), "^VIX": frame(vix)}
 
 
 # ── 1. 境目 ──
@@ -123,11 +125,11 @@ ok(all(pd.Timestamp(d).weekday() < 5 for d in hd), "履歴に土日が無い")
 ok(dh["compare"]["week"]["d"] == hd[-6] and dh["compare"]["month"]["d"] == hd[-21]
    and dh["compare"]["yesterday"]["d"] == hd[-2], "昨日・1週間前・1か月前の数え方")
 ok(dh["compare"]["week"]["diff"] == dh["value"] - hh["items"][-6]["t"], "比較の差")
-# 翌営業日の騰落は、休場日をはさんでも次の行の終値で測る
+# 翌営業日の騰落（寄り付きから引けまで・2026-12-07〜）は、休場日をはさんでも次の行の始値と終値で測る
 pos = hd.index(str((jp_hol - pd.offsets.BDay(1)).date()))
 a, b = hh["items"][pos], hh["items"][pos + 1]
 ok(b["d"] == str((jp_hol + pd.offsets.BDay(1)).date())
-   and abs(a["n1"] - round((b["c"] / a["c"] - 1) * 100, 2)) < 0.011, "休場日をはさんだ翌営業日の騰落")
+   and abs(a["n1"] - round((b["c"] / b["o"] - 1) * 100, 2)) < 0.011, "休場日をはさんだ翌営業日の騰落（寄り付きから引けまで）")
 ok(hh["items"][-1]["n1"] is None, "最後の日の翌営業日の騰落は空")
 
 # ── 4. 先読みしない ──
@@ -143,7 +145,7 @@ ok(np.allclose(p1, p2[:300], equal_nan=True), "rolling_pct が先の値を見て
 ok(np.isnan(T.rolling_pct(np.arange(10.0))).all(), "窓が足りない日は位置を出さない")
 
 # ── 5. 公開してよい列だけ ──
-ok(all(set(h) == {"d", "t", "tc", "r", "c", "n1"} for h in items), "履歴の列は d/t/tc/r/c/n1 だけ")
+ok(all(set(h) == {"d", "t", "tc", "r", "o", "c", "n1"} for h in items), "履歴の列は d/t/tc/r/o/c/n1 だけ")
 ok(all(0 <= h["t"] <= 100 and isinstance(h["t"], int) for h in items), "温度は0〜100の整数")
 for k in ("value", "compare", "year", "components", "definition", "updated", "stats", "regime_changed", "bands"):
     ok(k in data, f"thermo100.json に {k} が無い")
@@ -164,6 +166,20 @@ hs = [{"d": str(d.date())} for d in px.index]
 fw = T.forward_stats(hs, px, horizons=(5,))
 ok(abs(fw["2026-01-05"][5] - 5.0) < 1e-9 and fw["2026-01-06"][5] is not None and fw["2026-01-07"][5] is None,
    "先が足りない日は数えない")
+# 翌営業日の始値から測る（2026-12-07〜）: 1日目の終値 100・2日目の始値 104 → 5営業日後の終値 105 は +0.96%
+op = pd.Series([99.0, 104, 101, 102, 103, 104, 105], index=px.index)
+fo = T.forward_stats(hs, px, horizons=(5,), op=op)
+ok(abs(fo["2026-01-05"][5] - (105 / 104 - 1) * 100) < 1e-9, "翌営業日の始値から n 営業日後の終値まで")
+ok(fo["2026-01-07"][5] is None and fo["2026-01-06"][5] is not None, "先が足りない日は数えない（始値から）")
+op2 = op.copy(); op2.iloc[1] = np.nan
+ok(T.forward_stats(hs, px, horizons=(5,), op=op2)["2026-01-05"][5] is None, "翌営業日の始値が無い日は数えない")
+ok(data["stats"]["start"] == "next_open" and "翌営業日の始値から" in data["stats"]["how"]
+   and data["stats_long"]["start"] == "next_open", "集計は翌営業日の始値から（how に書く）")
+# 実際の集計が始値から測られている: 全期間の5営業日後の平均を履歴の o・c から数え直して一致
+its_ = items
+v5 = [(its_[i + 5]["c"] / its_[i + 1]["o"] - 1) * 100 for i in range(len(its_) - 5)]
+ok(abs(data["stats"]["groups"][-1]["n225"]["r5"]["avg"] - round(float(np.mean(v5)), 2)) < 0.011, "全期間の5営業日後の平均（始値から）")
+ok("確定" in data["method"]["update"] and "暫定" in data["method"]["update"], "夜は暫定・翌朝に確定と書く")
 alld = [h["d"] for h in hs]
 ok(T._episodes(["2026-01-05", "2026-01-06", "2026-01-08"], alld) == 2, "続いた日は1つのかたまり")
 s = T.summarize(["2026-01-05"], {"2026-01-05": {5: 1.0, 20: None}}, alld)

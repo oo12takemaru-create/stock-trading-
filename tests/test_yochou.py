@@ -100,6 +100,17 @@ eq(va["vs_all_status"], "confirmed", "差が小さくても向きがそろえば
 obs5 = [(d, -1.0 + (0.3 if i % 2 else -0.3), "backfill", d) for i, d in enumerate(days)]   # 全銘柄と同じ
 eq(Y.vs_all(obs5, base, ordd, 1)["vs_all_status"] != "confirmed", True, "全銘柄と同じなら confirmed にならない")
 
+# ── 温度計の段階は、起点の日（base_date の始値）より前に確定した温度で付ける（2026-12-07〜）
+#    温度は翌朝8時に確定するので、寄り付き前に分かる出来事（起点＝その日の始値）はその日の温度を使えない
+sbd = {"2026-01-05": "BULLISH", "2026-01-06": "PANIC", "2026-01-07": "BEARISH"}
+eq(Y.stage_at({"date": "2026-01-06", "base_date": "2026-01-06"}, sbd), "BULLISH", "寄り付き前の出来事は前の営業日の温度")
+eq(Y.stage_at({"date": "2026-01-06", "base_date": "2026-01-07"}, sbd), "PANIC", "引け後の出来事はその日の温度（翌朝に確定・起点は翌営業日の始値）")
+eq(Y.stage_at({"date": "2026-01-06"}, sbd), "PANIC", "base_date が無い出来事は出来事の日の温度")
+eq(Y.stage_at({"date": "2026-01-02", "base_date": "2026-01-05"}, sbd), None, "温度の記録より前は段階なし")
+eq(Y.stage_at({"date": "2026-02-02", "base_date": "2026-02-02"}, sbd), None, "温度の記録が7日より古いときは段階なし")
+eq(Y.band_keys({"date": "2026-01-06", "base_date": "2026-01-06", "event_type": "volume_surge"}, sbd),
+   ["all", "regime:BULLISH"], "band_keys も同じ決め方")
+
 # ── 仮説は検出関数の種類をすべて覆う（集計の前に書く約束）
 import ledger2_detect as L        # noqa: E402
 eq(sorted(set(L.TYPES) - set(Y.HYPOTHESES)), [], "仮説が無い種類")
