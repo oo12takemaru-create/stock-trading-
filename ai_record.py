@@ -29,6 +29,8 @@ JST = timezone(timedelta(hours=9))
 HERE = Path(__file__).parent
 OUT = HERE / "docs" / "ai_record.json"
 AI_PATH = "docs/ai_analysis.json"
+# 日経平均の日足を取り始める日。AI朝刊の公開（2026-08-03）・地合い判定の記録（2026-08-02）より前
+PRICE_FROM = "2026-07-01"
 
 
 def git(*args):
@@ -80,7 +82,9 @@ def n225_prices():
     import yfinance as yf
     import pandas as pd
     from yf_latest import fill_latest
-    df = yf.download("^N225", period="6mo", progress=False,
+    # ★2026-12-07★ 期間は「公開を始めた日の前」から。以前は period="6mo" で、2027年2月ごろから
+    # 古い日の騰落が取れなくなり、採点の日数が減る（shrink_reason で書き込みが止まる）ところだった
+    df = yf.download("^N225", start=PRICE_FROM, progress=False,
                      auto_adjust=False, threads=False)
     out = {}
     for i, v in fill_latest("^N225", df["Close"]).items():
@@ -214,7 +218,7 @@ def main():
         "changed": sum(1 for r in dual_rows if r["m"] != r["a"]),
         "machine": aggregate([{"s": r["m"], "ret": r["ret"]} for r in dual_rows], UP, DN),
         "ai": aggregate([{"s": r["a"], "ret": r["ret"]} for r in dual_rows], UP, DN),
-        "rows": dual_rows[-40:],
+        "rows": dual_rows,   # 全部の日（2026-12-07〜。以前は直近40日）
     }
 
     curve = build_curve(stances, prices)
@@ -242,8 +246,10 @@ def main():
             "win": "方向一致率＝強気寄り（attack/lean_attack/BULLISH）の日に上昇、守り寄り（defense/lean_defense/BEARISH/PANIC）の日に下落した割合。中立は方向を持たないため一致率の対象外。",
             "min_n": 30,
         },
-        "ai": {"n": len(ai_rows), "stats": ai_stats, "rows": ai_rows[-40:]},
-        "regime": {"n": len(reg_rows), "stats": reg_stats, "rows": reg_rows[-40:]},
+        # ★2026-12-07★ rows は全部の日（公開を始めた日から）。以前は直近40日に切っていたので、
+        # サイトの台帳から古い日と外れた日が消えていた。verify.py の比べっこは直近40日のまま（verify 側で切る）
+        "ai": {"n": len(ai_rows), "stats": ai_stats, "rows": ai_rows},
+        "regime": {"n": len(reg_rows), "stats": reg_stats, "rows": reg_rows},
         "dual": dual,
         "curve": {
             "exposure": EXPOSURE,

@@ -209,7 +209,8 @@ def main():
         "hits": len(hits),
         "win": round(len(hits) / len(judged) * 100, 1) if judged else None,
         "by_bias": by_bias,
-        "rows": rows[-25:],
+        # ★2026-12-07★ 日ごとの採点は全部の日（以前は直近25日）。表示の件数は読み手の側で切る
+        "rows": rows,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
