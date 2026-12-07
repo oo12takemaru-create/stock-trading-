@@ -2,9 +2,16 @@
 """シグナル台帳（記録だけ・追記のみ）→ docs/ledger/YYYY-MM.jsonl
 
 ■ 何のためか（統括方針 第3章の1本目・起動文 積上① 2026-10-07）
-  株レーダーが出している判定（温度計・AI朝刊・3軸スコア・十倍株・着火・無料スキャナー・
+  株レーダーが出している判定（温度計・AI朝刊・3軸スコア・十倍株・着火・
   空売りの新規報告・大きく動いた銘柄）を、**その時点で**1件ずつ記録しておく。
   3か月後に「判定のあと実際どうなったか」を出すための土台。今は記録するだけで公開しない。
+
+■ 無料スキャナー（売買システムのシグナル）は記録しない（2026-12-07）
+  台帳は docs/ 配下＝GitHub Pages で誰でも取れる。本人方針（2026-12-05）「シグナルの実際の数値は
+  どこにも出さない」「全件の銘柄は公開しない」に合わせ、free_scanner は拾わない・書かない。
+  既にあった行（5/7〜11/26 の 644 行・買値・損切り・利確つき）は台帳から外した。
+  シグナルの全列の記録は非公開リポジトリ（stock-trading-private）の signals_log.csv にある。
+  NOT_PUBLIC の判定元は、何かの拍子に拾っても書き込む前に落とす（二重の守り）。
 
 ■ 新しい判定ロジックは作らない
   既にある出力（JSON・CSV）から拾うだけ。条件の値（cond）も出力にある値をそのまま写す。
@@ -15,7 +22,7 @@
 
 ■ 二重に書かない
   各行は「自然キー」（判定元・日付・銘柄など）で一意。何度走らせても同じ行は1回しか入らない。
-  過去分（温度計の段階変化・AI朝刊の履歴・着火・signals_log.csv・movers_hist）は初回に遡って入る。
+  過去分（温度計の段階変化・AI朝刊の履歴・着火・movers_hist）は初回に遡って入る。
 
 ■ 差分で拾うもの（十倍株の新規）
   前回見た一覧を docs/ledger/state.json に持つ。state が無い初回は git の1つ前の版と比べる
@@ -23,7 +30,6 @@
 
 使い方: python ledger.py            # 記録（毎営業日・ledger-daily.yml）
 """
-import csv
 import json
 import subprocess
 import sys
@@ -39,11 +45,13 @@ JST = timezone(timedelta(hours=9))
 # 判定元の日本語名（型文 text に使う）
 LABEL = {
     "regime": "温度計", "ai": "AI朝刊", "score3": "3軸スコア", "tenbagger": "十倍株スキャナー",
-    "crash": "着火判定", "free_scanner": "無料スキャナー", "karauri_new": "空売り残高の集計",
+    "crash": "着火判定", "karauri_new": "空売り残高の集計",
     "movers": "値動きの記録",
     "treasure_quiet": "宝探し（静けさ）", "treasure_contra": "宝探し（逆張り）",
     "treasure_card": "宝探し（今日の一枚）",
 }
+# 公開の台帳に書かない判定元（売買システムのシグナル・2026-12-07）
+NOT_PUBLIC = {"free_scanner"}
 # 着火判定の段階（crash_fetch.py の STAGES と同じ。点数→段階）
 CRASH_STAGES = [(4, "calm", "平常圏"), (5, "warn", "警戒"), (99, "danger", "危険")]
 
@@ -194,30 +202,6 @@ def from_crash():
     return out
 
 
-def from_free_scanner():
-    """無料スキャナー（signals_log.csv）の抽出銘柄。過去分も全部"""
-    p = HERE / "signals_log.csv"
-    if not p.exists():
-        return []
-    out = []
-    with open(p, encoding="utf-8-sig", newline="") as f:
-        for r in csv.DictReader(f):
-            st, tk = (r.get("strategy") or "").strip(), (r.get("ticker") or "").strip()
-            if not tk or not st or st.startswith("("):
-                continue
-            code = tk.replace(".T", "")
-            sid = r.get("signal_id") or f"{r.get('scan_date')}_{st}_{code}"
-            ts = r.get("scan_timestamp") or ""
-            # 買値・損切り・利確は記録しない(2026-12-05)。台帳は docs/ 配下＝公開されるため。
-            #   公開の signals_log.csv からもこれらの列は外した(signal_logger.PUBLIC_FIELDS)。
-            out.append(rec("free_scanner", r["scan_date"], code,
-                           {"strategy": st, "slot": r.get("scan_slot"), "regime": r.get("regime"),
-                            "signal_id": sid},
-                           f"free_scanner|{sid}", time=ts[11:16] or None,
-                           what=f"{st}の条件（{r.get('name') or code}）"))
-    return out
-
-
 def from_movers():
     """±5%以上動いた銘柄（movers_hist の全日・movers.json）"""
     days = {}
@@ -353,7 +337,7 @@ def main():
     ids = {r["id"] for r in have}
 
     found = []
-    for fn in (from_regime, from_ai, from_score3, from_crash, from_free_scanner, from_movers,
+    for fn in (from_regime, from_ai, from_score3, from_crash, from_movers,
                from_karauri, from_treasure):
         try:
             got = fn()
@@ -367,7 +351,7 @@ def main():
         except Exception as e:
             print(f"::warning::{fn.__name__} で失敗: {e}")
 
-    new = [r for r in found if r["_nk"] not in nks]
+    new = [r for r in found if r["_nk"] not in nks and r["source"] not in NOT_PUBLIC]
     # 同じ自然キーが今回の中で重複していたら1件に
     uniq, seen = [], set()
     for r in sorted(new, key=lambda r: (r["date"], r["time"] or "", r["source"], r["code"])):
