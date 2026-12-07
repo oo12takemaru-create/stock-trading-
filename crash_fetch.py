@@ -236,6 +236,13 @@ def main():
     # 既に出ている取引日より古ければ書かない（stale_guard 参照）。
     if not keep_newest(OUT, data, "trade_date", "着火判定", indent=1):
         return
+    # その日に出した段の控え（2026-12-07〜・1取引日1行・既にある日は上書きしない）。history は上のまま
+    try:
+        import crash_published
+        if crash_published.append(data):
+            print(f"crash_published.json: {data['trade_date']} を足した")
+    except Exception as e:
+        print(f"crash_published.json を更新できず（crash.json は出した）: {e}")
     print(f"OK {OUT.name}: {last:%Y-%m-%d} 該当{cur_score}/{len(FLAGS)}個 → {sjp} "
           f"(実測{data['prob']}% / 全体の{data['ratio']}倍)")
     for fl in flags:

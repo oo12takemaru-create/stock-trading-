@@ -153,12 +153,17 @@ def radar_table():
     }
 
 
+WINDOW = 40   # AI朝刊の比べっこは直近40日
+
+
 def ai_table():
     d = json.loads((DOCS / "ai_record.json").read_text(encoding="utf-8"))
-    rows = d["ai"]["rows"]
+    # ★2026-12-07★ ai_record.json の rows は全部の日になった。ここの比べっこは今までどおり
+    # 「直近40日」で数える（数字の意味を変えない）。窓は ai・dual・regime それぞれの直近40行（以前の ai_record.py と同じ切り方）
+    rows = d["ai"]["rows"][-WINDOW:]
     ret = {r["d"]: r["ret"] for r in rows if r.get("ret") is not None}
-    dual = {x["d"]: x for x in d["dual"]["rows"]}
-    reg = {x["d"]: x["s"] for x in d["regime"]["rows"]}
+    dual = {x["d"]: x for x in d["dual"]["rows"][-WINDOW:]}
+    reg = {x["d"]: x["s"] for x in d["regime"]["rows"][-WINDOW:]}
     MAP = {"BULLISH": "attack", "BEARISH": "defense", "PANIC": "defense", "NEUTRAL": None}
 
     def hits(pairs, label):

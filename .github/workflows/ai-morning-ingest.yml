@@ -120,6 +120,9 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           # 3軸スコアの判定の履歴（2026-11-15）。取り込んだ score3.json の1行を足す。失敗しても朝刊は止めない
           python -X utf8 score3_hist_append.py docs/score3.json docs/score3_hist.json || echo "::warning::score3_hist.json を更新できなかった"
+          # その朝に公開した号の控え（docs/ai_days/YYYY-MM-DD.json・既にある日は上書きしない・2026-12-07〜）。失敗しても朝刊は止めない
+          python -X utf8 ai_days.py docs/ai_analysis.json || echo "::warning::ai_days を残せなかった"
+          [ -d docs/ai_days ] && git add -f docs/ai_days
           git add -f docs/ai_analysis.json docs/score3.json docs/score3_hist.json docs/x/x_card.png docs/x/x_post.txt
           [ -f docs/ai_feedback.json ] && git add -f docs/ai_feedback.json
           if git diff --staged --quiet; then

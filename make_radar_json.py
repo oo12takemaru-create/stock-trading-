@@ -61,7 +61,8 @@ def main() -> None:
                  "halt": out["is_halt"], "rule": RULE}
         items = [x for x in hist.get("items", []) if x.get("d") != today]
         items.append(entry)
-        items = sorted(items, key=lambda x: x["d"])[-400:]
+        # ★2026-12-07★ 400日の上限を外した（出した判定は消さない）。1日1行・1年で約2.5万字
+        items = sorted(items, key=lambda x: x["d"])
         with open(hist_path, "w", encoding="utf-8") as f:
             # items 以外の欄（rule・rule_note など、差し替えの記録）はそのまま残す
             json.dump({**{k: v for k, v in hist.items() if k != "items"}, "items": items},

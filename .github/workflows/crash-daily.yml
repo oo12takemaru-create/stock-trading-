@@ -56,6 +56,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/crash.json
+          # その日に出した段の控え（crash_published.py・2026-12-07〜）。無ければ足さない
+          [ -f docs/crash_published.json ] && git add -f docs/crash_published.json
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
