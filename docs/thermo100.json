@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-07T21:18:10+09:00",
+ "updated": "2026-12-07T21:52:14+09:00",
  "trade_date": "2026-12-07",
  "value": 20,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 19.1,
- "overall_position": 14.8,
+ "position_in_band": 19.0,
+ "overall_position": 14.7,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 22.12,
-   "pos": 22.5,
+   "raw": 22.33,
+   "pos": 21.8,
    "weight": 0.2
   }
  ],
