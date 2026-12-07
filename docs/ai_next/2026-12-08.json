@@ -2,7 +2,7 @@
  "date": "2026-12-08",
  "made_at": "2026-12-08 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-07",
  "missing": [],
@@ -12,45 +12,43 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "米資本財XLI",
-     "move": "米資本財XLI −2.2%",
-     "ratio": "ふだんの2.2倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "水産・農林業（市場平均より高く始まった朝が73回のうち61回）",
-      "食料品（市場平均より高く始まった朝が73回のうち61回）"
-     ]
-    },
-    {
      "name": "米一般消費XLY",
      "move": "米一般消費XLY −2.2%",
      "ratio": "ふだんの2.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "米国株はAIの成長への不安が強まり、テスラも大きく下げたと報じられている",
+     "url": "https://www.staradvertiser.com/2026/12/07/breaking-news/wall-street-drops-as-ai-growth-worries-mount-tesla-tumbles/",
+     "urls": [
+      "https://www.staradvertiser.com/2026/12/07/breaking-news/wall-street-drops-as-ai-growth-worries-mount-tesla-tumbles/"
+     ],
      "related": [
       "倉庫・運輸関連業（市場平均より高く始まった朝が76回のうち66回）",
       "水産・農林業（市場平均より高く始まった朝が76回のうち66回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 2
     },
     {
-     "name": "米地銀KRE",
-     "move": "米地銀KRE −1.7%",
-     "ratio": "ふだんの1.8倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "SOX",
+     "move": "SOX −4.0%",
+     "ratio": "ふだんの1.3倍",
+     "what": "半導体株が広く下げ、AI関連の収益への不安が重しになったと報じられている",
+     "url": "https://www.marketscreener.com/news/wall-street-drops-as-ai-growth-worries-mount-tesla-tumbles-ce7851d3dc8df422",
+     "urls": [
+      "https://www.marketscreener.com/news/wall-street-drops-as-ai-growth-worries-mount-tesla-tumbles-ce7851d3dc8df422"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 6
     }
    ],
-   "mode": "machine",
-   "few": "ふだんの2倍以上動いたものは2つです。残りは、その次に大きかった動きです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米資本財XLI −2.2%（2.2倍）・米一般消費XLY −2.2%（2.1倍）・米地銀KRE −1.7%（1.8倍）・米素材XLB −1.7%（1.8倍）・米航空JETS −2.7%（1.7倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。",
+   "few": "出どころのリンクを付けられたものは2つでした（水増ししません）。"
   },
   {
    "key": "open",
@@ -138,5 +136,8 @@
   "items": [],
   "note": "大きく動いたものが無いので取らない"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-08 06:27",
+ "answer_searched": 5,
+ "answer_sha": "b5d1eefcb740f872"
 }
