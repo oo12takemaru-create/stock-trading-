@@ -1,6 +1,6 @@
 {
- "target_date": "2026-12-03",
- "generated_at": "2026-12-04T21:03:14+09:00",
+ "target_date": "2026-12-04",
+ "generated_at": "2026-12-07T18:03:37+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
   {
@@ -8,26 +8,26 @@
    "code": "4478",
    "name": "フリー",
    "sector": "SaaS",
-   "kairi": -20.54
+   "kairi": -24.73
   },
   {
    "judge": "watch",
    "code": "4755",
    "name": "楽天グループ",
    "sector": "IT",
-   "kairi": -10.0
+   "kairi": -12.77
   },
   {
    "judge": "watch",
-   "code": "7261",
-   "name": "マツダ",
-   "sector": "自動車",
-   "kairi": -5.67
+   "code": "9984",
+   "name": "ソフトバンクG",
+   "sector": "投資会社",
+   "kairi": -10.26
   }
  ],
- "asof": "2026-12-04",
+ "asof": "2026-12-07",
  "stale": false,
- "signals_today_date": "2026-12-04",
+ "signals_today_date": "2026-12-07",
  "is_halt": false,
  "signals_today_count": 0,
  "signals_today_by_strategy": {
