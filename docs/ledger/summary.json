@@ -1,7 +1,7 @@
 {
- "updated": "2026-12-07T19:40:25+09:00",
+ "updated": "2026-12-08T00:09:22+09:00",
  "note": "内部確認用。サイトには出さない。r20＝判定日の翌営業日始値→20営業日後終値（%）",
- "total": 21341,
+ "total": 20697,
  "sources": {
   "ai": {
    "count": 50,
@@ -15,17 +15,11 @@
    "r20_mean": null,
    "r20_up_rate": null
   },
-  "free_scanner": {
-   "count": 644,
-   "scored_r20": 388,
-   "r20_mean": -2.53,
-   "r20_up_rate": 44.6
-  },
   "karauri_new": {
    "count": 1118,
-   "scored_r20": 967,
-   "r20_mean": 40.13,
-   "r20_up_rate": 38.0
+   "scored_r20": 964,
+   "r20_mean": -4.43,
+   "r20_up_rate": 37.9
   },
   "movers": {
    "count": 8018,
