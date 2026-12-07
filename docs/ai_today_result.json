@@ -1,39 +1,29 @@
 {
- "date": "2026-12-04",
- "updated": "2026-12-04T16:02:23+09:00",
- "issue": 40,
- "headline": "22:30の米雇用統計待ち、寄りは小高い想定",
- "stance": "lean_defense",
- "stance_jp": "やや守り",
- "machine_stance": "lean_defense",
- "n225_prev_close": 61609.9,
- "n225_close": 59944.73,
- "n225_ret": -2.7,
+ "date": "2026-12-07",
+ "updated": "2026-12-07T16:03:14+09:00",
+ "issue": 41,
+ "headline": "米半導体6.4%安の翌朝、守りで入る週明け",
+ "stance": "defense",
+ "stance_jp": "守り",
+ "machine_stance": "defense",
+ "n225_prev_close": 59944.73,
+ "n225_close": 59623.36,
+ "n225_ret": -0.54,
  "hit": true,
  "result_jp": "当たり",
  "machine_hit": true,
  "month": {
   "month": "2026-12",
-  "win": 1,
+  "win": 2,
   "lose": 3,
   "neutral": 0
  },
  "total": {
-  "win": 29,
+  "win": 30,
   "lose": 29
  },
- "streak": 1,
- "streak_jp": "1連勝",
+ "streak": 2,
+ "streak_jp": "2連勝",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
- "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
- "week_question": {
-  "id": "week_up",
-  "q": "今週、日経平均は先週末の58,711円を上回って終われるか",
-  "set_on": "2026-11-30",
-  "asof": "2026-12-04",
-  "close": 59944.73,
-  "level": 58711.11,
-  "hit": true,
-  "rule": "判定日の終値が、先週末の終値 58,711.11円 を上回るか（週でプラスか）"
- }
+ "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。"
 }
