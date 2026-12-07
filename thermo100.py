@@ -19,6 +19,8 @@
      （強気の日はもともと入力が高いので、全日の中の位置のままだと強気の帯の上の方に固まる。
        同じ判定の日どうしで比べると、帯の下の方から上の方まで同じくらいずつ出る）
      その日までのデータだけを使うので、あとから来た値で過去の温度は変わらない
+     （ただし日本の d 日の温度には、日本の引けのあとに出る米国 d 日の終値が入る。夜に出す値は米国が前日まで＝暫定で、
+       翌朝8時ごろに米国の終値を入れて確定する。その後の集計は翌営業日の始値から測る＝forward_stats）
   5) 温度 = 帯の下限 + 帯の中の位置 ×（帯の上限 − 下限）を四捨五入
   判定が切り替わる日は、数字が帯をまたいで大きく動く（矛盾をゼロにする代わりに受け入れる）。
 
@@ -110,6 +112,13 @@ DEFINITION = (
 DEFINITION_C = ("0〜100 の位置を −20℃〜60℃ に読み替えたもの（℃ = 値 × 0.8 − 20 を四捨五入）。"
                 "帯は 総崩れ −20〜−9℃・弱気 −8〜11℃・中立 12〜27℃・強気 28〜60℃。")
 DEFINITION_SHORT = "日経平均・S&P500・VIX の位置を過去10年と比べて0〜100にまとめた地合いの要約（0が総悲観・100が過熱）。"
+
+# その後の集計の測り方（2026-12-07〜）。温度は夜（大引け後）に暫定の値を出し、翌朝8時ごろ米国のその日の終値を入れて確定する。
+# 確定より後で最初に付く値＝翌営業日の始値から測る（その日の終値から測ると、翌日の寄り付きの窓の分だけ温度が当たって見える）
+HOW_NEXT_OPEN = ("温度が出た日の翌営業日の始値から、その日から数えて5営業日後・20営業日後の終値までの騰落（%）"
+                 "（温度は翌朝8時ごろ米国の終値を入れて確定するので、確定より後で最初に付く値＝翌営業日の始値から測る）。")
+UPDATE_NOTE = ("温度は毎営業日の夜（大引け後）に暫定の値を出し、翌朝8時ごろに米国のその日の終値を入れて計算し直して確定する"
+               "（夜の値は米国が前日の終値まで）。")
 
 # 定義文・表示文に使わない言葉（売買の合図に読める言葉）
 NG_WORDS = ("買い", "売り", "推奨", "おすすめ", "オススメ", "必ず", "予想", "恐怖と強欲", "体温計")
@@ -243,11 +252,16 @@ def build_rows(g: dict, regime_fn, dates: pd.DatetimeIndex, pos: pd.DataFrame,
     return rows
 
 
-def forward_stats(hist: list[dict], px: pd.Series, horizons=(5, 20)) -> dict:
-    """温度ごとの「その日の終値から n 営業日後の終値まで」の騰落（%）を集める。
-    px は終値の Series（日付の索引）。px に無い日・先が足りない日は数えない"""
+def forward_stats(hist: list[dict], px: pd.Series, horizons=(5, 20), op: pd.Series | None = None) -> dict:
+    """温度ごとの「その日の翌営業日の始値から、その日から数えて n 営業日後の終値まで」の騰落（%）を集める。
+    px は終値・op は始値の Series（日付の索引・px と同じ日の並び）。px に無い日・先が足りない日・翌営業日の始値が無い日は数えない。
+    ★2026-12-07 測り始めを「その日の終値」から「翌営業日の始値」に直した（検証 _検証_温度計の精度_2026-12-07.md §2-2）。
+      温度は日本の引けのあとに出る米国のその日の終値を入れて翌朝8時に確定するので、その日の終値から測ると
+      翌日の寄り付きの窓（米国の夜の動き）が混ざり、温度が当たって見える。確定（朝8時）より後で最初に付く値＝翌営業日の始値から測る。
+    op を渡さないときだけ、古い測り方（その日の終値から）で数える（テストと互換のため）"""
     idx = px.index
     pos_of = {d: i for i, d in enumerate(idx)}
+    o = None if op is None else op.reindex(idx)
     out = {}
     for h in hist:
         i = pos_of.get(pd.Timestamp(h["d"]))
@@ -255,8 +269,11 @@ def forward_stats(hist: list[dict], px: pd.Series, horizons=(5, 20)) -> dict:
         for n in horizons:
             if i is None or i + n >= len(idx):
                 r[n] = None
-            else:
+            elif o is None:
                 r[n] = (float(px.iloc[i + n]) / float(px.iloc[i]) - 1) * 100
+            else:
+                e = o.iloc[i + 1]
+                r[n] = None if pd.isna(e) or float(e) <= 0 else (float(px.iloc[i + n]) / float(e) - 1) * 100
         out[h["d"]] = r
     return out
 
@@ -314,17 +331,36 @@ def dl(ticker, period=FETCH_PERIOD, adjust=False, fill=True):
 
 
 def topix_etf():
-    """1306.T（TOPIX連動ETF・分割調整済み）。Yahoo の桁違いの足は verify_radar.py と同じ基準で落とす"""
+    """1306.T（TOPIX連動ETF・分割調整済み）の終値と始値（DataFrame の Close・Open）。
+    Yahoo の桁違いの足は verify_radar.py と同じ基準で落とす（始値も同じ基準で、桁違いの始値は空にする）"""
     t = dl("1306.T", adjust=True, fill=False)
     med = t["Close"].rolling(11, center=True, min_periods=3).median()
     bad = (t["Close"] / med - 1).abs() > 0.30
-    return t.loc[~bad, "Close"]
+    t = t.loc[~bad, ["Close", "Open"]].copy()
+    med = med.loc[t.index]
+    t.loc[(t["Open"] / med - 1).abs() > 0.30, "Open"] = np.nan
+    return t
 
 
 # ────────────────────────── 組み立て ──────────────────────────
-def build(g: dict, regime_fn, etf: pd.Series | None, now: datetime) -> tuple[dict, dict]:
+def opens_of(df: pd.DataFrame | None, idx: pd.DatetimeIndex) -> pd.Series | None:
+    """始値（idx の並び）。Open の列が無ければ None（そのときだけ古い測り方＝終値から）"""
+    if df is None or "Open" not in getattr(df, "columns", []):
+        return None
+    o = df["Open"].reindex(idx)
+    return o.where(o > 0)
+
+
+def build(g: dict, regime_fn, etf, now: datetime) -> tuple[dict, dict]:
+    """etf: 1306 の DataFrame（Close・Open）。終値だけの Series も受け取る（そのときは終値から測る）"""
     n225 = g["^N225"]["Close"].dropna()
     jp_dates = n225.index
+    n225_o = opens_of(g["^N225"], jp_dates)
+    if isinstance(etf, pd.DataFrame):
+        etf_c = etf["Close"].dropna()
+        etf_o = opens_of(etf, etf_c.index)
+    else:
+        etf_c, etf_o = etf, None
     feat = features(g, jp_dates)
     pos = positions(feat)
 
@@ -337,19 +373,26 @@ def build(g: dict, regime_fn, etf: pd.Series | None, now: datetime) -> tuple[dic
         raise RuntimeError("温度を1日も出せなかった")
 
     # 履歴（公開の指数値と自作の温度だけ）
-    nxt = (n225.shift(-1) / n225 - 1) * 100
+    # n1 = 翌営業日の日経平均の、寄り付きから引けまでの騰落（2026-12-07 に「終値→翌営業日の終値」から直した。
+    #      温度が確定するのは翌朝8時なので、翌日の寄り付きの窓は温度を見てからでは取れない）。始値が無いときだけ終値→終値
+    if n225_o is not None:
+        nxt = (n225.shift(-1) / n225_o.shift(-1) - 1) * 100
+    else:
+        nxt = (n225.shift(-1) / n225 - 1) * 100
     hist = []
     for r in rows:
         d = r["d"]
         nx = nxt.get(d)
+        o = None if n225_o is None else n225_o.get(d)
         hist.append({"d": str(d.date()), "t": r["t"], "tc": celsius(r["t"]), "r": r["regime"],
+                     "o": None if o is None or pd.isna(o) else round(float(o), 2),
                      "c": round(float(n225[d]), 2),
                      "n1": None if nx is None or pd.isna(nx) else round(float(nx), 2)})
     all_days = [h["d"] for h in hist]
 
-    # 極端な日のその後（日経平均・1306）
-    fwd_n = forward_stats(hist, n225)
-    fwd_e = forward_stats(hist, etf) if etf is not None and len(etf) else None
+    # 極端な日のその後（日経平均・1306）。翌営業日の始値から測る（forward_stats の説明）
+    fwd_n = forward_stats(hist, n225, op=n225_o)
+    fwd_e = forward_stats(hist, etf_c, op=etf_o) if etf_c is not None and len(etf_c) else None
     groups = [
         ("le20", "温度20以下", [h["d"] for h in hist if h["t"] <= 20]),
         ("ge80", "温度80以上", [h["d"] for h in hist if h["t"] >= 80]),
@@ -361,14 +404,16 @@ def build(g: dict, regime_fn, etf: pd.Series | None, now: datetime) -> tuple[dic
     label_c = {"le20": f"{c_label(celsius(20))}以下", "ge80": f"{c_label(celsius(80))}以上", "all": "全期間"}
     for b in BANDS_C:
         label_c[f"band_{b['regime']}"] = f"{b['jp']}の帯（{c_label(b['lo'])}〜{c_label(b['hi'])}）"
+    start_at = "next_open" if n225_o is not None else "close"
     stats = {
         "period": [all_days[0], all_days[-1]],
-        "how": "温度が出た日の終値から、5営業日後・20営業日後の終値までの騰落（%）。"
-               "続いた日は1つのかたまりとして episodes に数える（日ごとの値は期間が重なるので独立ではない）。"
-               "手数料・税金は含まない。",
-        "note_scale": "日経平均（^N225）で集計。温度計ページの既存の成績表は TOPIX 連動ETF（1306）を"
-                      "翌営業日の寄り付きから測っているので、物差しが違う。1306 の同じ集計を etf に並べる"
-                      "（終値から終値・分割調整済み）。",
+        "start": start_at,
+        "how": (HOW_NEXT_OPEN if start_at == "next_open" else
+                "温度が出た日の終値から、5営業日後・20営業日後の終値までの騰落（%）。")
+               + "続いた日は1つのかたまりとして episodes に数える（日ごとの値は期間が重なるので独立ではない）。"
+                 "手数料・税金は含まない。",
+        "note_scale": "日経平均（^N225）で集計。温度計ページの既存の成績表は TOPIX 連動ETF（1306）で測っているので、物差しが違う。"
+                      "1306 の同じ集計を etf に並べる（翌営業日の始値から・分割調整済み）。",
         "sankou_rule": "かたまりが5未満、または20営業日後の件数が30未満なら参考値（sankou=true）",
         "groups": [],
     }
@@ -379,7 +424,7 @@ def build(g: dict, regime_fn, etf: pd.Series | None, now: datetime) -> tuple[dic
             g_["etf1306"] = summarize(ds, fwd_e, all_days, whole=key == "all")
         stats["groups"].append(g_)
 
-    stats_long = long_stats(rows_long, n225, groups_10y=hist)
+    stats_long = long_stats(rows_long, n225, groups_10y=hist, op=n225_o)
 
     # 今日の値と比較
     last, cur = rows[-1], hist[-1]
@@ -432,6 +477,7 @@ def build(g: dict, regime_fn, etf: pd.Series | None, now: datetime) -> tuple[dic
             "temperature": "帯の下限 + 位置 ×（帯の上限 − 下限）を四捨五入",
             "lookback": "昨日=1営業日前・1週間前=5営業日前・1か月前=20営業日前（履歴の並びで数える）",
             "sources": "Yahoo! Finance の ^N225・^GSPC・^VIX（公開の指数値のみ）",
+            "update": UPDATE_NOTE,
         },
         "celsius": celsius_block(cur, prev, lookback(hist, 5), lookback(hist, 20), hi, lo, yr_from),
         "history_file": "thermo100_hist.json",
@@ -444,7 +490,8 @@ def build(g: dict, regime_fn, etf: pd.Series | None, now: datetime) -> tuple[dic
         "updated": data["updated"],
         "fields": {"d": "日付", "t": "温度（0〜100）", "tc": "温度（℃・−20〜60。t × 0.8 − 20 を四捨五入）",
                    "r": "温度計の判定",
-                   "c": "日経平均の終値", "n1": "翌営業日の日経平均の騰落（%）"},
+                   "o": "日経平均の始値", "c": "日経平均の終値",
+                   "n1": "翌営業日の日経平均の、寄り付きから引けまでの騰落（%）（2026-12-07 に終値→翌営業日の終値から直した）"},
         "bands": BANDS,
         "bands_c": BANDS_C,
         "definition_short": DEFINITION_SHORT,
@@ -489,19 +536,23 @@ def _groups_for(h: list[dict]) -> list[tuple]:
     return base, streak
 
 
-def long_stats(rows_long: list[dict], n225: pd.Series, groups_10y: list[dict]) -> dict:
-    """stats（10年）と並べるための35年版（2026-11-17 統括決定）。物差しは日経平均の終値→n営業日後の終値だけ
-    （1306 は 2001年からしか無いので入れない）。入った初日／2〜10日目／11日目以降の区分は10年版も並べる"""
+def long_stats(rows_long: list[dict], n225: pd.Series, groups_10y: list[dict], op: pd.Series | None = None) -> dict:
+    """stats（10年）と並べるための35年版（2026-11-17 統括決定）。物差しは日経平均だけ（2026-12-07〜 翌営業日の始値から
+    n営業日後の終値まで。op＝始値が無いときだけ終値から）（1306 は 2001年からしか無いので入れない）。
+    入った初日／2〜10日目／11日目以降の区分は10年版も並べる"""
     hl = [{"d": str(r["d"].date()), "t": r["t"], "r": r["regime"]} for r in rows_long]
     all_l = [x["d"] for x in hl]
     all_10 = [x["d"] for x in groups_10y]
-    fwd_l = forward_stats(hl, n225, LONG_HORIZONS)
+    fwd_l = forward_stats(hl, n225, LONG_HORIZONS, op=op)
+    how0 = (HOW_NEXT_OPEN.replace("5営業日後・20営業日後", "n 営業日後") if op is not None
+            else "温度が出た日の終値から n 営業日後の終値までの日経平均の騰落%。")
     base_l, streak_l = _groups_for(hl)
     _, streak_10 = _groups_for(groups_10y)
     s10 = {k: ds for k, _, _, ds in streak_10}
     out = {
         "period": [all_l[0], all_l[-1]] if all_l else None,
-        "how": "stats と同じ数え方（温度が出た日の終値から n 営業日後の終値までの日経平均の騰落%・続いた日は1つのかたまり・"
+        "start": "next_open" if op is not None else "close",
+        "how": f"stats と同じ数え方（{how0}続いた日は1つのかたまり・"
                "手数料と税金は含まない）を、1990年からの温度で集計したもの。60営業日後も足した。"
                "1990年は VIX の位置がまだ出ないため4つの入力で温度を出している。",
         "note": "直近10年は上げ相場が長く、10年の集計では温度が低い日のあとの上昇が大きく出る。"
@@ -515,7 +566,7 @@ def long_stats(rows_long: list[dict], n225: pd.Series, groups_10y: list[dict]) -
             "groups": [],
         },
     }
-    fwd_10 = forward_stats(groups_10y, n225, LONG_HORIZONS)
+    fwd_10 = forward_stats(groups_10y, n225, LONG_HORIZONS, op=op)
     for k, lb, lc, ds in streak_l:
         out["streak"]["groups"].append({
             "key": k, "label": lb, "label_c": lc,

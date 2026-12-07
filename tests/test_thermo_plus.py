@@ -144,6 +144,17 @@ G = {x["key"]: x["n225"] for x in L.stat_groups(h)}
 ok(G["le20_first"]["n_days"] + G["le20_cont"]["n_days"] == G["le20"]["n_days"], "初日＋続いた日＝温度20以下")
 ok(G["le20_first"]["n_days"] == 60 and G["le20_cont"]["n_days"] == 30, "初日と続いた日の数え方")
 ok(G["all"]["r60"]["n"] == len(h) - 60, "先が足りない日は数えない")
+ok(abs(G["all"]["r5"]["avg"] - round(float(np.mean([(h[i + 5]["c"] / h[i]["c"] - 1) * 100 for i in range(len(h) - 5)])), 2)) < 0.011,
+   "始値の無い履歴は終値から")
+# 2026-12-07〜 始値 o があれば翌営業日の始値から測る
+for x in h:
+    x["o"] = x["c"] * 0.99
+Go = {x["key"]: x["n225"] for x in L.stat_groups(h)}
+ok(abs(Go["all"]["r5"]["avg"] - round(float(np.mean([(h[i + 5]["c"] / h[i + 1]["o"] - 1) * 100 for i in range(len(h) - 5)])), 2)) < 0.011,
+   "翌営業日の始値から n 営業日後の終値まで")
+ok(L.stats_block(h)["start"] == "next_open", "集計の測り始め")
+fm0 = L.famous_days(h, n_drop=1, n_rise=1)
+ok(all("after20" in x for x in fm0["drops"]), "有名な日の after20 は残す（終値から・温度で分けない記録）")
 
 # ── 6. 位置の温度 ──
 idx = pd.bdate_range("2012-01-02", periods=1500)
@@ -204,7 +215,7 @@ ok("単純平均の参考値" in S.DEF_S33 and "数字が違うことがあり�
 ok("週に1回" not in S.DEF_STOCK, "銘柄の温度は毎日")
 JPX = ("shinyo", "karauri", "margin", "investor", "mr", "mb", "sr", "sn", "信用", "空売り")
 data, hd = L.build(g, detect_market_regime, NOW, docs=Path("__none__"))
-ok(set(hd["items"][0].keys()) == {"d", "t", "tc", "r", "c"}, "1990年版の履歴の列")
+ok(set(hd["items"][0].keys()) == {"d", "t", "tc", "r", "o", "c"}, "1990年版の履歴の列")
 blob = str(list(data.keys())) + str(list(sec["items"][0].keys())) + str(list(st.keys())) + str(list(s33["items"][0].keys()))
 ok(not any(f"'{k}'" in blob for k in JPX), "JPX 由来の列が無い")
 for rr in data["records_recent"]:

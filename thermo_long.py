@@ -8,7 +8,7 @@
   （vs_thermo100 に照合の結果を残す）。thermo100.py・thermo100.json・thermo100_hist.json は書き換えない。
 
 ■ 出すもの
-  thermo_long_hist.json  1990年からの日ごとの温度（d・t・tc・r・c）
+  thermo_long_hist.json  1990年からの日ごとの温度（d・t・tc・r・o・c。o＝日経平均の始値は 2026-12-07 に足した）
   thermo_long.json
     today          今日の温度（thermo100.json と同じ値のはず）
     records        今日の記録（「◯日ぶりの氷点下」など。当たらない日は空）と直近10営業日の記録
@@ -135,8 +135,16 @@ def regimes_and_scores_fast(regimes, dates, pos):
 
 
 # ────────────────────────── その後の集計（note の下書きと同じ定義） ──────────────────────────
-def fwd(C: list, i: int, n: int):
-    if i + n >= len(C) or C[i] is None or C[i + n] is None:
+def fwd(C: list, i: int, n: int, O: list | None = None):
+    """i 日から n 営業日後の終値までの騰落（%）。O（始値の並び）を渡すと、翌営業日の始値 O[i+1] から測る
+    （2026-12-07〜 温度で分けた集計はこちら。温度は翌朝8時に確定するので、確定より後で最初に付く値から測る）。
+    O を渡さないときは i 日の終値から（有名な日の after20・after60 は温度で分けない1日ごとの記録なので、こちらのまま）"""
+    if i + n >= len(C) or C[i + n] is None:
+        return None
+    if O is not None:
+        e = O[i + 1] if i + 1 < len(O) else None
+        return None if not e else (C[i + n] / e - 1) * 100
+    if C[i] is None:
         return None
     return (C[i + n] / C[i] - 1) * 100
 
@@ -151,10 +159,10 @@ def episodes(idx: list[int]) -> list[list[int]]:
     return out
 
 
-def summ(idx: list[int], C: list, whole=False) -> dict:
+def summ(idx: list[int], C: list, whole=False, O: list | None = None) -> dict:
     s = {"n_days": len(idx), "episodes": len(episodes(idx))}
     for n in HORIZONS:
-        v = [r for r in (fwd(C, i, n) for i in idx) if r is not None]
+        v = [r for r in (fwd(C, i, n, O) for i in idx) if r is not None]
         s[f"r{n}"] = {"n": len(v),
                       "avg": round(float(np.mean(v)), 2) if v else None,
                       "med": round(float(np.median(v)), 2) if v else None,
@@ -168,6 +176,8 @@ def stat_groups(hist: list[dict]) -> list[dict]:
     初日 = 前の営業日が条件の外だった日 / 続いた日 = 前の営業日も条件の中だった日"""
     T_ = [h["t"] for h in hist]
     C = [h["c"] for h in hist]
+    # 2026-12-07〜 始値（o）があれば翌営業日の始値から測る（無い履歴＝古いテストの作り物だけ終値から）
+    O = [h.get("o") for h in hist] if any(h.get("o") for h in hist) else None
     N = len(hist)
     ALL = list(range(N))
     le20 = [i for i in ALL if T_[i] <= 20]
@@ -188,7 +198,7 @@ def stat_groups(hist: list[dict]) -> list[dict]:
                   [i for i in ALL if lo <= T_[i] <= hi], False))
     out = []
     for key, label, label_c, idx, whole in G:
-        out.append({"key": key, "label": label, "label_c": label_c, "n225": summ(idx, C, whole)})
+        out.append({"key": key, "label": label, "label_c": label_c, "n225": summ(idx, C, whole, O)})
     return out
 
 
@@ -196,9 +206,13 @@ def stats_block(hist: list[dict]) -> dict:
     last = hist[-1]["d"]
     from10 = str((pd.Timestamp(last) - pd.Timedelta(days=int(365.25 * T.HIST_YEARS))).date())
     h10 = [h for h in hist if h["d"] >= from10]
+    nxo = any(h.get("o") for h in hist)
     return {
-        "how": "日経平均の、温度が出た日の終値から 5・20・60営業日後の終値までの騰落（%）。"
-               "n営業日後は履歴の並びで数える。続いた日は1つのかたまり（episodes）。日ごとの値は期間が重なるので独立ではない。"
+        "start": "next_open" if nxo else "close",
+        "how": ("日経平均の、温度が出た日の翌営業日の始値から、その日から数えて 5・20・60営業日後の終値までの騰落（%）"
+                "（温度は翌朝8時ごろ米国の終値を入れて確定するので、確定より後で最初に付く値から測る）。" if nxo else
+                "日経平均の、温度が出た日の終値から 5・20・60営業日後の終値までの騰落（%）。")
+               + "n営業日後は履歴の並びで数える。続いた日は1つのかたまり（episodes）。日ごとの値は期間が重なるので独立ではない。"
                "初日＝前の営業日が条件の外だった日、続いた日＝前の営業日も条件の中だった日。手数料・税金は含まない。",
         "sankou_rule": "かたまりが5未満、または20営業日後の件数が30未満なら参考値（sankou=true）",
         "y35": {"period": [hist[0]["d"], last], "groups": stat_groups(hist)},
@@ -412,8 +426,14 @@ def build(g: dict, regime_fn, now: datetime, docs: Path = DOCS) -> tuple[dict, d
     rows, alt, n225 = build_long(g, regime_fn)
     if not rows:
         raise RuntimeError("温度を1日も出せなかった")
+    # 2026-12-07 日経平均の始値 o を足した（温度で分けた集計を翌営業日の始値から測るため。サイトの荒れやすさの表もこれを使う）
+    n225_o = T.opens_of(g["^N225"], n225.index)
+
+    def op(d):
+        v = None if n225_o is None else n225_o.get(d)
+        return None if v is None or pd.isna(v) else round(float(v), 2)
     hist = [{"d": str(r["d"].date()), "t": r["t"], "tc": celsius(r["t"]), "r": r["regime"],
-             "c": round(float(n225[r["d"]]), 2)} for r in rows]
+             "o": op(r["d"]), "c": round(float(n225[r["d"]]), 2)} for r in rows]
     i = len(hist) - 1
     recent = []
     for k in range(max(1, i - 9), i + 1):
@@ -448,7 +468,8 @@ def build(g: dict, regime_fn, now: datetime, docs: Path = DOCS) -> tuple[dict, d
         "history_file": "thermo_long_hist.json", "history_days": len(hist),
     }
     hist_doc = {"name": NAME, "updated": data["updated"],
-                "fields": {"d": "日付", "t": "温度（0〜100）", "tc": "温度（℃）", "r": "温度計の判定", "c": "日経平均の終値"},
+                "fields": {"d": "日付", "t": "温度（0〜100）", "tc": "温度（℃）", "r": "温度計の判定",
+                           "o": "日経平均の始値", "c": "日経平均の終値"},
                 "bands": BANDS, "bands_c": BANDS_C, "items": hist}
     return data, hist_doc
 

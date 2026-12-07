@@ -5,7 +5,8 @@
   events/ ＋ scores/            当日記録（origin=live）
   imported/                     既存のシグナル台帳（docs/ledger・2026-05〜11-17）を当時の記録として取り込んだもの（origin=live）
   backfill/                     遡及（origin=backfill。ledger2_backfill.py）
-  温度計の段階: docs/thermo100_hist.json の ℃（後から同じ式で計算し直した値）を、出来事の日ごとに4段階へ
+  温度計の段階: docs/thermo100_hist.json の ℃（後から同じ式で計算し直した値）を、出来事ごとに4段階へ
+    （2026-12-07〜 起点の日 base_date の前の営業日の温度＝起点より前に確定した値。stage_at）
     総崩れ −20〜−9℃ / 弱気 −8〜11℃ / 中立 12〜27℃ / 強気 28〜60℃
 
 ■ 集計（設計書 5章）
@@ -343,9 +344,37 @@ def metric_of(e, s):
     return s.get("raw_ret") if e["code"] == "MKT" else s.get("ret")
 
 
+_STAGE_KEYS = {}
+
+
+def stage_at(e, stage_by_date):
+    """出来事の温度計の段階（2026-12-07〜 起点の日 base_date より前の最後の営業日の温度）。
+    温度は日本の引けのあとに出る米国の終値を入れて翌朝8時に確定するので、起点（base_date の始値）より前に確定している
+    「base_date の前の営業日まで」の温度を使う。寄り付き前に分かる出来事（起点＝その日の始値）で、その日の温度
+    （その日の夜〜翌朝に確定）を使っていた先読みを直した。base_date が無い出来事だけ、出来事の日の温度
+    （起点が遠い・温度の記録が7日より古いときは段階を付けない）"""
+    b = e.get("base_date")
+    if not b:
+        return stage_by_date.get(e["date"])
+    from bisect import bisect_left
+    ks = _STAGE_KEYS.get(id(stage_by_date))
+    if ks is None or len(ks) != len(stage_by_date):
+        ks = sorted(stage_by_date)
+        _STAGE_KEYS[id(stage_by_date)] = ks
+    j = bisect_left(ks, b) - 1
+    if j < 0:
+        return None
+    try:
+        if (date.fromisoformat(b) - date.fromisoformat(ks[j])).days > 7:
+            return None
+    except ValueError:
+        return None
+    return stage_by_date[ks[j]]
+
+
 def band_keys(e, stage_by_date):
     keys = ["all"]
-    st = stage_by_date.get(e["date"])
+    st = stage_at(e, stage_by_date)
     if st:
         keys.append(f"regime:{st}")
     if e["event_type"] in ("thermo_stage_change", "gauge_stage_up"):
@@ -569,7 +598,7 @@ def main():
                               "insufficient": f"発生日数{MIN_DAYS}日未満"},
                    "vs_all": "同じ起点の日の全銘柄（等ウエイト）の対TOPIX超過の平均を引いた値（同じ日の全銘柄との差）で同じ検定（vs_all_*）。"
                              "status / status_topix は対TOPIX の結果、vs_all_status は全銘柄との差の結果。予兆は両方 confirmed かつ同じ向き（signal_ok）",
-                   "bands": "all ＝全期間 / regime:<段階> ＝温度計の段階別（thermo100_hist の℃・後から計算し直した値）/ to:<段階> ＝変わった先の段階"},
+                   "bands": "all ＝全期間 / regime:<段階> ＝温度計の段階別（thermo100_hist の℃・後から計算し直した値。起点の日の前の営業日の温度＝起点より前に確定した値）/ to:<段階> ＝変わった先の段階"},
         "hypotheses": {k: {"dir": v[0], "text": v[1]} for k, v in HYPOTHESES.items()},
         "backfill": {k: bf_meta.get(k) for k in ("price_period", "adjusted_asof", "survivorship", "thermo", "note")},
         "records": recs}, indent=None)
@@ -609,7 +638,8 @@ def main():
         rec = idx.get((t, "all", WINDOW))
         if not rec or not rec.get("signal_ok") or rec["days"] < SIGNAL_MIN_DAYS:
             continue
-        reg = idx.get((t, f"regime:{stage_today}", WINDOW)) if stage_today else None
+        st_e = stage_at(e, stage_by_date)          # 統計と同じ決め方（起点より前に確定した温度）
+        reg = idx.get((t, f"regime:{st_e}", WINDOW)) if st_e else None
         text = make_text(e, rec)
         if banned_in(text):
             print(f"::warning::禁止語を含むので出さない: {text}")
@@ -629,7 +659,7 @@ def main():
                      "status_vs_all": rec.get("vs_all_status"),
                      "vs_all": ({"day_mean": round(rec["vs_all_day_mean"], 1), "status": rec["vs_all_status"]}
                                 if rec.get("vs_all_day_mean") is not None else None),
-                     "regime": ({"label": STAGE_JA[stage_today], "days": reg["days"], "median": round(reg["median"], 1),
+                     "regime": ({"label": STAGE_JA[st_e], "days": reg["days"], "median": round(reg["median"], 1),
                                  "pos_rate": round(reg["pos_rate"])}
                                 if reg and reg["status"] != "insufficient" else None)})
     # 並び: 種類を発生日数の多い順に並べ、各種類から1件ずつ順に取る（同じ種類の中はコード順）。上限 MAX_SIGNALS。
