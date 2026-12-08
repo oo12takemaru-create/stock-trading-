@@ -39,7 +39,8 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -q yfinance pandas
+        # xlrd = verify_crash.py の CAPE（Shiller教授の ie_data.xls）を読むため（2026-12-08）
+        run: pip install -q yfinance pandas xlrd
 
       # 2026-11-17〜 最新日の終値の取りこぼしで前営業日の行を落とさない（fill_latest）・
       #   前の版より採点が減る/最新の採点済みの日が古くなる版は書かない（前の版を残して警告だけ）

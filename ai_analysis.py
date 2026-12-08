@@ -879,7 +879,21 @@ def issue_no(date_str, dst, prev=None):
         if not days:
             return None
         n = sum(1 for d in days if ISSUE_FROM <= d < date_str and jp_bizday.is_bizday(_date.fromisoformat(d)))
-        return n + 1
+        no = n + 1
+        # ★下限（2026-12-08）★ 古い ai_record.json（10/07〜の40行）を読んで1つ足りず、
+        #   12/7 と 12/8 がどちらも第41号になった。前の号が営業日の号で今日より前なら、
+        #   その号数 + 1 を下回らない。休日の号（次の営業日と同じ番号）の数え方は変えない
+        #   ＝前の号が休日の号なら下限をかけない
+        try:
+            pi, pdt = (prev or {}).get("issue"), (prev or {}).get("date")
+            if (isinstance(pi, int) and pdt and ISSUE_FROM <= pdt < date_str
+                    and jp_bizday.is_bizday(_date.fromisoformat(pdt)) and pi + 1 > no):
+                print(f"号数の下限: 数えた{no}号 < 前の号（{pdt} 第{pi}号）+1 → 第{pi + 1}号にする",
+                      file=sys.stderr)
+                no = pi + 1
+        except Exception as e:
+            print(f"号数の下限を確かめられず（数えた号数のまま）: {e}", file=sys.stderr)
+        return no
     except Exception as e:
         print(f"号数を数えられず（朝刊は出す）: {e}", file=sys.stderr)
         return None

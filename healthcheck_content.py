@@ -53,13 +53,53 @@ def ck_gauge_unknown(d, ctx):
     return None
 
 
+class Warn(str):
+    """⚠️ にとどめる知らせ（2営業日続いても要対応にしない）。
+    月次の指標の「前回値で代用」のように、続いていても直ちに問題ではないもの用。
+    ここで止めないと本当の失敗が毎日の ❌ に埋もれる"""
+
+
 def ck_gauge_stale(d, ctx):
     # 前回値で代用している＝取得自体は失敗している。未判定になる前に気づくための早期警報。
-    n = sum(1 for g in d.get("gauges", []) if g.get("stale"))
-    if n >= 1:
-        keys = "・".join(g.get("label") or g.get("key") for g in d.get("gauges", []) if g.get("stale"))
-        return f"前回値で代用中が{n}個（{keys}）＝取得は失敗している"
+    # CAPE（月次）は ck_gauge_cape で別に見る
+    st = [g for g in d.get("gauges", []) if g.get("stale") and g.get("key") != "cape"]
+    if st:
+        keys = "・".join(g.get("label") or g.get("key") for g in st)
+        return f"前回値で代用中が{len(st)}個（{keys}）＝取得は失敗している"
     return None
+
+
+# CAPE の前回値で代用してよい日数（値の月の初日から）。gauge_fetch.CAPE_MAX_AGE_DAYS と同じ。
+# 月次の値なので、1か月（最長31日）＋公表の遅れ・連休の余裕2週間＝45日。
+# それまでは「月次の値をまだ使える」ので ⚠️ にとどめ、パイプラインを落とさない。
+# 超えたら少なくとも1回ぶんの月次の更新を取りこぼしている＝ ❌。
+CAPE_MAX_AGE_DAYS = 45
+
+
+def _month_start(s):
+    s = str(s or "")
+    return datetime.strptime(s[:10] if len(s) >= 10 else s[:7] + "-01", "%Y-%m-%d").date()
+
+
+def ck_gauge_cape(d, ctx):
+    """CAPE（月次）の取得失敗（2026-12-08 追加）。
+    multpl.com が 11/24 から取れず、前回値で代用が続いて「傾斜計（前回値で代用）」が
+    2営業日連続になり、Pipeline Daily が毎回 failure になっていた（他の失敗が埋もれる）"""
+    c = next((g for g in d.get("gauges", []) if g.get("key") == "cape"), None)
+    if c is None:
+        return "CAPE の項目が無い"
+    if c.get("on") is None:
+        return f"CAPE が未判定（{c.get('detail') or '理由不明'}）＝前回値も{CAPE_MAX_AGE_DAYS}日の上限を超えた"
+    if not c.get("stale"):
+        return None
+    try:
+        age = (ctx.ref - _month_start(c.get("asof"))).days
+    except Exception:
+        return f"CAPE を前回値で代用中・asof（{c.get('asof')}）を読めない"
+    msg = f"CAPE を前回値で代用中（{c.get('asof')} の値・{age}日前）"
+    if age <= CAPE_MAX_AGE_DAYS:
+        return Warn(msg + f"＝月次の指標なので{CAPE_MAX_AGE_DAYS}日までは様子見")
+    return msg + f"＝{CAPE_MAX_AGE_DAYS}日を超えた。取得先（gauge_fetch.CAPE_SOURCES）を確かめる"
 
 
 def ck_crash_tradedate(d, ctx):
@@ -228,6 +268,7 @@ CHECKS = [
     ("docs/event_score.json",  "相場の暦の日程（先行き）", ck_event_horizon),
     ("docs/gauge.json",        "傾斜計（取得失敗）",     ck_gauge_unknown),
     ("docs/gauge.json",        "傾斜計（前回値で代用）", ck_gauge_stale),
+    ("docs/gauge.json",        "傾斜計 CAPE（月次）",    ck_gauge_cape),
     ("docs/crash.json",        "着火判定",               ck_crash_tradedate),
     # ★2026-10-07 追加★ movers_daily.py は「成功」して updated も進んだのに、取得した日足が
     #   前々日までしか無く trade_date が古いままだった（10/7 深夜の回）。鮮度（updated）では
@@ -302,6 +343,10 @@ def main():
         if today is None:
             rows.append(f"| {label} | ✅ | - |")
             continue
+        if isinstance(today, Warn):
+            # 続いていても要対応にしない（パイプラインを落とさない）
+            rows.append(f"| {label} | ⚠️ 様子見（続いても失敗にしない） | {today} |")
+            continue
 
         # 今日おかしい。前営業日も同じだったかを git から見る（1日で騒がないため）
         old = prev_ctx.at(path)
@@ -312,7 +357,7 @@ def main():
             yday = fn(old, prev_ctx)
         except Exception:
             yday = None
-        if yday is not None:
+        if yday is not None and not isinstance(yday, Warn):
             problems.append(f"**{label}**: {today}（前営業日も同じ状態＝2営業日連続）")
             rows.append(f"| {label} | ❌ 2営業日連続 | {today} |")
         else:
