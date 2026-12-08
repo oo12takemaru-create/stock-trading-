@@ -220,6 +220,7 @@ class Facts:
         self.one = {}          # code → (アーサーのひとこと, 日付)
         self.hakken = None     # 今日の発見の日付（前営業日のものがあるときだけ）
         self.ai = None         # 今朝の AI朝刊の結論 (見立て, 1行, 生成時刻)。今日の号があるときだけ（2026-11-13）
+        self.call = None       # アーサーの今日の予想の1行（today_call から機械で組む・AI の文は入れない・2026-12-09）
 
     def add(self, code, rank, text):
         if BANNED.search(text):
@@ -368,6 +369,7 @@ class Facts:
         if L.get("stance") in AI_JP and (L.get("date") or (L.get("updated") or "")[:10]) == self.today.isoformat():
             hd = (L.get("headline") or "").strip()
             self.ai = (L["stance"], "" if (not hd or BANNED.search(hd) or len(hd) > 80) else hd, (L.get("updated") or "")[:16])
+            self.call = call_line(L.get("today_call"), self.today)
 
     def weight(self, code):
         """銘柄の並び順に使う段（いちばん重い出来事の段）"""
@@ -379,6 +381,19 @@ class Facts:
         if len(ev) > MAX_LINES:
             out[-1] += f"（ほか{len(ev) - MAX_LINES}件はカルテで）"
         return out
+
+
+def call_line(tc, today):
+    """アーサーの今日の予想の1行（例「上（12/8 の終値59,623円より上で引ける）」）。サイト・X と同じ向き・同じ線。
+    today_call から機械で組む（AI の文はそのまま入れない）。無い・形が違う日は None"""
+    if not isinstance(tc, dict) or tc.get("side") not in ("up", "down"):
+        return None
+    try:
+        line = float(tc.get("line"))
+    except (TypeError, ValueError):
+        return None
+    w = "上" if tc["side"] == "up" else "下"
+    return f"{w}（{md(prev_biz(today).isoformat())} の終値{int(line):,}円より{w}で引ける）"
 
 
 # ─────────────────────────────── 文面
@@ -402,6 +417,9 @@ def market_rows(F):
         st, hd, upd = F.ai
         rows.append((f"AI朝刊（{md(upd) + ' ' + upd[11:16] if len(upd) >= 16 else '今朝'}）", f"見立て「{AI_JP[st]}」" + (f"：{hd}" if hd else ""), ai,
                      "AI による一般的な市況の要約です"))
+    if F.ai and getattr(F, "call", None):
+        rows.append(("アーサーの今日の予想", F.call, ai,
+                     "相場全体の向きの予想で、売買のすすめではありません。夕方に機械が当たり外れを採点し、外れも残します"))
     return rows
 
 

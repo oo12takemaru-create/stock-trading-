@@ -140,14 +140,20 @@ dst.write_text(json.dumps({"latest": {"date": "2026-11-18", "stance": "neutral"}
 WED = date(2026, 11, 18)
 ww = "\n".join(X.week_lines(WED, dst=str(dst), series=series_until(WED)))
 ok("今週の問い（11/16に立てた）" in ww and "途中経過" in ww and X.WEEKA_TAG not in ww, f"水曜は途中経過 {ww}")
+# 2026-12-09〜 判定は週の最後の営業日の終値。金曜の朝の号は途中経過、判定は翌週の最初の号（11/23 は祝日なので 11/24）
 FRI = date(2026, 11, 20)
 s_fri = series_until(FRI)
-wf = "\n".join(X.week_lines(FRI, dst=str(dst), series=s_fri))
+wf0 = "\n".join(X.week_lines(FRI, dst=str(dst), series=s_fri))
+ok(X.WEEKA_TAG not in wf0 and X.WEEKP_MARK in wf0, f"金曜の朝は途中経過（判定はまだ） {wf0}")
+NMON = date(2026, 11, 24)
+s_nm = series_until(NMON)
+wf = "\n".join(X.week_lines(NMON, dst=str(dst), series=s_nm))
 ja = X._tag_json(wf, X.WEEKA_TAG)
-ok(ja and ja["id"] == "ma25" and ja["hit"] is False and ja["asof"] == "2026-11-19", f"金曜は機械の判定（下げ続き→未達） {ja}")
-ok("未達" in wf and "11/19 の終値で" in wf, "判定の材料")
-up = [(d, 50000 + i * 30.0) for i, (d, _) in enumerate(s_fri)]
-ok(X._tag_json("\n".join(X.week_lines(FRI, dst=str(dst), series=up)), X.WEEKA_TAG)["hit"] is True, "上げ続き→達成")
+ok(ja and ja["id"] == "ma25" and ja["hit"] is False and ja["asof"] == "2026-11-20", f"翌週の最初の号で先週の最後の営業日の終値で判定（下げ続き→未達） {ja}")
+ok("未達" in wf and "11/20 の終値で" in wf and X.WEEKQ_TAG in wf, "判定の材料と、今週の候補が同じ号に出る")
+up = [(d, 50000 + i * 30.0) for i, (d, _) in enumerate(s_nm)]
+ok(X._tag_json("\n".join(X.week_lines(NMON, dst=str(dst), series=up)), X.WEEKA_TAG)["hit"] is True, "上げ続き→達成")
+ok(X.WEEKA_TAG not in "\n".join(X.week_lines(NMON, dst=str(TMP / "none.json"), series=s_nm)), "先週に問いが立っていない週は判定を出さない")
 ok(X.week_lines(FRI, dst=str(TMP / "none.json"), series=s_fri) == [], "月曜に問いが立っていない週の金曜は出さない")
 ok(X.judge({"kind": "level", "level": 100}, [("2026-11-19", 100.0)])["hit"] is False, "同じ値は上回っていない")
 
@@ -191,7 +197,7 @@ drop("one_line", "今日は押し目買いの日", want="禁止語")
 drop("changes", ["a", "b", "c", "d"], want="1〜3行")
 drop("changes", ["温度は−47℃に下がった"], want="入力に無い数字")
 drop("changes", ["温度は" + "下" * 40], want="40字")
-drop("arthur_note", "当たりでもおごらず、" + "い" * 60, want="60字")
+drop("arthur_note", "当たりでもおごらず、" + "い" * 75, want="80字")
 drop("scene", {"title": "下げ", "body": "1965年以降35回、上がったのは18回。"}, want="回中")
 drop("scene", {"title": "下げ", "body": "1965年以降36回、35回中18回。"}, want="入力に無い数字")
 drop("scene", GOOD["scene"], src=SRC.replace(X.H_SCENE, "## 別の節"), want="材料が無い日")
@@ -214,16 +220,21 @@ ok(set(X.check_extras(d, "", str(dst), "2026-11-17")) == set(GOOD) and not any(k
 
 # 今週の問い（月曜）と答え合わせ（金曜）
 SRC_MON = SRC + "\n" + "\n".join(wl)
-d = {"week_question": {"id": "ma25", "q": "今週、日経平均は25日線を回復できるか", "level": 1}}
+WQ_OK = {"id": "ma25", "q": "今週、日経平均は25日線を回復できるか", "side": "no",
+         "reason": "VIXは23.27と高く、日経平均は前日-2.4%でした。", "lose_if": "金曜の終値が25日線の上なら私の負け"}
+d = {"week_question": dict(WQ_OK, level=1)}
 ok(X.check_extras(d, SRC_MON, str(dst), "2026-11-16") == {} and d["week_question"]["kind"] == "ma"
-   and d["week_question"]["rule"].startswith("判定日の終値") and "level" not in d["week_question"],
-   f"問いは候補の決まりで上書きされる {d}")
-drop("week_question", {"id": "nikkei_up", "q": "今週は上がるか"}, src=SRC_MON, want="候補に無い")
-drop("week_question", {"id": "ma25", "q": "25日線"}, src=SRC_MON, want="？")
+   and d["week_question"]["rule"].startswith("判定日の終値") and "level" not in d["week_question"]
+   and d["week_question"]["side"] == "no", f"問いは候補の決まりで上書きされ、アーサーの向きは残る {d}")
+drop("week_question", {"id": "ma25", "q": "今週、日経平均は25日線を回復できるか"}, src=SRC_MON, want="side")
+drop("week_question", dict(WQ_OK, reason="VIXは31と高い"), src=SRC_MON, want="入力に無い数字")
+drop("week_question", dict(WQ_OK, lose_if="い" * 41), src=SRC_MON, want="40字")
+drop("week_question", dict(WQ_OK, id="nikkei_up"), src=SRC_MON, want="候補に無い")
+drop("week_question", dict(WQ_OK, q="25日線"), src=SRC_MON, want="？")
 SRC_FRI = SRC + "\n" + wf
-d = {"week_answer": {"hit": False, "body": "11/19の終値は25日線の下で、今週の問いは未達でした。"}}
-ok(X.check_extras(d, SRC_FRI, str(dst), "2026-11-20") == {} and d["week_answer"]["q"] == wq["q"]
-   and d["week_answer"]["asof"] == "2026-11-19", f"答え合わせは機械の判定で上書き {d}")
+d = {"week_answer": {"hit": False, "body": "11/20の終値は25日線の下で、先週の問いは未達でした。"}}
+ok(X.check_extras(d, SRC_FRI, str(dst), "2026-11-24") == {} and d["week_answer"]["q"] == wq["q"]
+   and d["week_answer"]["asof"] == "2026-11-20", f"答え合わせは機械の判定で上書き {d}")
 drop("week_answer", {"hit": True, "body": "達成でした。"}, src=SRC_FRI, want="機械の判定")
 # 読者の1タップがある日
 SRC_V = SRC + "\n" + vl
@@ -255,7 +266,7 @@ ok('"one_line"' in schema and '"week_question"' in schema and "{schema_extra}" n
 ok("# 新しい欄" in p, "プロンプトに新しい欄の書き方")
 body = schema[schema.index("{"):schema.rindex("}") + 1]
 ok(body.count("{") == body.count("}"), "スキーマの括弧が釣り合う")
-for w in X.EXTRA_BANNED + ["推奨", "おすすめ", "必ず", "買い", "売り"]:
+for w in [w for w, _ in X.MORNING_BANNED if w not in X.ARTHUR_ALLOW] + ["推奨", "おすすめ", "必ず", "買い", "売り"]:
     ok(w not in X.EXTRA_GUIDE and w not in X.SCHEMA_EXTRA, f"書き方・スキーマの説明に「{w}」を使わない")
 
 print("NG" if NG else "OK", f"(不一致 {NG})")

@@ -222,7 +222,19 @@ def build_card(a, d, date_str, out_path):
 
 
 # ---------------------------------------------------------------- 本文
+NO_X = "今朝は X 用の文なし（朝刊は出ています）"
+
+
+def build_morning(a):
+    """2026-12-09〜 朝の X は朝刊の x_morning（アーサーの今日の予想・ingest で検査済み）だけ。
+    以前の「【AI朝刊 第◯号】AI ◯月◯勝◯敗」の文（build_post）は、X では AI を前に出さない方針と合わないので使わない。
+    x_morning が無い（検査で外れた）日は None"""
+    x = a.get("x_morning")
+    return x.strip() if isinstance(x, str) and x.strip() else None
+
+
 def build_post(a, d, date_str):
+    """旧い X の文（2026-12-09 から使っていない。手で比べるとき用に残す）"""
     md = date_str.split("(")[0].strip()
     md = "/".join(md.split("-")[1:]).lstrip("0").replace("/0", "/")
 
@@ -295,21 +307,25 @@ def main():
     d = parse_inputs(inp)
 
     date_str = a.get("date") or datetime.now().strftime("%Y-%m-%d")
-    body, reply = build_post(a, d, date_str)
+    body = build_morning(a)
     png = build_card(a, d, date_str, os.path.join(outdir, "x_card.png"))
 
+    # x_post.txt: 通知（ntfy）の本文。x_morning があればそれだけ（画像・リンクは付けない）。無い日は「なし」の1行
     txt = os.path.join(outdir, "x_post.txt")
     with open(txt, "w", encoding="utf-8") as f:
-        f.write("===== 本文(画像を添付) =====\n" + body +
-                f"\n\n[{tweet_len(body)}/280]\n\n===== リプ(URL誘導) =====\n" + reply +
-                f"\n\n[{tweet_len(reply)}/280]\n")
+        f.write((body if body else NO_X) + "\n")
+    # 「Xに投稿」ボタン用（ntfy の actions）。x_morning が無い日はファイルを作らない（前の日の分は消す）
+    xm = os.path.join(outdir, "x_morning.txt")
+    if body:
+        with open(xm, "w", encoding="utf-8") as f:
+            f.write(body)
+    elif os.path.exists(xm):
+        os.remove(xm)
 
     print("=" * 46)
-    print(body)
-    print(f"--- {tweet_len(body)}/280 ---")
-    print("=" * 46)
-    print(reply)
-    print(f"--- {tweet_len(reply)}/280 ---")
+    print(body or NO_X)
+    if body:
+        print(f"--- {tweet_len(body)}/280 ---")
     print("=" * 46)
     print("OK:", txt)
     print("OK:", png)

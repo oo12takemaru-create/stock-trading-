@@ -52,6 +52,9 @@ def collect_ai_stances():
                     # 機械単独の判定。2026-09-05に記録を始めたので、それ以前の日には無い
                     "machine": entry.get("machine_stance"),
                     "headline": entry.get("headline", "")[:60],
+                    # 2026-12-09〜 アーサーの今日の予想・今週の予想（無い日は None）
+                    "call": entry.get("today_call") if isinstance(entry.get("today_call"), dict) else None,
+                    "wq": entry.get("week_question") if isinstance(entry.get("week_question"), dict) else None,
                 })
 
     try:
@@ -169,6 +172,68 @@ def aggregate(rows, up_keys, down_keys):
     return out
 
 
+def call_hit(side, ret):
+    """アーサーの今日の予想・先物の向きの採点（構えと同じ物差し・騰落0は外れ）"""
+    if ret is None or side not in ("up", "down"):
+        return None
+    return ret > 0 if side == "up" else ret < 0
+
+
+def build_calls(stances, same):
+    """アーサーの今日の予想の成績。基準＝先物の向きにそのまま乗った場合（同じ日だけで比べる）。
+    構え（stance）の成績とは別に数える（2026-12-09〜）"""
+    rows = []
+    for d in sorted(stances):
+        c = stances[d].get("call")
+        if not c or c.get("side") not in ("up", "down") or d not in same:
+            continue
+        rows.append({"d": d, "a": c["side"], "f": c.get("fut_side"), "s": stances[d]["stance"],
+                     "vs": bool(c.get("vs_stance")), "vf": bool(c.get("vs_futures")), "fst": bool(c.get("fut_stale")),
+                     "line": c.get("line"), "ret": round(same[d], 2)})
+
+    def wl(rs, key):
+        hs = [call_hit(r.get(key), r["ret"]) for r in rs]
+        w, l_ = sum(1 for h in hs if h is True), sum(1 for h in hs if h is False)
+        return {"win": w, "lose": l_, "rate": round(w / (w + l_) * 100, 1) if w + l_ else None}
+    vf = [r for r in rows if r["vf"]]
+    return {"n": len(rows), "arthur": wl(rows, "a"), "futures": wl(rows, "f"),
+            "against_futures": {"n": len(vf), **wl(vf, "a")},
+            "against_stance": {"n": sum(1 for r in rows if r["vs"]), **wl([r for r in rows if r["vs"]], "a")},
+            "rows": rows}
+
+
+def build_week_calls(stances, closes):
+    """アーサーの今週の予想（週の最初の号の week_question に side があるもの）を、その週の最後の営業日の終値で採点"""
+    try:
+        import ai_morning_extra as X
+        from datetime import date
+    except Exception as e:
+        print(f"今週の予想を採点できず: {e}", file=sys.stderr)
+        return {"n": 0, "rows": []}
+    series = sorted(closes.items())
+    rows = []
+    seen = set()
+    for d in sorted(stances):
+        wq = stances[d].get("wq")
+        if not wq or wq.get("side") not in ("yes", "no"):
+            continue
+        first, last = X.week_days(date.fromisoformat(d))
+        if not last or first.isoformat() in seen:
+            continue
+        seen.add(first.isoformat())
+        ser = [x for x in series if x[0] <= last.isoformat()]
+        j = X.judge(wq, ser) if ser and ser[-1][0] == last.isoformat() else None
+        r = {"set_on": d, "q": wq.get("q", ""), "id": wq.get("id"), "side": wq["side"],
+             "judge_on": last.isoformat()}
+        if j:
+            r.update({"close": j["close"], "level": j["level"], "hit": j["hit"],
+                      "a_hit": j["hit"] == (wq["side"] == "yes")})
+        rows.append(r)
+    done = [r for r in rows if "a_hit" in r]
+    w = sum(1 for r in done if r["a_hit"])
+    return {"n": len(done), "win": w, "lose": len(done) - w, "rows": rows}
+
+
 def _last(part):
     rows = (part or {}).get("rows") or []
     return (rows[-1].get("d") or "") if rows else ""
@@ -251,6 +316,9 @@ def main():
         "ai": {"n": len(ai_rows), "stats": ai_stats, "rows": ai_rows},
         "regime": {"n": len(reg_rows), "stats": reg_stats, "rows": reg_rows},
         "dual": dual,
+        # 2026-12-09〜 アーサーの今日の予想（構えとは別の成績）と基準（先物の向きに乗った場合）・今週の予想
+        "call": build_calls(stances, same),
+        "week_call": build_week_calls(stances, closes),
         "curve": {
             "exposure": EXPOSURE,
             "note": ("スタンスは寄り付き前に出るので、実際に取れるのは寄り→引けだけです。"

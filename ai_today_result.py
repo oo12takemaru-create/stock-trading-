@@ -120,9 +120,14 @@ def week_question_result(doc, today: date, closes):
     if lv is None:
         return None
     c = vals[-1]
-    return {"id": wq["id"], "q": wq.get("q", ""), "set_on": set_on, "asof": today.isoformat(),
-            "close": round(c, 2), "level": round(float(lv), 2), "hit": bool(c > float(lv)),
-            "rule": wq.get("rule", "")}
+    out = {"id": wq["id"], "q": wq.get("q", ""), "set_on": set_on, "asof": today.isoformat(),
+           "close": round(c, 2), "level": round(float(lv), 2), "hit": bool(c > float(lv)),
+           "rule": wq.get("rule", "")}
+    # 2026-12-09〜 アーサーの今週の予想（上回る=yes／上回らない=no）の当たり外れ
+    if wq.get("side") in ("yes", "no"):
+        out["side"] = wq["side"]
+        out["a_hit"] = out["hit"] == (wq["side"] == "yes")
+    return out
 
 
 def build(doc, rec, closes, now: datetime):
@@ -182,7 +187,46 @@ def build(doc, rec, closes, now: datetime):
     wr = week_question_result(doc, today, closes)
     if wr:
         out["week_question"] = wr
+    cr = call_result(L, rec, rows, ret, ts)
+    if cr:
+        out["call"] = cr
     return out, None
+
+
+SIDE_JP = {"up": "上", "down": "下"}
+
+
+def call_hit(side, ret):
+    """アーサーの今日の予想の採点。構えと同じ物差し（終値÷前日の終値）。騰落0は外れ"""
+    if ret is None or side not in ("up", "down"):
+        return None
+    return ret > 0 if side == "up" else ret < 0
+
+
+def call_result(L, rec, rows, ret, ts):
+    """アーサーの今日の予想（today_call）→ 当たり/外れ。先物の向きにそのまま乗った場合（基準）も並べる。
+    今月と通算は ai_record.json の call の行（夜の正式）に今日を足す。今日の予想が無い号は None"""
+    tc = L.get("today_call")
+    if not isinstance(tc, dict) or tc.get("side") not in ("up", "down"):
+        return None
+    side = tc["side"]
+    hit = call_hit(side, ret)
+    fs = tc.get("fut_side")
+    crow = [r for r in ((rec or {}).get("call") or {}).get("rows") or [] if r.get("d") and r["d"] < ts]
+    crow = crow + [{"d": ts, "a": side, "f": fs, "ret": ret}]
+
+    def wl(rs, key):
+        hs = [call_hit(r.get(key), r.get("ret")) for r in rs]
+        return {"win": sum(1 for h in hs if h is True), "lose": sum(1 for h in hs if h is False)}
+    mon = [r for r in crow if r["d"][:7] == ts[:7]]
+    return {"side": side, "side_jp": SIDE_JP[side], "line": tc.get("line"), "hit": hit,
+            "result_jp": "当たり" if hit else "外れ",
+            "vs_stance": tc.get("vs_stance"), "vs_futures": tc.get("vs_futures"),
+            "fut_side": fs, "fut_hit": call_hit(fs, ret),
+            "month": wl(mon, "a"), "total": wl(crow, "a"),
+            "fut_month": wl(mon, "f"), "fut_total": wl(crow, "f"),
+            "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。"
+                     "基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"}
 
 
 def n225_closes(today: date):

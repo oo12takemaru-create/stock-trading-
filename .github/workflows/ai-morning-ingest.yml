@@ -93,6 +93,8 @@ jobs:
       - name: Ingest AI answer
         env:
           MODEL_LABEL: ${{ steps.take.outputs.model_label }}
+          # 本体の語の検査で号を止めるか（2026-12-09 統括: 当面は止めない＝記録だけ。リポジトリ変数 STRICT_BODY_WORDS=1 で止める）
+          STRICT_BODY_WORDS: ${{ vars.STRICT_BODY_WORDS || '0' }}
         run: |
           set +e
           python -X utf8 ai_analysis.py --answer ai_answer.json --model-label "$MODEL_LABEL" docs/ai_analysis.json
@@ -141,20 +143,28 @@ jobs:
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
         run: |
           if [ -z "$NTFY_TOPIC" ]; then echo "NTFY_TOPIC未設定のためスキップ"; exit 0; fi
+          # 2026-12-09〜 本文は朝の X 用の1本（x_morning・アーサーの今日の予想）。ある日は「Xに投稿」ボタンを付ける:
+          #   X の投稿画面を文入りで開くだけ（intent リンク）。自動投稿はしない・X の API は使わない。本人が見てから「ポスト」を押す
           python - <<'PY'
-          import json, os, urllib.request
+          import json, os, urllib.parse, urllib.request
           d = json.load(open("docs/ai_analysis.json", encoding="utf-8"))["latest"]
           body = open("docs/x/x_post.txt", encoding="utf-8").read() if os.path.exists("docs/x/x_post.txt") else d["headline"]
+          msg = {
+              "topic": os.environ["NTFY_TOPIC"],
+              "title": f"AI朝刊 {d['date']}",
+              "message": body[:1200],
+              "click": "https://oo12takemaru-create.github.io/stock-trading-/x/x_card.png",
+          }
+          if os.path.exists("docs/x/x_morning.txt"):
+              x = open("docs/x/x_morning.txt", encoding="utf-8").read().strip()
+              if x:
+                  msg["actions"] = [{"action": "view", "label": "Xに投稿", "clear": True,
+                                     "url": "https://x.com/intent/post?text=" + urllib.parse.quote(x, safe="")}]
           urllib.request.urlopen(urllib.request.Request(
               "https://ntfy.sh",
-              data=json.dumps({
-                  "topic": os.environ["NTFY_TOPIC"],
-                  "title": f"AI朝刊 {d['date']}",
-                  "message": body[:1200],
-                  "click": "https://oo12takemaru-create.github.io/stock-trading-/x/x_card.png",
-              }).encode("utf-8"),
+              data=json.dumps(msg).encode("utf-8"),
               headers={"Content-Type": "application/json"}), timeout=30)
-          print("ntfy送信OK")
+          print("ntfy送信OK" + ("（Xに投稿ボタンあり）" if "actions" in msg else "（X 用の文なし）"))
           PY
 
       # 成功したときだけ作業ブランチを消す（失敗時は調査用に残す）
