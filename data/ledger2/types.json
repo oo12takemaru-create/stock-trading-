@@ -233,13 +233,6 @@
    "source": "docs/ledger/",
    "version": "1.0"
   },
-  "signal_free_scanner": {
-   "label": "シグナル台帳: free_scanner",
-   "rule": "docs/ledger/*.jsonl に記録された判定（cause・fix_of の行は除く）",
-   "known": "row_time",
-   "source": "docs/ledger/",
-   "version": "1.0"
-  },
   "signal_tenbagger": {
    "label": "シグナル台帳: tenbagger",
    "rule": "docs/ledger/*.jsonl に記録された判定（cause・fix_of の行は除く）",
