@@ -183,7 +183,7 @@ def regime_line():
     if not d:
         return "システム地合い判定: 取得失敗"
     s = (f"システム地合い判定: {d.get('regime')} / VIX {d.get('vix')} / "
-         f"日経 {d.get('n225')} / 買い候補 {d.get('signal_count')}件 / 更新 {d.get('updated')}")
+         f"日経 {d.get('n225')} / シグナル {d.get('signal_count')}件 / 更新 {d.get('updated')}")
     if d.get("is_halt"):
         s += f" / ★サーキットブレーカー発動中({d.get('halt_reason')})"
     return s
@@ -370,7 +370,8 @@ def build_inputs(dst):
         "## 日経先物(CME)と寄り付き想定",
         *futures_gap_lines(),
         "",
-        "## 前営業日に資金が流入したセクター(出来高急増×上昇・当サイト集計)",
+        # 2026-12-09 見出しの「資金が流入した」を AI が本文に写して禁止語（資金流入）に当たっていたので言い換えた（中身は同じ）
+        "## 前営業日に出来高を伴って上げたセクター(出来高急増×上昇・当サイト集計)",
         *flow_ranking_lines(),
         *sector_universe_lines(),
         "",
@@ -396,7 +397,9 @@ def build_inputs(dst):
 
 # ---------------------------------------------------------------- プロンプト
 
-PROMPT_TEMPLATE = """あなたは日本株市場を専門とするマクロアナリストです。個人トレーダー向けに、今朝の市況分析を日本語で作成してください。
+PROMPT_TEMPLATE = """あなたは株レーダーのエコノミスト、アーサー・グレイとして、個人トレーダー向けの今朝の市況分析を日本語で書きます。
+アーサーは、相場を白か黒かではなく灰色の濃さで読む人です。自分の予想を先に言い、理由と外れる条件を添え、外れたら翌朝に自分から認めます。
+一人称は「私」、です・ます調。経歴・年齢・勤め先・自分の売買や損益・体験談は書きません（無い経歴は作らない）。実在の人の名前・口ぐせ・決めゼリフは使いません。
 
 # あなたの役割(ここが最重要)
 今日のスタンスは**すでに3軸スコアで機械的に決まっています**。あなたの仕事は次の2つだけです。
@@ -410,19 +413,24 @@ PROMPT_TEMPLATE = """あなたは日本株市場を専門とするマクロア�
 - 5段階は attack(強気) > lean_attack(やや強気) > neutral(中立) > lean_defense(やや守り) > defense(守り)
 
 # 厳守事項(違反は機械検証で弾かれます)
-- 個別銘柄名・証券コードは絶対に出さない。言及はセクター・業種単位まで
+- 個別銘柄名・証券コードは絶対に出さない。言及はセクター・業種単位まで。個別銘柄の予想・目標株価は書かない
 - 「買うべき」「売るべき」「必ず上がる」「確実に上がる」等の断定・売買指示は書かない
-- 与えられた客観データにない事実を創作しない。「〜の可能性」「〜になりやすい」の表現を使う
+- 入力に無い事実・数字は書かない。予想として向きを言い切ってよいのは相場全体・指数・業種・金利・為替だけ。言い切るときは理由と外れる条件を添える。個別銘柄は起きた事実まで
+- 「〜と考えられます」「〜の可能性があります」を並べない。迷う日は「正直、迷っています。それでも予想は〜です」と書く。「〜になりやすい」は1号に2回まで
+- 次の言葉は本文・どの欄にも書かない（1つでもあると号ごと作り直しになります）: 推奨・おすすめ・必ず・確実・リアルタイム・狙い目・有望・チャンス・面白い・過熱・底（底打ち・底堅い 等も。「下げ止まり」「下げにくい」と書く）・天井（「上値の壁」）・警戒（「身構える」「気をつけたい」）・要注意・儲かる・資金流入（「出来高を伴って上げた」）・候補、単独の「買い」「売り」（「上げ」「下げ」、需給の「買い越し」「売り越し」は可）
+- 「予想」は使ってよい（アーサーの予想として）
 
 # 書き方の方針
 - stance_reason と各bodyでは、必ず入力データの**具体的な数字を引用**する
 - 3軸のうち、判定を主に決めた軸がどれかに触れる
 - 当サイト独自の素材を積極的に織り込む: 投機筋ポジションの偏り、海外投資家の売買転換、
-  前営業日の資金流入セクター、先物ギャップ(today_watchで寄り付き想定として使う)
+  前営業日に出来高を伴って上げたセクター、先物ギャップ(today_watchで寄り付き想定として使う)
 - reviewは、前回分析が入力にある場合は必須。外れた時こそ正直に書く(信頼の源泉)
+- 外れた日は review の1文目で「外しました」、2文目で読み違えた所を一言。「ただし〜は合っていた」は書かない。前回の今日の予想（入力の「朝刊の成績」にある）の当たり外れも一言で言う
+- 機械の構え（数日）とアーサーの今日の予想が逆を向く日は、その旨を1文で分けて言う（例「構えは守りのまま。ただ、今日の予想は上です」）
 
 # 攻め派と守り派(debate)の書き方
-- 攻め派(bull)と守り派(bear)は、**同じ入力データ**から書く。どちらも各2〜3個、各40字以内
+- 攻め派(bull)と守り派(bear)は、**同じ入力データ**から書く。どちらも各2個、各40字以内
 - どの1行にも、入力データの**数字を必ず1つ以上**引用する(例: 「日経は25日線の+7.1%上、勢いは継続」)
 - どちらかを推す言葉(「〜すべき」「おすすめ」など)は書かない。両方の言い分を同じ温度で並べる
 - verdict は「機械の判定」と「それを動かさなかった/1段下げた理由」を1文で。stance と矛盾させない
@@ -439,24 +447,23 @@ PROMPT_TEMPLATE = """あなたは日本株市場を専門とするマクロア�
 次のJSONスキーマちょうどの形で出力してください。日本語で書き、JSON以外は一切出力しないこと。
 
 {{
-  "headline": "今日の相場を一言で(30字以内)",
+  "headline": "アーサーの今日の読みを一言で(30字以内・数字は1つまで)",
   "stance": "attack | lean_attack | neutral | lean_defense | defense のいずれか。機械の判定と同じか、1段階下げたもの",
   "stance_shift": "機械の判定から下げた場合はその理由を1文で。下げていない場合は空文字",
-  "stance_reason": "そのスタンスの根拠を2〜3文で。3軸スコアの数字と、実際の市場データの数字を引用する",
+  "stance_reason": "そのスタンスの根拠を2〜3文・150字まで。理由は2つまで、1文に数字は3つまで",
   "turn_attack": "どうなったら攻めに転換できるかを1行で。具体的な数値の条件にする(例: 日経が25日線の66,000円を回復し、先物ギャップがプラスに戻れば)",
   "turn_defense": "どうなったら守りに回るべきかを1行で。具体的な数値の条件にする",
   "review": {{"prev_date": "前回の日付", "prev_stance": "前回のstance", "result": "前回の見立てが実際どうだったかを1〜2文で正直に検証。市場データの数字で答え合わせする。当たった・外れた・まだ判定できない、を率直に"}},
-  "today_watch": "今日どこを見るべきか(チェックポイント)を1〜2文。先物ベースの寄り付き想定・大型イベントの時刻・注目している数字を具体的に",
+  "today_watch": "今日どこを見るべきか(チェックポイント)を1〜2文。時刻・大型イベント・注目している数字を具体的に。今日いちばん気をつけたいことも、ここに一言で含める",
   "world_flow": [
     {{"theme": "大きな流れのタイトル(金利・地政学・為替など)", "body": "それが日本株にどう効きそうかを1〜2文で"}}
   ],
   "sectors": [
     {{"name": "セクター名（読み手向けの呼び名。複数業種をまとめてよい）", "bias": "up | down | watch", "match": ["採点用の業種名。上の『採点に使える業種名』から一字一句そのままコピーする。複数可。該当が無ければ空配列"], "reason": "理由を1文で"}}
   ],
-  "caution": "今日特に気をつけたいことを1〜2文で",
   "debate": {{
-    "bull": ["攻め派の根拠1(入力データの数字を引用・40字以内)", "根拠2", "根拠3"],
-    "bear": ["守り派の根拠1(同上)", "根拠2", "根拠3"],
+    "bull": ["攻め派の根拠1(入力データの数字を引用・40字以内)", "根拠2"],
+    "bear": ["守り派の根拠1(同上)", "根拠2"],
     "verdict": "機械の判定と、それを動かさなかった/1段下げた理由を1文で"
   }},
   "deep": {{"type": "history | world | why のどれか1つ", "q": "見出しの問い(30字以内・末尾は？か「か」)", "body": "4文だけ（事実→翻訳→なぜ→次に見る数字）・数字は5つまで・200〜300字"}}{schema_extra}
@@ -529,13 +536,15 @@ def validate_debate(data):
 BANNED_PATTERNS = [
     r"\d{4}\.T", r"（\d{4}）", r"\(\d{4}\)",  # 証券コード
     r"買うべき", r"売るべき", r"必ず上が", r"確実に上が",
+    r"目標株価", r"予想株価", r"予想銘柄",        # 個別の予想（2026-12-09・アーサーの予想は相場全体まで）
 ]
 
 
 def validate(data):
     if not isinstance(data, dict):
         return "dictでない"
-    for k in ("headline", "stance", "stance_reason", "world_flow", "sectors", "caution",
+    # caution は 2026-12-09 に today_watch へ吸収（長さを増やさないため）。古い回答にあっても通す
+    for k in ("headline", "stance", "stance_reason", "world_flow", "sectors",
               "today_watch", "turn_attack", "turn_defense"):
         if k not in data:
             return f"キー欠落: {k}"
@@ -561,6 +570,15 @@ def validate(data):
         if re.search(pat, blob):
             return f"禁止パターン検出: {pat}"
     err, warn = validate_debate(data)
+    if err:
+        return err
+    # ★2026-12-09★ 本体の語の検査（今までは新しい欄と deep だけで、本体は禁止語の一覧で見ていなかった）
+    try:
+        import ai_morning_extra
+        err = ai_morning_extra.body_words_err(data)
+    except ImportError as e:
+        err = None
+        print(f"警告: 本体の語の検査を読めず（通す）: {e}", file=sys.stderr)
     if err:
         return err
     if warn:
@@ -611,7 +629,8 @@ def check_extras(data, source, dst, today_s):
     try:
         import ai_morning_extra
     except Exception as e:
-        for k in ("scene", "changes", "one_line", "arthur_note", "week_question", "week_answer", "reader_vote"):
+        for k in ("today_call", "x_morning", "scene", "changes", "one_line", "arthur_note", "week_question",
+                  "week_answer", "call_note", "reader_vote"):
             data.pop(k, None)
         print(f"警告: ai_morning_extra を読めず新しい欄を外した: {e}", file=sys.stderr)
         return {}
@@ -908,6 +927,12 @@ def finalize(data, label, s3, machine, prev, dst, now):
     if fixed:
         print(f"補正: {fixed}", file=sys.stderr)
 
+    # アーサーの今日の予想と機械の構えが逆か（上方修正の禁止のあとの構えで見る）
+    tc = data.get("today_call")
+    if isinstance(tc, dict) and tc.get("side") in ("up", "down"):
+        ss = "up" if data.get("stance") in UP_ST else ("down" if data.get("stance") in DN_ST else None)
+        tc["vs_stance"] = bool(ss and ss != tc["side"])
+
     entry = {
         "date": date_str,
         "updated": now.isoformat(timespec="seconds"),
@@ -996,6 +1021,30 @@ def run_answer(dst, answer_path, label, inputs_path="inputs.txt"):
     finalize(data, label, s3, machine, prev, dst, now)
 
 
+def run_check(dst, answer_path, inputs_path="inputs.txt"):
+    """書き出さずに検査だけする（2026-12-09〜）。routine が push の前に自分の回答を確かめる用。
+    本体が落ちる（＝ingest で号ごと止まる）なら exit 2。新しい欄が外れるだけなら外れる欄と理由を出して exit 0"""
+    try:
+        data = _extract_json(Path(answer_path).read_text(encoding="utf-8-sig"))
+    except Exception as e:
+        print(f"回答不正: JSONとして読めない ({answer_path}): {e}")
+        sys.exit(2)
+    src = Path(inputs_path).read_text(encoding="utf-8") if inputs_path and Path(inputs_path).exists() else ""
+    if not isinstance(data, dict):
+        print("回答不正: dictでない")
+        sys.exit(2)
+    if check_deep(data, src):
+        print("外れる欄: deep")
+    dropped = check_extras(data, src, dst, datetime.now(JST).strftime("%Y-%m-%d"))
+    for k, why in (dropped or {}).items():
+        print(f"外れる欄: {k}（{why}）")
+    err = validate(data)
+    if err is not None:
+        print(f"回答不正（このままでは朝刊が出ない）: {err}")
+        sys.exit(2)
+    print("検査OK（本体は通る）" + ("" if dropped else "・新しい欄もすべて通る"))
+
+
 def run_api(dst):
     """従来モード: API(Anthropic / Gemini)を呼んで生成する"""
     label, call = pick_provider()
@@ -1049,11 +1098,14 @@ def main():
     ap.add_argument("--inputs", default="inputs.txt", help="--answer 時に deep の数字を突き合わせる入力データ")
     ap.add_argument("--answer", help="APIを呼ばず、このAI回答JSONを検証して書き出す")
     ap.add_argument("--model-label", default="", help=f"--answer 時の model 表記(既定: {ROUTINE_LABEL})")
+    ap.add_argument("--check", help="書き出さずに、このAI回答JSONを検査だけする（routine の push 前の確かめ用）")
     a = ap.parse_args()
 
     if a.prompt_out and a.answer:
         ap.error("--prompt-out と --answer は同時に指定できません")
-    if a.prompt_out:
+    if a.check:
+        run_check(a.dst, a.check, a.inputs)
+    elif a.prompt_out:
         run_prompt_out(a.dst, a.prompt_out, a.inputs_out)
     elif a.answer:
         run_answer(a.dst, a.answer, a.model_label.strip() or ROUTINE_LABEL, a.inputs)
