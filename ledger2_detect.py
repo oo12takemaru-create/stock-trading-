@@ -1015,7 +1015,9 @@ def detect_gauge(d, data):
 
 # シグナル台帳（docs/ledger）の判定を、判定元ごとの出来事として取り込む。
 # regime（温度計）と karauri_new（空売りの新規）は上の検出関数と重なるので取り込まない。
-SIGNAL_SOURCES = ("ai", "score3", "crash", "free_scanner", "tenbagger", "movers",
+# free_scanner（売買システムのシグナル）は取り込まない（2026-12-08）。data/ledger2 は公開リポジトリにあり、
+# 銘柄コードの一覧が残るため。本人方針（2026-12-05）「全件の銘柄は公開しない」。既にあった出来事と答えも外した。
+SIGNAL_SOURCES = ("ai", "score3", "crash", "tenbagger", "movers",
                   "treasure_quiet", "treasure_contra", "treasure_card")
 
 

@@ -46,6 +46,30 @@ class PublicLedger(unittest.TestCase):
         self.assertFalse(hasattr(L, "from_free_scanner"))
 
 
+class Ledger2NoFreeScanner(unittest.TestCase):
+    """出来事の台帳 v2（data/ledger2・公開リポジトリ）に売買システムのシグナルの銘柄を残さない（2026-12-08）"""
+
+    def test_detector_does_not_import_free_scanner(self):
+        import ledger2_detect as D
+        self.assertNotIn("free_scanner", D.SIGNAL_SOURCES)
+
+        class Data:
+            def ledger_rows(self, d):
+                return [{"source": "free_scanner", "code": "9999", "id": "x1", "time": "08:00"}]
+        self.assertEqual(D.detect_signal_ledger("2026-12-08", Data()), [])
+
+    def test_no_free_scanner_events_or_scores(self):
+        import gzip
+        base = ROOT / "data" / "ledger2"
+        files = [f for sub in ("events", "scores", "imported/events", "imported/scores")
+                 for f in sorted((base / sub).glob("*.jsonl*"))]
+        self.assertTrue(files)
+        for f in files:
+            text = gzip.decompress(f.read_bytes()).decode("utf-8") if f.suffix == ".gz" else f.read_text(encoding="utf-8")
+            self.assertNotIn("signal_free_scanner", text, f.name)
+            self.assertNotIn("free_scanner", text, f.name)
+
+
 class BrokenWindow(unittest.TestCase):
     def setUp(self):
         self.days = bdays(40)

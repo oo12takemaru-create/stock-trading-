@@ -103,7 +103,7 @@ HYPOTHESES = {
     "signal_ai":           (0, "AI朝刊の判定（サイトの判定。向きは決めない）"),
     "signal_score3":       (0, "3点スコアの判定（サイトの判定。向きは決めない）"),
     "signal_crash":        (-1, "暴落の判定のあとは日経平均が下がる"),
-    "signal_free_scanner": (+1, "無料スキャナーの検出銘柄は上がる"),
+    # signal_free_scanner（売買システムのシグナル）は data/ledger2 に取り込まなくなった（2026-12-08・非公開側へ）
     "signal_tenbagger":    (+1, "十倍株候補は上がる"),
     "signal_movers":       (0, "急騰・急落の一覧（向きの混ざった一覧なので向きは決めない）"),
     "signal_treasure_quiet":  (+1, "宝探し（静かな銘柄）は上がる"),
@@ -146,7 +146,7 @@ PHRASE = {
 }
 LABEL_FIX = {"earnings_revision_up": "業績見通しの上方修正", "earnings_revision_down": "業績見通しの下方修正",
              "signal_ai": "AI朝刊の判定", "signal_score3": "3点スコアの判定", "signal_crash": "暴落の判定",
-             "signal_free_scanner": "無料スキャナーの検出", "signal_tenbagger": "十倍株候補",
+             "signal_tenbagger": "十倍株候補",
              "signal_movers": "急騰・急落の一覧", "signal_treasure_quiet": "宝探し（静か）",
              "signal_treasure_contra": "宝探し（逆張り）", "signal_treasure_card": "宝探し（カード）"}
 
