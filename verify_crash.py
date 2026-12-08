@@ -17,9 +17,7 @@ gauge_fetch.py の5つの傾斜計を、同じ閾値・同じ判定式のまま�
   観測された分しか使わない。日次・月次はその日までに出ている分を使う。
 """
 import json
-import re
 import sys
-import urllib.request
 from pathlib import Path
 
 import pandas as pd
@@ -37,16 +35,13 @@ WARN_FLAGS = 3         # 警戒とみなす点灯数（本の「注意」以上�
 LOOKAHEAD = 120        # 空振りの判定に使う営業日数
 MARGIN_LAG = 75        # 四半期データの公表までの日数（その時点で見えていた分だけ使う）
 CUT = "2026-08-11"     # 傾斜計が入った日（コミット e5a63d56）
-UA = {"User-Agent": "Mozilla/5.0 (compatible; kaburadar.jp/1.0; +https://kaburadar.jp)"}
 
 
 def cape_series():
-    """CAPE（シラーPER）の月次履歴。live版は「今の値」だけを取るので、ここだけ取得先が違う"""
-    html = urllib.request.urlopen(urllib.request.Request(
-        "https://www.multpl.com/shiller-pe/table/by-month", headers=UA),
-        timeout=60).read().decode("utf-8", "replace")
-    rows = re.findall(r"<td[^>]*>\s*([A-Z][a-z]{2} \d{1,2}, \d{4})\s*</td>\s*<td[^>]*>[^0-9]*([0-9.]+)", html)
-    s = pd.Series({pd.Timestamp(d): float(v) for d, v in rows}).sort_index()
+    """CAPE（シラーPER）の月次履歴。live版（gauge_fetch.cape_history）と同じ取得の作り
+    （Shiller教授の ie_data.xls → 取れなければ multpl.com の月次表）。添字は月の初日"""
+    s, src, _errs = G.cape_history()
+    print(f"CAPE: {src} から {len(s)}か月分（{s.index[-1]:%Y-%m}まで）", file=sys.stderr)
     return s
 
 

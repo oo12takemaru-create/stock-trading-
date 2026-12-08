@@ -43,7 +43,8 @@ jobs:
           cache: pip
 
       - name: Install dependencies
-        run: pip install -q yfinance pandas numpy
+        # xlrd = CAPE の第1候補（Shiller教授の ie_data.xls）を読むため（2026-12-08）
+        run: pip install -q yfinance pandas numpy xlrd
 
       - name: Build gauge.json
         run: python gauge_fetch.py
