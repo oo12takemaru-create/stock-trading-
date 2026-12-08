@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-09",
+   "issue": 43,
+   "title": "FOMC前夜、前日終値60,012円が分かれ目",
+   "stance": "defense",
+   "machine": "defense",
+   "first": "今日は守りの構え。",
+   "watch": "9:00の寄りで前日終値の60,012円を保てるかが最初の分かれ目で、上なら米国株高の持ち越し、下ならFOMC前の手控えと読みます。",
+   "chars": 1658,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-08",
    "issue": 41,
    "title": "寄りは59,060円近辺、安く始まりそうな朝",
@@ -937,5 +957,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-08T06:20:57+09:00"
+ "updated": "2026-12-09T06:18:53+09:00"
 }
