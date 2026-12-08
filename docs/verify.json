@@ -1,0 +1,527 @@
+{
+ "updated": "2026-12-08T19:01:29+09:00",
+ "radar": {
+  "index": "1306.T（TOPIX連動ETF）",
+  "period": [
+   "2021-12-08",
+   "2026-12-08"
+  ],
+  "days": 1219,
+  "dropped_bars": [
+   "2026-03-30",
+   "2026-03-31"
+  ],
+  "cut": "2026-05-24",
+  "cut_commit": "c1656782（検証エンジン v2.8.0。本番は 2026-10-24 の 49e9c06f でこれに統一）",
+  "built": {
+   "all": {
+    "label": "全期間平均",
+    "n": 1085,
+    "r1": 0.0,
+    "r5": 0.32,
+    "r20": 1.48,
+    "r20_med": 1.72,
+    "up20": 66.9,
+    "dd20": -2.61,
+    "sankou": false
+   },
+   "rows": [
+    {
+     "label": "BULLISH",
+     "n": 437,
+     "r1": -0.02,
+     "r5": 0.27,
+     "r20": 1.69,
+     "r20_med": 2.02,
+     "up20": 71.2,
+     "dd20": -2.44,
+     "sankou": false
+    },
+    {
+     "label": "NEUTRAL",
+     "n": 311,
+     "r1": -0.0,
+     "r5": 0.23,
+     "r20": 1.21,
+     "r20_med": 1.03,
+     "up20": 62.1,
+     "dd20": -2.47,
+     "sankou": false
+    },
+    {
+     "label": "BEARISH",
+     "n": 333,
+     "r1": 0.04,
+     "r5": 0.45,
+     "r20": 1.35,
+     "r20_med": 1.92,
+     "up20": 65.5,
+     "dd20": -2.98,
+     "sankou": false
+    },
+    {
+     "label": "PANIC",
+     "n": 4,
+     "r1": -0.79,
+     "r5": 2.57,
+     "r20": 11.37,
+     "r20_med": 11.86,
+     "up20": 100.0,
+     "dd20": -2.42,
+     "sankou": true
+    }
+   ]
+  },
+  "tested": {
+   "all": {
+    "label": "全期間平均",
+    "n": 114,
+    "r1": -0.03,
+    "r5": 0.04,
+    "r20": -0.15,
+    "r20_med": 0.6,
+    "up20": 57.0,
+    "dd20": -3.2,
+    "sankou": false
+   },
+   "rows": [
+    {
+     "label": "BULLISH",
+     "n": 50,
+     "r1": -0.21,
+     "r5": -0.35,
+     "r20": -0.78,
+     "r20_med": -0.09,
+     "up20": 50.0,
+     "dd20": -3.55,
+     "sankou": false
+    },
+    {
+     "label": "NEUTRAL",
+     "n": 61,
+     "r1": 0.11,
+     "r5": 0.18,
+     "r20": 0.24,
+     "r20_med": 0.78,
+     "up20": 62.3,
+     "dd20": -2.9,
+     "sankou": false
+    },
+    {
+     "label": "BEARISH",
+     "n": 3,
+     "r1": 0.19,
+     "r5": 3.53,
+     "r20": 2.63,
+     "r20_med": 3.18,
+     "up20": 66.7,
+     "dd20": -3.33,
+     "sankou": true
+    }
+   ]
+  },
+  "whole": {
+   "all": {
+    "label": "全期間平均",
+    "n": 1199,
+    "r1": 0.0,
+    "r5": 0.29,
+    "r20": 1.33,
+    "r20_med": 1.48,
+    "up20": 66.0,
+    "dd20": -2.67,
+    "sankou": false
+   },
+   "rows": [
+    {
+     "label": "BULLISH",
+     "n": 487,
+     "r1": -0.04,
+     "r5": 0.2,
+     "r20": 1.44,
+     "r20_med": 1.72,
+     "up20": 69.0,
+     "dd20": -2.55,
+     "sankou": false
+    },
+    {
+     "label": "NEUTRAL",
+     "n": 372,
+     "r1": 0.01,
+     "r5": 0.22,
+     "r20": 1.05,
+     "r20_med": 0.86,
+     "up20": 62.1,
+     "dd20": -2.54,
+     "sankou": false
+    },
+    {
+     "label": "BEARISH",
+     "n": 336,
+     "r1": 0.05,
+     "r5": 0.48,
+     "r20": 1.36,
+     "r20_med": 1.93,
+     "up20": 65.5,
+     "dd20": -2.98,
+     "sankou": false
+    },
+    {
+     "label": "PANIC",
+     "n": 4,
+     "r1": -0.79,
+     "r5": 2.57,
+     "r20": 11.37,
+     "r20_med": 11.86,
+     "up20": 100.0,
+     "dd20": -2.42,
+     "sankou": true
+    }
+   ]
+  },
+  "worse": {
+   "label": "判定が悪化した日",
+   "n": 85,
+   "r1": -0.13,
+   "r5": 0.58,
+   "r20": 1.61,
+   "r20_med": 1.76,
+   "up20": 63.5,
+   "dd20": -2.63,
+   "sankou": false
+  },
+  "match": {
+   "same": 46,
+   "diff": 38,
+   "pct": 54.8,
+   "diff_rule": 37,
+   "diff_timing": 1,
+   "rows": [
+    {
+     "d": "2026-08-03",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-05",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-06",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-07",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-10",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-12",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-18",
+     "published": "NEUTRAL",
+     "replay": "BULLISH",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-19",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-20",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-21",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-24",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-25",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-26",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-27",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-28",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-08-31",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-01",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-02",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-03",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-04",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-07",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-08",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-11",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-14",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-15",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-16",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-17",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-18",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-24",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-09-29",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-15",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-16",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-19",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-20",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-21",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-22",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-10-23",
+     "published": "BULLISH",
+     "replay": "NEUTRAL",
+     "kind": "rule"
+    },
+    {
+     "d": "2026-11-20",
+     "published": "BEARISH",
+     "replay": "PANIC",
+     "kind": "timing"
+    }
+   ]
+  },
+  "rule_change": {
+   "d": "2026-10-24",
+   "commit": "49e9c06f",
+   "rule": "bt-2026-10-24",
+   "published_file": "radar_history_published_v1.json",
+   "days": 61,
+   "changed": 41,
+   "pairs": {
+    "BULLISH→NEUTRAL": 40,
+    "NEUTRAL→BULLISH": 1
+   }
+  }
+ },
+ "ai": {
+  "period": [
+   "2026-10-08",
+   "2026-12-08"
+  ],
+  "days": 40,
+  "cut": "2026-09-05",
+  "cut_commit": "5a4104d4",
+  "main": {
+   "label": "AI朝刊（公開値）",
+   "hit": 16,
+   "judged": 36,
+   "pct": 44.4,
+   "sankou": false
+  },
+  "comparisons": [
+   {
+    "label": "機械の3軸だけ（AIの修正前）",
+    "hit": 16,
+    "judged": 38,
+    "pct": 42.1,
+    "sankou": false
+   },
+   {
+    "label": "毎日「攻め」",
+    "hit": 19,
+    "judged": 40,
+    "pct": 47.5,
+    "sankou": false
+   },
+   {
+    "label": "前日と同じ判定",
+    "hit": 14,
+    "judged": 35,
+    "pct": 40.0,
+    "sankou": false
+   },
+   {
+    "label": "温度計の判定そのまま",
+    "hit": 11,
+    "judged": 32,
+    "pct": 34.4,
+    "sankou": false
+   }
+  ],
+  "beats_all": false,
+  "downgrades": {
+   "rows": [
+    {
+     "d": "2026-10-09",
+     "m": "lean_attack",
+     "a": "neutral",
+     "ret": -0.02,
+     "ok": true
+    },
+    {
+     "d": "2026-10-14",
+     "m": "lean_attack",
+     "a": "neutral",
+     "ret": -0.05,
+     "ok": true
+    },
+    {
+     "d": "2026-10-30",
+     "m": "lean_defense",
+     "a": "defense",
+     "ret": -2.12,
+     "ok": true
+    }
+   ],
+   "ok": 3,
+   "n": 3,
+   "pct": 100.0
+  }
+ },
+ "score3_backfill": {
+  "possible": false,
+  "reason": "3軸スコアの入力のうち、25日線より上の銘柄の比率・騰落レシオ・52週高値更新数（市場内部データ）と、信用買い残・大口の空売りの銘柄別残高に、過去5年ぶんの履歴が無い。いまある手持ちのデータでは当時のスコアを再現できないため、遡及検証はしない。",
+  "instead": "2026-10-10 から docs/score3_hist.json に毎日の判定を残している。件数がたまったら、公開後の実績として採点する。"
+ },
+ "crash": {
+  "status": "未実施",
+  "note": "傾斜計の遡及検証は未着手"
+ }
+}

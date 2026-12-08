@@ -1,0 +1,67 @@
+name: Delist Daily (上場廃止の予定)
+
+# 上場廃止の予定を毎営業日に取り直す（delist_daily.py → docs/delisted.json）。
+# サイトの「上場廃止の予定一覧」（kaburadar.jp/delist.html・gen_delist.py）が読む。
+# delisted.json は jukyu-events.yml（土曜・週1回）も書く。こちらは JPX の一覧と整理銘柄の指定日だけを足す小さな更新で、
+# 上場一覧から消えた銘柄の検出は jukyu-events.yml に任せる。他の系統と同じワークフローに入れない（道連れを作らない）。
+#
+# 平日 18:07 JST（= 09:07 UTC）。整理銘柄の指定は引け後の開示と同じ日の夕方に JPX に載ることが多い（時刻は未確認）。
+# サイトの作り直し（夜）より前に終わればよい。GitHub の schedule は遅れることがあるので、
+# 時刻どおりに起こしたくなったら cron-worker（cron-worker/src/index.js の PLAN）に足す（今回は足していない）。
+on:
+  schedule:
+    - cron: '7 9 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  # jukyu-events.yml と同じファイルを書くので同じ組にして、同時に走らせない
+  group: jukyu-events
+  cancel-in-progress: false
+
+jobs:
+  delist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する（heatmap.yml の注記参照）★
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      # jukyu_events.py を import する（パーサーを1つにするため）。あちらの先頭の import に numpy がある
+      - name: Install dependencies
+        run: pip install numpy
+
+      - name: Pull latest
+        run: git pull --rebase origin main
+
+      - name: Update delisted.json
+        run: python -X utf8 delist_daily.py
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/delisted.json   # docs/*.json は .gitignore 対象
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "🪦 上場廃止の予定を更新 ($(TZ=Asia/Tokyo date +%F))"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && { echo "✓ push 成功（試行${i}回目）"; exit 0; }
+            echo "push 失敗。${i}回目のリトライ待ち"
+            sleep $((i * 10))
+          done
+          echo "::error::push に5回失敗しました"
+          exit 1
