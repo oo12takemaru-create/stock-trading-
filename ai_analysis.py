@@ -422,6 +422,7 @@ PROMPT_TEMPLATE = """あなたは株レーダーのエコノミスト、アー�
 
 # 書き方の方針
 - stance_reason と各bodyでは、必ず入力データの**具体的な数字を引用**する
+- 過去の数え上げ（過去◯回・上昇◯%）を引くときは、**数えた条件を入力にあるとおりに書く**（例「SOXが3%以上下げた翌日、日経平均が上がったのは過去191回で19.4%」）。その日の値（-6.40% など）だけを書いて、その値ちょうどの日を数えたように読める書き方はしない
 - 3軸のうち、判定を主に決めた軸がどれかに触れる
 - 当サイト独自の素材を積極的に織り込む: 投機筋ポジションの偏り、海外投資家の売買転換、
   前営業日に出来高を伴って上げたセクター、先物ギャップ(today_watchで寄り付き想定として使う)
@@ -540,7 +541,29 @@ BANNED_PATTERNS = [
 ]
 
 
-def validate(data):
+def strict_body_words():
+    """本体の語の検査で号を止めるか（2026-12-09 統括: 当面は止めない＝記録だけ）。
+    環境変数 STRICT_BODY_WORDS=1 で止める（ingest では GitHub のリポジトリ変数 vars.STRICT_BODY_WORDS から渡す）"""
+    return os.environ.get("STRICT_BODY_WORDS", "0").strip() == "1"
+
+
+def note_body_words(err):
+    """本体の語の検査に落ちた語と欄を残す（止めないとき）。ログ・Actions の注記（::warning::）・ジョブの要約"""
+    msg = f"本体の語の検査（記録だけ・朝刊は出す）: {err}"
+    print(f"警告: {msg}", file=sys.stderr)
+    if os.environ.get("GITHUB_ACTIONS"):
+        print(f"::warning title=本体の語の検査::{err}")
+        p = os.environ.get("GITHUB_STEP_SUMMARY")
+        if p:
+            try:
+                with open(p, "a", encoding="utf-8") as f:
+                    f.write(f"- ⚠️ {msg}\n")
+            except OSError:
+                pass
+
+
+def validate(data, strict_body=None):
+    """strict_body: 本体の語の検査に落ちたら号を止めるか。None なら strict_body_words()（既定は止めない）"""
     if not isinstance(data, dict):
         return "dictでない"
     # caution は 2026-12-09 に today_watch へ吸収（長さを増やさないため）。古い回答にあっても通す
@@ -580,7 +603,9 @@ def validate(data):
         err = None
         print(f"警告: 本体の語の検査を読めず（通す）: {e}", file=sys.stderr)
     if err:
-        return err
+        if strict_body if strict_body is not None else strict_body_words():
+            return err
+        note_body_words(err)     # 2026-12-09 統括: 当面は止めない（直近16号のうち5号が落ちるため）。落ちた語と欄は記録する
     if warn:
         print(f"警告: {warn}", file=sys.stderr)
     return None
@@ -1038,9 +1063,13 @@ def run_check(dst, answer_path, inputs_path="inputs.txt"):
     dropped = check_extras(data, src, dst, datetime.now(JST).strftime("%Y-%m-%d"))
     for k, why in (dropped or {}).items():
         print(f"外れる欄: {k}（{why}）")
-    err = validate(data)
+    # --check は本体の語も厳しく見る（落ちたら 2）。ingest は既定で止めない（STRICT_BODY_WORDS）
+    import copy
+    hard = validate(copy.deepcopy(data), strict_body=False)
+    err = hard or validate(data, strict_body=True)
     if err is not None:
-        print(f"回答不正（このままでは朝刊が出ない）: {err}")
+        why = "このままでは朝刊が出ない" if hard else "本体の語。ingest では今は記録だけで朝刊は出るが、直してから push する"
+        print(f"回答不正（{why}）: {err}")
         sys.exit(2)
     print("検査OK（本体は通る）" + ("" if dropped else "・新しい欄もすべて通る"))
 

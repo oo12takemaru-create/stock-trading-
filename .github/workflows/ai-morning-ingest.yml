@@ -93,6 +93,8 @@ jobs:
       - name: Ingest AI answer
         env:
           MODEL_LABEL: ${{ steps.take.outputs.model_label }}
+          # 本体の語の検査で号を止めるか（2026-12-09 統括: 当面は止めない＝記録だけ。リポジトリ変数 STRICT_BODY_WORDS=1 で止める）
+          STRICT_BODY_WORDS: ${{ vars.STRICT_BODY_WORDS || '0' }}
         run: |
           set +e
           python -X utf8 ai_analysis.py --answer ai_answer.json --model-label "$MODEL_LABEL" docs/ai_analysis.json

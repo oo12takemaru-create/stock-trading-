@@ -176,11 +176,26 @@ for k, v, want in [("headline", "上げが過熱した朝", "過熱"), ("stance_
                    ("headline", "評論家の山田氏が言うには上", "人")]:
     b = json.loads(json.dumps(BASE))
     b[k] = v
-    e = ai_analysis.validate(b)
-    ok(e is not None and want in e, f"本体の {k} に「{want}」→ 号ごと落ちる {e}")
+    e = ai_analysis.validate(b, strict_body=True)
+    ok(e is not None and want in e, f"本体の {k} に「{want}」→ 厳しくすると号ごと落ちる {e}")
+    # 2026-12-09 統括: 当面は止めない（既定）。落ちた語は記録だけで朝刊は出す
+    b = json.loads(json.dumps(BASE))
+    b[k] = v
+    ok(ai_analysis.validate(b) is None, f"本体の {k} に「{want}」→ 既定（STRICT_BODY_WORDS なし）では止めない")
+import os  # noqa: E402
+os.environ["STRICT_BODY_WORDS"] = "1"
+b = json.loads(json.dumps(BASE))
+b["headline"] = "上げが過熱した朝"
+ok("過熱" in (ai_analysis.validate(b) or ""), "STRICT_BODY_WORDS=1 なら本体の語で号ごと止める")
+del os.environ["STRICT_BODY_WORDS"]
 b = json.loads(json.dumps(BASE))
 b["headline"] = "目標株価の話"
-ok("目標株価" in (ai_analysis.validate(b) or ""), "目標株価は号ごと落ちる")
+ok("目標株価" in (ai_analysis.validate(b) or ""), "目標株価は（既定でも）号ごと落ちる")
+# アーサーの新しい欄は今までどおり厳しい: 落ちたらその欄だけ外し、本体は出す
+b = json.loads(json.dumps(BASE))
+b["one_line"] = "上げが過熱した朝"
+dr = X.check_extras(b, "日経平均: 59,623.36 (前日比 -0.54%)\n", str(Path(tempfile.mkdtemp()) / "none.json"), "2026-12-08")
+ok("one_line" in dr and "one_line" not in b and ai_analysis.validate(b) is None, f"新しい欄に禁止語 → その欄だけ外して本体は出す {dr}")
 
 # ── 6. 構えと逆の印・プロンプト ──
 # finalize のうちネットを使う所（スコアボード・号数・今日の記録）は止める
