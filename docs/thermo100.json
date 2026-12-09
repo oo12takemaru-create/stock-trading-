@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-10T01:05:23+09:00",
+ "updated": "2026-12-10T04:41:05+09:00",
  "trade_date": "2026-12-09",
  "value": 22,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 31.2,
- "overall_position": 20.2,
+ "position_in_band": 27.5,
+ "overall_position": 18.7,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -80,8 +80,8 @@
    "label": "S&P500と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -1.43,
-   "pos": 14.0,
+   "raw": -2.08,
+   "pos": 12.7,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 21.09,
-   "pos": 27.0,
+   "raw": 22.7,
+   "pos": 20.5,
    "weight": 0.2
   }
  ],
@@ -367,13 +367,13 @@
       "n": 751,
       "avg": 0.49,
       "med": 0.61,
-      "up_pct": 63.1
+      "up_pct": 63.2
      },
      "r20": {
       "n": 737,
       "avg": 1.63,
       "med": 1.93,
-      "up_pct": 68.7
+      "up_pct": 68.5
      },
      "sankou": false
     }
@@ -412,7 +412,7 @@
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.0
+      "up_pct": 62.1
      },
      "sankou": false
     }
@@ -445,7 +445,7 @@
       "n": 918,
       "avg": 0.04,
       "med": 0.05,
-      "up_pct": 50.8
+      "up_pct": 51.0
      },
      "r20": {
       "n": 918,
@@ -484,7 +484,7 @@
       "n": 2433,
       "avg": 0.2,
       "med": 0.25,
-      "up_pct": 55.5
+      "up_pct": 55.7
      },
      "r20": {
       "n": 2418,
