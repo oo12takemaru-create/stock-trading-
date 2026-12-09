@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-10",
+   "issue": 44,
+   "title": "半導体高で60,265円近辺の寄り、保てるか",
+   "stance": "defense",
+   "machine": "defense",
+   "first": "構えは今日も守り。",
+   "watch": "9:00の寄りは60,265円近辺の想定で、上げ幅を保てば米半導体高の持ち越し、縮めば明日のメジャーSQ前の手控えと読みます。",
+   "chars": 1681,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-09",
    "issue": 43,
    "title": "FOMC前夜、前日終値60,012円が分かれ目",
@@ -957,5 +977,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-09T06:18:53+09:00"
+ "updated": "2026-12-10T06:18:41+09:00"
 }
