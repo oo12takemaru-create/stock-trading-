@@ -609,7 +609,7 @@ def run_digest(trades_path="trades.json", stops_path="stops.json",
     if not balance_linked:
         # ★縮退を必ず印字する★（§23-11）。保有ポジションも読めていないので、
         # 逆指値の一覧が空になる。「今日は保有なし」と区別がつかないため明示する。
-        log(f"⚠ 縮退: 残高・保有に連動できていません。初期資金 ¥{capital:,.0f} で計算します")
+        log("⚠ 縮退: 残高・保有に連動できていません。初期資金で計算します")
 
     # 地合い(前日終値ベース)。gdは後段のPHYSICS計器盤でも使う
     regime, vix_now = "UNKNOWN", None
@@ -1127,10 +1127,10 @@ def main():
     if args.capital_from_trades:
         capital, balance_linked = capital_from_trades(args.capital, args.trades_json)
         if balance_linked:
-            log(f"💰 残高連動資金: ¥{capital:,.0f}(初期¥{args.capital:,.0f}+確定損益)")
+            log("💰 残高連動資金で計算します(初期資金+確定損益・金額はログに出さない)")
         else:
             # ★縮退を必ず印字する★（free_scanner.json の stale と同じ扱い）
-            log(f"⚠ 縮退: 残高に連動できていません。初期資金 ¥{capital:,.0f} で計算します。"
+            log(f"⚠ 縮退: 残高に連動できていません。初期資金で計算します。"
                 f"シグナルの足切り(shares>=100)がこの資金で決まるため、"
                 f"本来より少なく出ている可能性があります")
 

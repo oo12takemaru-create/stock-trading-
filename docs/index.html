@@ -564,7 +564,7 @@ body{
   <div class="section" id="section-watch">
     <div class="card-title">🚀 今日の狙い(ブレイク監視リスト)</div>
     <div style="font-size:12px;color:#7d8590;margin-bottom:10px;line-height:1.6;">
-      20日高値の<strong>直下</strong>にいる上昇トレンド銘柄=「ブレイクしたら買い」の候補です。<br>
+      直近高値の<strong>直下</strong>にいる上昇トレンド銘柄=「ブレイクしたら買い」の候補です。<br>
       寄り前に SBI で <strong>①逆指値買い + ②損切り</strong> を IFDOCO で仕込めば、日中の張り付き不要。<br>
       <span style="color:#6e7681;">※平日朝のダイジェスト(8:05)が自動更新。資金1%で100株買える銘柄のみ表示。</span>
     </div>
@@ -784,7 +784,7 @@ body{
         SBI証券のCSVを自動判別して取り込みます:<br>
         ・<strong>「実現損益詳細」</strong>→ 過去トレード(クローズ済)を一括登録<br>
         ・<strong>「保有証券一覧」</strong>→ 現在の保有を<strong>OPENポジション</strong>として登録<br>
-        ※ 重複(同じ銘柄/約定)は自動スキップ。保有の損切り/目標は仮値(取得−5%/+10%)で登録され、後から編集できます。
+        ※ 重複(同じ銘柄/約定)は自動スキップ。保有の損切り/目標は仮値(取得価格から決まった幅)で登録され、後から編集できます。
       </p>
       <div class="action-buttons">
         <button class="btn btn-primary" onclick="document.getElementById('sbi-csv-input').click()" style="background:#d29922;">
@@ -887,7 +887,7 @@ body{
         <p style="margin-bottom: 16px;">🌙 夕 18:00 JST(月〜金)</p>
 
         <p style="margin-bottom: 12px;"><strong>🎯 シグナルの読み方</strong></p>
-        <p style="margin-bottom: 4px;"><span style="color:#58a6ff">青枠</span>: MOMENTUM(20日高値ブレイク順張り)</p>
+        <p style="margin-bottom: 4px;"><span style="color:#58a6ff">青枠</span>: MOMENTUM(高値ブレイク順張り)</p>
         <p style="margin-bottom: 4px;"><span style="color:#d2a8ff">紫枠</span>: BNF-LITE(乖離率逆張り)</p>
         <p style="margin-bottom: 16px;"><span style="color:#56d364">緑枠</span>: MINERVINI(成長株ブレイク)</p>
 
@@ -916,7 +916,7 @@ body{
         <p style="margin-bottom:8px;"><strong>⚠️ MOMENTUMの注意</strong></p>
         <p style="margin-bottom:4px;">✅ <span style="color:#56d364">朝スキャン</span>=寄付き前の逆指値で発注 → OK</p>
         <p style="margin-bottom:4px;">⚠️ <span style="color:#f0883e">昼/夕スキャン</span>=既に価格が動いた後 → <strong>翌朝発注候補</strong>として保留</p>
-        <p style="margin-bottom:12px;color:#7d8590;font-size:11px;">理由: MOMENTUMは20日高値ブレイク。日中に出たシグナルはヒゲ天買いリスクが高い</p>
+        <p style="margin-bottom:12px;color:#7d8590;font-size:11px;">理由: MOMENTUMは高値ブレイク。日中に出たシグナルはヒゲ天買いリスクが高い</p>
 
         <p style="margin-bottom:8px;"><strong>🎯 サラリーマン運用の原則</strong></p>
         <p style="margin-bottom:4px;">❌ 昼休みに成行注文しない(感情的判断になる)</p>
@@ -1106,7 +1106,7 @@ body{
       <div class="form-group">
         <label>決済理由</label>
         <select id="x-reason">
-          <option value="+10%利確">+10%利確</option>
+          <option value="利確">利確</option>
           <option value="損切り">損切り</option>
           <option value="保有期限">保有期限</option>
           <option value="25日MA戻り">25日MA戻り</option>
@@ -2535,7 +2535,7 @@ function openExitModal(id) {
 
   document.getElementById('x-date').value = new Date().toISOString().slice(0, 10);
   document.getElementById('x-price').value = '';
-  document.getElementById('x-reason').value = '+10%利確';
+  document.getElementById('x-reason').value = '利確';
   document.getElementById('x-notes').value = '';
   document.getElementById('exit-preview').style.display = 'none';
 
@@ -3026,7 +3026,7 @@ async function importSBICSV(event) {
           exit_date: '', exit_price: 0, exit_reason: '',
           pnl: 0, pnl_pct: 0, holding_days: 0, status: 'OPEN',
           import_price: h.current_price || 0,
-          notes: `SBI保有CSVから取込(${todayH})。損切り/目標は仮値(取得−5%/+10%)。要編集`,
+          notes: `SBI保有CSVから取込(${todayH})。損切り/目標は仮値(取得価格から決まった幅)。要編集`,
           entry_regime: 'UNKNOWN', entry_vix: null, entry_n225: null,
           created_at: new Date().toISOString(),
         });
@@ -3037,7 +3037,7 @@ async function importSBICSV(event) {
       resultEl.innerHTML = `
         ✅ <strong>保有ポジションを取込みました</strong><br>
         新規追加: <strong>${addedH}件</strong> / 既存スキップ: ${skippedH}件 / 検出: ${holdings.length}件<br>
-        <span style="font-size:11px;color:#7d8590;">※ OPENポジションとして登録。損切り/目標は仮値(取得−5%/+10%)です。各カードで編集できます。</span>`;
+        <span style="font-size:11px;color:#7d8590;">※ OPENポジションとして登録。損切り/目標は仮値(取得価格から決まった幅)です。各カードで編集できます。</span>`;
       event.target.value = '';
       return;
     }
@@ -3759,21 +3759,21 @@ function getSignalReason(s) {
     return `
       <div style="background:#0d1117;padding:10px;border-radius:6px;margin-top:10px;font-size:12px;line-height:1.6;">
         <strong style="color:#58a6ff;">📊 シグナル根拠</strong><br>
-        ✓ 20日高値ブレイクアウト<br>
-        ✓ 出来高 20日平均の1.5倍以上<br>
-        ✓ 200日MA・50日MA を上回る強気銘柄<br>
+        ✓ 直近高値のブレイクアウト<br>
+        ✓ 出来高が平常より増加<br>
+        ✓ 長期・中期の移動平均を上回る強気銘柄<br>
         ✓ 環境: ${regimeJa(s.regime)}<br>
-        <span style="color:#7d8590;">バックテスト勝率 62% / 平均利益 +10%</span>
+        <span style="color:#7d8590;">バックテスト勝率 62%</span>
       </div>`;
   } else if (strategy === 'BNF-LITE') {
     return `
       <div style="background:#0d1117;padding:10px;border-radius:6px;margin-top:10px;font-size:12px;line-height:1.6;">
         <strong style="color:#d2a8ff;">📊 シグナル根拠(BNF逆張り)</strong><br>
-        ✓ 25日移動平均線から大きく下方乖離<br>
-        ✓ ボリンジャーバンド -1.5σ 以下<br>
+        ✓ 移動平均線から大きく下方乖離<br>
+        ✓ ボリンジャーバンドの下側に到達<br>
         ✓ 出来高セリングクライマックス<br>
         ✓ 環境: ${regimeJa(s.regime)}<br>
-        <span style="color:#7d8590;">バックテスト勝率 53% / 平均利益 +8%</span>
+        <span style="color:#7d8590;">バックテスト勝率 53%</span>
       </div>`;
   } else if (strategy === 'MINERVINI') {
     return `
@@ -3783,7 +3783,7 @@ function getSignalReason(s) {
         ✓ VCP(ボラティリティ収縮)パターン<br>
         ✓ ピボット価格をブレイクアウト<br>
         ✓ 環境: ${regimeJa(s.regime)}<br>
-        <span style="color:#7d8590;">バックテスト勝率 56% / 平均利益 +15% / 保有最大90日</span>
+        <span style="color:#7d8590;">バックテスト勝率 56%</span>
       </div>`;
   }
   return '';
@@ -4167,7 +4167,7 @@ function renderPositionMeters() {
   const warnEl = document.getElementById('streak-warn');
   if (warnEl) {
     warnEl.innerHTML = streak >= 3
-      ? `⚠️ ${streak}連敗中。BNFは5連敗で3日停止ルール。ロット縮小も検討を。`
+      ? `⚠️ ${streak}連敗中。BNFには連敗が続いたら新規を一時止めるルールがあります。ロット縮小も検討を。`
       : '';
   }
 }
@@ -4462,7 +4462,7 @@ function renderWatchlist() {
       + ` / 更新: ${up} / ${items.length}件`;
   }
   if (!items.length) {
-    el.innerHTML = '<div class="no-signal-card"><div>20日高値の直下にいる銘柄なし(今日は様子見)</div></div>';
+    el.innerHTML = '<div class="no-signal-card"><div>直近高値の直下にいる銘柄なし(今日は様子見)</div></div>';
     return;
   }
   el.innerHTML = items.map(w => {
