@@ -1,0 +1,109 @@
+name: AI Next Ingest (news routine → docs/ai_next)
+
+# 2026-12-01〜 AI朝刊の新しい形（試し）の段2「今朝の3つ」の「何があったか」を取り込む。
+#   ニュースを書くのは、いまの朝刊とは別の routine（6:25 JST・WebSearch あり）。
+#   その routine は ai-prompt/日付 ではなく ai-next-prompt/日付（prep が置く next_stats.json・NEXT_PROMPT.txt）を読み、
+#   ai_next_answer.json だけを ai-next/日付 に push する。この push をきっかけに、ここで取り込む。
+#
+#   - next_stats.json は routine のブランチではなく ai-next-prompt/日付 の方を使う（数字は prep の値だけ。routine の数字は通さない）
+#   - 検査は ai_next.py（merge_answer）: 3つまで・番号・https の出どころ（禁止のドメインは落とす・開けるかを HEAD/GET で確かめる）・
+#     使わない言葉・言い切り・銘柄コード・月日時のほかの数字・1行の長さ。落ちた行は捨て、その朝は「何倍動いたか」だけの版のまま出る
+#   - 書くのは docs/ai_next.json・docs/ai_next/日付.json・docs/ai_next/index.json・docs/ai_next_log.json だけ。
+#     いまの朝刊（ai_analysis.json・ai-morning-ingest.yml）とは別の concurrency で、互いに待たない
+#   - ai-next/日付 は消さない（routine の重複防止に使う）。7日より古いものは prep が消す
+#   新しい cron は無い（push と手動だけ）。
+#
+# ■ 2026-12-01 朝: routine の push で、ここが1回も起動しなかった
+#   GitHub は「push されたコミットの木にある workflow の定義」で起動を決める。12/1 の routine は、workflow の
+#   ファイルを含まない親なしのコミット（ai-next-prompt/日付）の上に答えを積んだので、起動しなかった（統括が手で動かして成功）。
+#   直し（2つ重ね。二重に走っても同じ結果: ai_next.py が answer_sha で「同じ答えは取り込み済み」と書き直さない）:
+#   (a) routine の指示文 v2: 答えを origin/main の上に積んで push する（いまの朝刊の routine と同じ形。
+#       いまの朝刊は ai-prompt/日付＝main＋3ファイルの上に積んで ai-morning/日付 に push し、毎朝その push で ingest が起動している）
+#   (b) 拾い直し: pipeline-morning.yml（7:00 JST・Cloudflare の Worker から workflow_dispatch）の別の job が、
+#       今日の ai-next/日付 があれば、ここを workflow_dispatch（branch つき）で起こす。GITHUB_TOKEN の workflow_dispatch は起動する
+#       （GitHub の決まりで、GITHUB_TOKEN のイベントのうち workflow_dispatch・repository_dispatch だけは新しい実行を作る）
+on:
+  push:
+    branches: ['ai-next/**']
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: '取り込むブランチ名（例: ai-next/2026-12-01）'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-next-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    if: github.event_name == 'workflow_dispatch' || github.event.deleted != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+
+    steps:
+      - name: Resolve branch
+        id: br
+        env:
+          INPUT_BRANCH: ${{ github.event.inputs.branch }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then BR="$INPUT_BRANCH"; else BR="$REF_NAME"; fi
+          if ! printf '%s' "$BR" | grep -Eq '^ai-next/[0-9]{4}-[0-9]{2}-[0-9]{2}$'; then
+            echo "::error::ブランチ名が規則(ai-next/YYYY-MM-DD)に合いません: $BR"; exit 1
+          fi
+          echo "branch=$BR" >> "$GITHUB_OUTPUT"
+          echo "date=${BR#ai-next/}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout main (docs/ai_next だけ)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+          fetch-depth: 1
+          sparse-checkout: |
+            docs/ai_next
+            tests
+            .github
+          sparse-checkout-cone-mode: true
+
+      - name: Take the answer and the stats
+        env:
+          BR: ${{ steps.br.outputs.branch }}
+          D: ${{ steps.br.outputs.date }}
+        run: |
+          git fetch --no-tags --depth 1 origin "+refs/heads/$BR:refs/remotes/origin/$BR" "+refs/heads/ai-next-prompt/$D:refs/remotes/origin/ai-next-prompt/$D"
+          git show "origin/$BR:ai_next_answer.json" > ai_next_answer.json
+          git show "origin/ai-next-prompt/$D:next_stats.json" > next_stats.json
+          echo "answer $(wc -c < ai_next_answer.json) bytes / stats $(wc -c < next_stats.json) bytes"
+          head -c 1500 ai_next_answer.json; echo
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Test
+        run: python -X utf8 tests/test_ai_next.py
+
+      - name: Build with the answer (check and merge)
+        run: python -X utf8 ai_next.py build next_stats.json --answer ai_next_answer.json --check-urls --docs docs
+
+      - name: Commit docs/ai_next
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/ai_next.json docs/ai_next docs/ai_next_log.json
+          if git diff --staged --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "🗞 AI朝刊の新しい形（試し）に今朝の3つを取り込み ($D)"
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then exit 0; fi
+            sleep 5
+          done
+          echo "::error::main に入れられなかった"; exit 1
+        env:
+          D: ${{ steps.br.outputs.date }}

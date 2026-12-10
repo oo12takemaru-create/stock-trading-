@@ -1,0 +1,59 @@
+{
+ "updated": "2026-12-10T16:31:50+09:00",
+ "week": "2026年12月第1週 2026/12 week1 ( 11/30 - 12/4 )",
+ "market": "東証プライム(金額・委託と自己の合計)",
+ "unit": "億円",
+ "source": "JPX 投資部門別売買状況(週間)",
+ "source_file": "https://www.jpx.co.jp/markets/statistics-equities/investor-type/t13vrt000002r8cv-att/stock_1_w_20261130_20261204.xlsx",
+ "sheet": "TSE Prime",
+ "items": [
+  {
+   "key": "foreigners",
+   "label": "海外投資家",
+   "sell_oku": 342194,
+   "buy_oku": 336462,
+   "net_oku": -5732,
+   "prev_net_oku": -4215
+  },
+  {
+   "key": "individuals",
+   "label": "個人投資家",
+   "sell_oku": 118459,
+   "buy_oku": 115733,
+   "net_oku": -2726,
+   "prev_net_oku": -4997
+  },
+  {
+   "key": "trust_banks",
+   "label": "信託銀行（年金など）",
+   "sell_oku": 12208,
+   "buy_oku": 16996,
+   "net_oku": 4788,
+   "prev_net_oku": 5485
+  },
+  {
+   "key": "inv_trusts",
+   "label": "投資信託",
+   "sell_oku": 8643,
+   "buy_oku": 15722,
+   "net_oku": 7079,
+   "prev_net_oku": -62
+  },
+  {
+   "key": "business",
+   "label": "事業法人（自社株買いなど）",
+   "sell_oku": 4353,
+   "buy_oku": 6783,
+   "net_oku": 2430,
+   "prev_net_oku": 2809
+  },
+  {
+   "key": "proprietary",
+   "label": "証券自己（プロップ）",
+   "sell_oku": 57271,
+   "buy_oku": 53959,
+   "net_oku": -3312,
+   "prev_net_oku": 1594
+  }
+ ]
+}

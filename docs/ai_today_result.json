@@ -1,0 +1,57 @@
+{
+ "date": "2026-12-10",
+ "updated": "2026-12-10T16:02:54+09:00",
+ "issue": 44,
+ "headline": "半導体高で60,265円近辺の寄り、保てるか",
+ "stance": "defense",
+ "stance_jp": "守り",
+ "machine_stance": "defense",
+ "n225_prev_close": 59354.99,
+ "n225_close": 59814.04,
+ "n225_ret": 0.77,
+ "hit": false,
+ "result_jp": "外れ",
+ "machine_hit": false,
+ "month": {
+  "month": "2026-12",
+  "win": 3,
+  "lose": 5,
+  "neutral": 0
+ },
+ "total": {
+  "win": 31,
+  "lose": 31
+ },
+ "streak": -1,
+ "streak_jp": "1連敗",
+ "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
+ "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
+ "call": {
+  "side": "up",
+  "side_jp": "上",
+  "line": 59354.99,
+  "hit": true,
+  "result_jp": "当たり",
+  "vs_stance": true,
+  "vs_futures": false,
+  "fut_side": "up",
+  "fut_hit": true,
+  "month": {
+   "win": 1,
+   "lose": 1
+  },
+  "total": {
+   "win": 1,
+   "lose": 1
+  },
+  "fut_month": {
+   "win": 2,
+   "lose": 0
+  },
+  "fut_total": {
+   "win": 2,
+   "lose": 0
+  },
+  "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
+ }
+}
