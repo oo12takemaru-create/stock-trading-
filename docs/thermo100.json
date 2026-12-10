@@ -1,39 +1,39 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-10T10:03:35+09:00",
+ "updated": "2026-12-10T12:04:11+09:00",
  "trade_date": "2026-12-10",
- "value": 24,
+ "value": 21,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 39.1,
- "overall_position": 23.8,
+ "position_in_band": 23.7,
+ "overall_position": 17.3,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
   "yesterday": {
-   "d": "2026-12-08",
-   "value": 25,
+   "d": "2026-12-09",
+   "value": 23,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -1
+   "diff": -2
   },
   "week": {
-   "d": "2026-12-02",
+   "d": "2026-12-03",
+   "value": 24,
+   "regime": "BEARISH",
+   "regime_jp": "弱気",
+   "diff": -3
+  },
+  "month": {
+   "d": "2026-11-11",
    "value": 22,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 2
-  },
-  "month": {
-   "d": "2026-11-10",
-   "value": 20,
-   "regime": "BEARISH",
-   "regime_jp": "弱気",
-   "diff": 4
+   "diff": -1
   }
  },
  "year": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -3.95,
-   "pos": 10.4,
+   "raw": -4.69,
+   "pos": 8.3,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -4.31,
-   "pos": 8.8,
+   "raw": -4.82,
+   "pos": 7.1,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": 2.24,
-   "pos": 58.0,
+   "raw": -1.36,
+   "pos": 29.3,
    "weight": 0.2
   },
   {
@@ -131,8 +131,8 @@
   "update": "温度は毎営業日の夜（大引け後）に暫定の値を出し、翌朝8時ごろに米国のその日の終値を入れて計算し直して確定する（夜の値は米国が前日の終値まで）。"
  },
  "celsius": {
-  "value": -1,
-  "label": "−1℃",
+  "value": -3,
+  "label": "−3℃",
   "scale": {
    "min": -20,
    "max": 60
@@ -143,25 +143,25 @@
   },
   "compare": {
    "yesterday": {
-    "d": "2026-12-08",
-    "value": 0,
-    "label": "0℃",
+    "d": "2026-12-09",
+    "value": -2,
+    "label": "−2℃",
     "regime_jp": "弱気",
     "diff": -1
    },
    "week": {
-    "d": "2026-12-02",
+    "d": "2026-12-03",
+    "value": -1,
+    "label": "−1℃",
+    "regime_jp": "弱気",
+    "diff": -2
+   },
+   "month": {
+    "d": "2026-11-11",
     "value": -2,
     "label": "−2℃",
     "regime_jp": "弱気",
-    "diff": 1
-   },
-   "month": {
-    "d": "2026-11-10",
-    "value": -4,
-    "label": "−4℃",
-    "regime_jp": "弱気",
-    "diff": 3
+    "diff": -1
    }
   },
   "year": {
@@ -211,7 +211,7 @@
   "definition": "0〜100 の位置を −20℃〜60℃ に読み替えたもの（℃ = 値 × 0.8 − 20 を四捨五入）。帯は 総崩れ −20〜−9℃・弱気 −8〜11℃・中立 12〜27℃・強気 28〜60℃。"
  },
  "history_file": "thermo100_hist.json",
- "history_days": 2440,
+ "history_days": 2441,
  "stats": {
   "period": [
    "2016-12-12",
@@ -250,7 +250,7 @@
       "n": 302,
       "avg": 0.56,
       "med": 0.82,
-      "up_pct": 66.2
+      "up_pct": 65.9
      },
      "r20": {
       "n": 290,
@@ -295,7 +295,7 @@
       "n": 459,
       "avg": 0.72,
       "med": 1.25,
-      "up_pct": 67.3
+      "up_pct": 67.5
      },
      "sankou": false
     }
@@ -344,36 +344,36 @@
     "label": "弱気の帯（15〜39）",
     "label_c": "弱気の帯（−8℃〜11℃）",
     "n225": {
-     "n_days": 758,
+     "n_days": 759,
      "episodes": 78,
      "r5": {
-      "n": 753,
+      "n": 754,
       "avg": 0.52,
       "med": 0.7,
       "up_pct": 62.5
      },
      "r20": {
-      "n": 739,
-      "avg": 1.9,
+      "n": 740,
+      "avg": 1.89,
       "med": 2.08,
-      "up_pct": 67.9
+      "up_pct": 67.8
      },
      "sankou": false
     },
     "etf1306": {
-     "n_days": 758,
+     "n_days": 759,
      "episodes": 78,
      "r5": {
       "n": 753,
       "avg": 0.49,
       "med": 0.6,
-      "up_pct": 63.5
+      "up_pct": 63.2
      },
      "r20": {
       "n": 739,
       "avg": 1.62,
       "med": 1.92,
-      "up_pct": 68.2
+      "up_pct": 68.3
      },
      "sankou": false
     }
@@ -445,13 +445,13 @@
       "n": 917,
       "avg": 0.03,
       "med": 0.04,
-      "up_pct": 50.7
+      "up_pct": 51.0
      },
      "r20": {
       "n": 917,
       "avg": 0.51,
       "med": 0.91,
-      "up_pct": 60.2
+      "up_pct": 60.4
      },
      "sankou": false
     }
@@ -461,36 +461,36 @@
     "label": "全期間",
     "label_c": "全期間",
     "n225": {
-     "n_days": 2440,
+     "n_days": 2441,
      "episodes": 1,
      "r5": {
-      "n": 2435,
+      "n": 2436,
       "avg": 0.23,
       "med": 0.25,
       "up_pct": 55.4
      },
      "r20": {
-      "n": 2420,
-      "avg": 1.04,
-      "med": 1.08,
+      "n": 2421,
+      "avg": 1.03,
+      "med": 1.07,
       "up_pct": 59.5
      },
      "sankou": false
     },
     "etf1306": {
-     "n_days": 2440,
+     "n_days": 2441,
      "episodes": 1,
      "r5": {
       "n": 2434,
       "avg": 0.2,
       "med": 0.25,
-      "up_pct": 55.6
+      "up_pct": 55.7
      },
      "r20": {
       "n": 2419,
       "avg": 0.99,
       "med": 1.19,
-      "up_pct": 63.6
+      "up_pct": 63.7
      },
      "sankou": false
     }
@@ -596,16 +596,16 @@
     "label": "弱気の帯（15〜39）",
     "label_c": "弱気の帯（−8℃〜11℃）",
     "n225": {
-     "n_days": 4320,
+     "n_days": 4321,
      "episodes": 227,
      "r5": {
-      "n": 4315,
+      "n": 4316,
       "avg": -0.0,
       "med": 0.08,
       "up_pct": 51.0
      },
      "r20": {
-      "n": 4301,
+      "n": 4302,
       "avg": 0.08,
       "med": 0.28,
       "up_pct": 51.9
@@ -639,8 +639,8 @@
       "up_pct": 55.6
      },
      "r60": {
-      "n": 2014,
-      "avg": 1.08,
+      "n": 2015,
+      "avg": 1.07,
       "med": 1.0,
       "up_pct": 53.9
      },
@@ -680,22 +680,22 @@
     "label": "全期間",
     "label_c": "全期間",
     "n225": {
-     "n_days": 9062,
+     "n_days": 9063,
      "episodes": 1,
      "r5": {
-      "n": 9057,
+      "n": 9058,
       "avg": 0.03,
       "med": 0.13,
       "up_pct": 52.0
      },
      "r20": {
-      "n": 9042,
+      "n": 9043,
       "avg": 0.25,
       "med": 0.41,
-      "up_pct": 53.5
+      "up_pct": 53.4
      },
      "r60": {
-      "n": 9002,
+      "n": 9003,
       "avg": 0.91,
       "med": 0.88,
       "up_pct": 53.6
@@ -796,7 +796,7 @@
       },
       "r20": {
        "n": 136,
-       "avg": 1.58,
+       "avg": 1.57,
        "med": 2.68,
        "up_pct": 67.6
       },
@@ -1018,7 +1018,7 @@
  },
  "radar_check": {
   "radar_json_regime": "BEARISH",
-  "radar_json_day": "2026-12-09",
-  "same": null
+  "radar_json_day": "2026-12-10",
+  "same": true
  }
 }
