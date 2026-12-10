@@ -111,7 +111,7 @@ Any client:   POST JSON-RPC 2.0 to ${CANONICAL_ENDPOINT}
 ## Notes
 
 - Data updates on Japan Exchange trading days; see \`list_tools_guide\` for exact times (JST).
-- The anomaly dataset is a fixed snapshot taken at book publication (2026-08), not updated daily.
+- The anomaly dataset is a fixed snapshot from the book's corrected edition (2026-10-20; data through 2026-08), not updated daily.
 - The candlestick, event, indicator and ETF datasets are fixed snapshots from the same research, not updated daily.
 - Results that failed are returned with their caveats attached. Read them: the ETF figures come from
   twelve years in which the Nikkei roughly quadrupled, and that context changes what they mean.

@@ -335,9 +335,11 @@ ETF の数字は「日経が12年で約4倍になった上昇相場」のもの�
 
 ### 4-1. ジンクス検証データ(2026-09-04 追加)
 
-- 実体: `docs/anomaly_results.json`(50本の配列・52KB)。**日次更新ではなく書籍刊行時点の固定データ**。
-- 生成側は `株式投資開発/jinx_verification/`(別フォルダ・git管理外)。**MCP はコピーを読むだけで生成側は触らない**。
-  コピー時に JSON 非対応の `NaN`(5箇所)を `null` に置換している。
+- 実体: `docs/anomaly_results.json`(50本の配列)。**日次更新ではなく書籍30の訂正版(2026-10-20)時点の固定データ**。
+- 正本は `株式投資開発/jinx_verification_rev2026-10/`(別フォルダ・git管理外。元の `jinx_verification/` は初版の再現用)。
+  `python mcp/tools/build_anomaly_results.py` で機械的に作る(手でコピーしない)。JSON 非対応の `NaN` は `null` にし、
+  本の原稿の CSV との突き合わせと、`tools.js` の JINX_METHOD(検証期間・営業日数)が序章と同じかの確認をする。
+  JSON の形(配列・キー・型)は変えない。ruletrade.jp の登録者ページ Report 05 と株レーダーの koyomi.js も直接読んでいる。
 - 返すのは判定結果と統計値のみ(`name/category/judgment/definition/win_rate/mean/n/p` 等)。
   **`saying`(格言の本文)は「儲かる」「売れ」等の推奨語を含むため出力しない**(伏せ字だらけになるのを避けるため)。
   `chart`(図のパス)・`expect` の生値も出さない。

@@ -52,7 +52,7 @@ claude mcp add --transport http ruletrade https://ruletrade.jp/mcp
 
 The rules and verification data are published as books by the operator (Japanese, Kindle):
 *Silent Investor BNF*, *Crashes Decay*, and *All 50 Japanese Market Anomalies Tested Over 61 Years*.
-The anomaly dataset is a fixed snapshot taken at that book's publication (2026-08) and is not updated daily.
+The anomaly dataset is a fixed snapshot from that book's corrected edition (2026-10-20; data through 2026-08) and is not updated daily.
 
 ### Good to know
 
@@ -102,9 +102,11 @@ ruletrade.jp(Vercel)の `vercel.json` で rewrite しているため、配信先
 日次ではなく **書籍刊行時点の固定データ**。後の2つは `mcp/tools/build_*.py` で検証の生出力から機械変換し、
 `mcp/tools/verify_*.py` で元CSVと1つずつ突き合わせている(手で書き写さない)。
 
-`docs/anomaly_results.json` だけは日次ではなく **書籍刊行時点(2026-08)の固定データ**。
-元は `株式投資開発/jinx_verification/results/results.json`(このリポジトリの外)で、
-JSON 非対応の `NaN` を `null` に置換したコピー。更新するときは同じ手順でコピーし直す。
+`docs/anomaly_results.json` だけは日次ではなく **書籍30の訂正版(2026-10-20)時点の固定データ**。
+正本は `株式投資開発/jinx_verification_rev2026-10/results/results.json`(このリポジトリの外)。
+`python mcp/tools/build_anomaly_results.py` で作る(手でコピーしない)。JSON 非対応の `NaN` を `null` にし、
+本の原稿の CSV と判定・標本数・p値を突き合わせ、`tools.js` の検証期間の文が本の序章と同じかも確かめる。
+`--check` を付けると書き出さずに、今の docs が正本と同じかだけを見る。
 
 ## エンドポイント
 
