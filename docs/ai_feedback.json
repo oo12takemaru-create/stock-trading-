@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-11",
+   "issue": 45,
+   "title": "米株急落の朝、寄りは58,345円近辺の想定",
+   "stance": "defense",
+   "machine": "defense",
+   "first": "今日も守りの構え。",
+   "watch": "9:00のメジャーSQの寄りが最初の分かれ目で、寄ったあと下げ幅を縮めれば米国安は織り込み済み、広げれば下げの持ち越しと読みます。",
+   "chars": 1719,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-10",
    "issue": 44,
    "title": "半導体高で60,265円近辺の寄り、保てるか",
@@ -977,5 +997,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-10T06:18:41+09:00"
+ "updated": "2026-12-11T06:19:01+09:00"
 }
