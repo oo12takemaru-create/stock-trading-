@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-10T20:13:08+09:00",
+ "updated": "2026-12-11T02:52:32+09:00",
  "trade_date": "2026-12-10",
- "value": 21,
+ "value": 20,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 24.0,
- "overall_position": 17.4,
+ "position_in_band": 19.1,
+ "overall_position": 14.7,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 23,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -2
+   "diff": -3
   },
   "week": {
    "d": "2026-12-03",
    "value": 24,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -3
+   "diff": -4
   },
   "month": {
    "d": "2026-11-11",
    "value": 22,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -1
+   "diff": -2
   }
  },
  "year": {
@@ -80,8 +80,8 @@
    "label": "S&P500と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -1.56,
-   "pos": 13.6,
+   "raw": -3.81,
+   "pos": 9.7,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 21.5,
-   "pos": 25.1,
+   "raw": 24.53,
+   "pos": 15.7,
    "weight": 0.2
   }
  ],
@@ -131,8 +131,8 @@
   "update": "温度は毎営業日の夜（大引け後）に暫定の値を出し、翌朝8時ごろに米国のその日の終値を入れて計算し直して確定する（夜の値は米国が前日の終値まで）。"
  },
  "celsius": {
-  "value": -3,
-  "label": "−3℃",
+  "value": -4,
+  "label": "−4℃",
   "scale": {
    "min": -20,
    "max": 60
@@ -147,21 +147,21 @@
     "value": -2,
     "label": "−2℃",
     "regime_jp": "弱気",
-    "diff": -1
+    "diff": -2
    },
    "week": {
     "d": "2026-12-03",
     "value": -1,
     "label": "−1℃",
     "regime_jp": "弱気",
-    "diff": -2
+    "diff": -3
    },
    "month": {
     "d": "2026-11-11",
     "value": -2,
     "label": "−2℃",
     "regime_jp": "弱気",
-    "diff": -1
+    "diff": -2
    }
   },
   "year": {
@@ -227,8 +227,8 @@
     "label": "温度20以下",
     "label_c": "−4℃以下",
     "n225": {
-     "n_days": 305,
-     "episodes": 38,
+     "n_days": 306,
+     "episodes": 39,
      "r5": {
       "n": 303,
       "avg": 0.52,
@@ -244,13 +244,13 @@
      "sankou": false
     },
     "etf1306": {
-     "n_days": 305,
-     "episodes": 38,
+     "n_days": 306,
+     "episodes": 39,
      "r5": {
       "n": 302,
       "avg": 0.56,
       "med": 0.82,
-      "up_pct": 65.9
+      "up_pct": 65.2
      },
      "r20": {
       "n": 290,
@@ -289,7 +289,7 @@
       "n": 459,
       "avg": 0.15,
       "med": 0.09,
-      "up_pct": 52.1
+      "up_pct": 52.3
      },
      "r20": {
       "n": 459,
@@ -364,16 +364,16 @@
      "n_days": 759,
      "episodes": 78,
      "r5": {
-      "n": 753,
+      "n": 752,
       "avg": 0.49,
-      "med": 0.6,
+      "med": 0.61,
       "up_pct": 62.9
      },
      "r20": {
-      "n": 739,
-      "avg": 1.62,
-      "med": 1.92,
-      "up_pct": 68.2
+      "n": 738,
+      "avg": 1.63,
+      "med": 1.93,
+      "up_pct": 68.4
      },
      "sankou": false
     }
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.4
+      "up_pct": 53.5
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.0
+      "up_pct": 62.1
      },
      "sankou": false
     }
@@ -451,7 +451,7 @@
       "n": 917,
       "avg": 0.51,
       "med": 0.91,
-      "up_pct": 60.2
+      "up_pct": 60.1
      },
      "sankou": false
     }
@@ -481,16 +481,16 @@
      "n_days": 2441,
      "episodes": 1,
      "r5": {
-      "n": 2434,
+      "n": 2433,
       "avg": 0.2,
       "med": 0.25,
       "up_pct": 55.5
      },
      "r20": {
-      "n": 2419,
+      "n": 2418,
       "avg": 0.99,
       "med": 1.19,
-      "up_pct": 63.5
+      "up_pct": 63.6
      },
      "sankou": false
     }
@@ -512,8 +512,8 @@
     "label": "温度20以下",
     "label_c": "−4℃以下",
     "n225": {
-     "n_days": 1240,
-     "episodes": 136,
+     "n_days": 1241,
+     "episodes": 137,
      "r5": {
       "n": 1238,
       "avg": -0.03,
@@ -712,8 +712,8 @@
      "label": "温度20以下・入った初日",
      "label_c": "−4℃以下・入った初日",
      "y35": {
-      "n_days": 136,
-      "episodes": 136,
+      "n_days": 137,
+      "episodes": 137,
       "r5": {
        "n": 135,
        "avg": -0.05,
@@ -735,8 +735,8 @@
       "sankou": false
      },
      "y10": {
-      "n_days": 38,
-      "episodes": 38,
+      "n_days": 39,
+      "episodes": 39,
       "r5": {
        "n": 37,
        "avg": 0.06,
