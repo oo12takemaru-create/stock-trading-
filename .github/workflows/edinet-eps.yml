@@ -79,12 +79,26 @@ jobs:
             echo "::warning::業績の5期の読み取りのテストが失敗したので取り込まない（eps は公開する）"
           fi
 
+      # ★2026-12-10 追加★ 業績・配当の10期（edinet_yuho10.py → docs/yuho/y10.json・y10_summary.json）。
+      #   2021年ごろ提出の有報を1社1本足す。毎晩は相乗りで5分だけ（窓が1日進むぶんの書類一覧と、新しく要る古い有報を少し）。
+      #   まとめて読む遡及は手動の edinet-yuho10.yml。どちらが失敗しても EPS・5期の結果はコミットする
+      - name: Ingest EDINET 有報の業績の10期（相乗り）
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: |
+          if python -X utf8 tests/test_edinet_yuho10.py; then
+            python -X utf8 edinet_yuho10.py --lists --read --build --max-minutes 5 || echo "::warning::edinet_yuho10.py が失敗（eps・5期は公開する）"
+          else
+            echo "::warning::業績の10期のテストが失敗したので取り込まない（eps・5期は公開する）"
+          fi
+
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/eps docs/eps_hist.json
           [ -d docs/yuho ] && git add -f docs/yuho
+          [ -d docs/yuho10 ] && git add -f docs/yuho10
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
