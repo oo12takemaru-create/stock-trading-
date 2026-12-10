@@ -2,7 +2,7 @@
  "date": "2026-12-11",
  "made_at": "2026-12-11 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-10",
  "missing": [],
@@ -15,43 +15,54 @@
      "name": "ダウ",
      "move": "ダウ −3.1%",
      "ratio": "ふだんの4.2倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "AI関連への不安と利上げ観測の強まりでダウが大きく下げたと報じられている",
+     "url": "https://www.upi.com/Top_News/US/2026/12/10/stocks-AI-inflation-wall-street/3921796935581",
+     "urls": [
+      "https://www.upi.com/Top_News/US/2026/12/10/stocks-AI-inflation-wall-street/3921796935581"
+     ],
      "related": [
       "食料品（市場平均より高く始まった朝が84回のうち75回）",
       "陸運業（市場平均より高く始まった朝が84回のうち73回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 1
     },
     {
-     "name": "米素材XLB",
-     "move": "米素材XLB −3.9%",
-     "ratio": "ふだんの4.0倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "SOX",
+     "move": "SOX −4.7%",
+     "ratio": "ふだんの1.5倍",
+     "what": "エヌビディアの決算書類の遅れとCEOの議会での聴取が重なり下げたと報じられている",
+     "url": "https://www.upi.com/Top_News/US/2026/12/10/stocks-AI-inflation-wall-street/3921796935581",
+     "urls": [
+      "https://www.upi.com/Top_News/US/2026/12/10/stocks-AI-inflation-wall-street/3921796935581"
+     ],
      "related": [
-      "食料品（市場平均より高く始まった朝が79回のうち64回）",
-      "小売業（市場平均より高く始まった朝が79回のうち63回）"
-     ]
+      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 17
     },
     {
-     "name": "米資本財XLI",
-     "move": "米資本財XLI −3.6%",
-     "ratio": "ふだんの3.7倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "水産・農林業（市場平均より高く始まった朝が73回のうち61回）",
-      "食料品（市場平均より高く始まった朝が73回のうち61回）"
-     ]
+     "name": null,
+     "move": null,
+     "ratio": null,
+     "related": [],
+     "trace": "値段の跡は小さい（夜の動きの一覧に、はっきり結び付く大きな動きはありません）",
+     "what": "11月の米消費者物価が12月10日22時30分に発表され、市場の見方どおりだったと報じられている",
+     "urls": [
+      "https://www.oanda.jp/lab-education/market_news/uscpi-nov-2026-review/"
+     ],
+     "url": "https://www.oanda.jp/lab-education/market_news/uscpi-nov-2026-review/",
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": null
     }
    ],
-   "mode": "machine",
-   "more": "ほかにも、ふだんの2倍以上動いたものが10個ありました（倍率の大きい3つまで）。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: ダウ −3.1%（4.2倍）・米素材XLB −3.9%（4.0倍）・米資本財XLI −3.6%（3.7倍）・S&P500 −2.9%（3.4倍）・米金融XLF −2.7%（3.1倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
   },
   {
    "key": "open",
@@ -132,12 +143,17 @@
  "checks": {
   "dropped_answer": [],
   "dropped_lines": [],
-  "warn": []
+  "warn": [
+   "米国の出来事: URL を1本落とした（開けない URL（405））"
+  ]
  },
  "news_hints": {
   "tried": true,
   "items": [],
   "note": "GDELT の返事が 429（この朝はニュース無しで出す）"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-11 06:27",
+ "answer_searched": 6,
+ "answer_sha": "43284fe42d8fc62d"
 }
