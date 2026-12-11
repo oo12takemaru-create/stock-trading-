@@ -42,6 +42,9 @@
   - 順番待ち（api/board.js が上限を超えた申込みを未確認のまま last_sent=1970-01-01 で残す）は消さない（WAIT_DAYS 日で消す）
   - 表（kr_notify）が無い・RESEND_API_KEY が無いときは、何もせずに理由を出して終わる（exit 0）
   - 文面は事実だけ（推奨の言葉なし・「リアルタイム」なし）。BANNED に当たる行は落とす
+  - 一斉配信（2026-12-12・notify_broadcast.py）: リポジトリ変数 MAIL_BROADCAST が on なら併用＝銘柄に出来事のある人は今までどおり
+    通常メール（DAILY_CAP まで）、ほかの人とあふれた人は Resend の Broadcasts（通常メールの枠を使わない）。all は全員を一斉配信。
+    dry-run / me は今までどおり送ったうえでの下見・試し。詳しくは notify_broadcast.py
 
 ■ 使い方
   python notify_morning.py                     # 送る（平日の朝・cron-worker から notify-morning.yml）
@@ -833,6 +836,50 @@ def send_all(api_key, todo, tstr, post=None, mark=None, sleep=time.sleep):
     return sent, failed
 
 
+def mark_sent(ids):
+    """last_sent を今の時刻に（送れた人）"""
+    sb(f"kr_notify?id=in.({','.join(str(i) for i in ids)})", "PATCH",
+       {"last_sent": datetime.now(timezone.utc).isoformat()}, "return=minimal")
+
+
+def drop_row(r):
+    """kr_notify の行を消す（Resend の解除リンクを押した人。サイトの「配信を止める」＝api/board.js の notifyStop と同じ扱い）"""
+    sb(f"kr_notify?id=eq.{int(r['id'])}&confirmed=eq.true", "DELETE", prefer="return=minimal")
+
+
+def run_live(bmode, F, rows, todo, tstr, api_key, api=None, post=None, mark=None, drop=None, sleep=time.sleep):
+    """一斉配信の本番（MAIL_BROADCAST が on・all）。戻り値は一斉配信の state（notify_broadcast.run）
+    on（併用・統括 2026-12-12）: 銘柄に出来事がある人は先に通常メール（中身の濃い1通・DAILY_CAP まで・あふれる人は rot_key の順）。
+      送れた人は今日の区分から外し、残り（銘柄なし・出来事なし・あふれた人・送れなかった人）は一斉配信
+    all: 全員を一斉配信
+    一斉配信を作る前に止まったら（fallback）、まだ送っていない人を通常メールで DAILY_CAP の残りまで（出来事のある人から）
+    api / post / mark / drop / sleep はテストで偽物に差し替える"""
+    import notify_broadcast as NB
+    mark = mark or mark_sent
+    drop = drop or drop_row
+    api = api or NB.Api(api_key)
+    sent_ids, sent = [], 0
+
+    def mk(ids):
+        mark(ids)
+        sent_ids.extend(ids)
+
+    if bmode == "on":
+        rich, _ = NB.split_rich(todo, tstr, DAILY_CAP)
+        if rich:
+            sent, failed = send_all(api_key, rich, tstr, post=post, mark=mk, sleep=sleep)
+            print(f"通常メール（銘柄に出来事のある人）: 送った {sent} 通・失敗 {failed} 通・一斉配信に回す {len(todo) - sent} 人")
+    res = NB.run(bmode, F, rows, api, tstr, mark=mark, drop=drop, sent_ids=set(sent_ids))
+    if res["state"] == "fallback":
+        print("::error::一斉配信を作る前に止まったので、まだ送っていない人を通常メール（DAILY_CAP の残り）で送る")
+        rest = [x for x in todo if x[0]["id"] not in set(sent_ids)]
+        first, other = NB.split_rich(rest, tstr, len(rest))
+        rest = (first + other)[:max(DAILY_CAP - sent, 0)]
+        s2, f2 = send_all(api_key, rest, tstr, post=post, mark=mk, sleep=sleep)
+        print(f"通常メール（落とした分）: 送った {s2} 通・失敗 {f2} 通")
+    return res["state"]
+
+
 def read_confirmed():
     """確認済みの人を全員読む（1回 PAGE 行ずつ・id の順）。1,000人を超えても切れない"""
     out = []
@@ -923,12 +970,23 @@ def main():
         if m:
             todo.append((r, m, nt))
     print(f"確認済み {len(rows)} 人（うち地合いだけ {sum(1 for r in rows if not r.get('codes'))} 人）・今日送る {len(todo)} 人（1通型: 銘柄ありの人も毎朝。うち切り替えの案内つき {sum(1 for _, _, nt in todo if nt)} 人）")
+    # 一斉配信（2026-12-12・notify_broadcast.py）。リポジトリ変数 MAIL_BROADCAST: 空＝今までどおり / dry-run / me / on。--only の試しには使わない
+    import notify_broadcast as NB
+    bmode = "" if a.only else NB.mode_of(os.environ.get("MAIL_BROADCAST"))
+    api_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    if bmode in NB.LIVE and not a.dry_run and api_key:
+        state = run_live(bmode, F, rows, todo, tstr, api_key)
+        cleanup()
+        return 1 if state in ("unknown", "fallback") else 0
+
     if len(todo) > WARN_AT:
         print(f"::warning::今日送るのは {len(todo)} 通（{WARN_AT} 通超え）。上限 {DAILY_CAP} 通（notify_morning.py の DAILY_CAP）・Resend の枠はルールトレードの通知・ログインメールと共用")
     if len(todo) > DAILY_CAP:
         print(f"::warning::今日送る {len(todo)} 人のうち {len(todo) - DAILY_CAP} 人は上限で送らない")
         todo = todo[:DAILY_CAP]
 
+    if a.dry_run or bmode == "dry-run":
+        NB.run("dry-run", F, rows, None, tstr)          # Resend の API は呼ばない。件名と差し込みの1行の種類ごとの人数だけ
     if a.dry_run:
         # 文面（保有の銘柄）と停止のリンクの token はログに出さない。--only のときだけ本人の文面を token を伏せて出す
         for r, m, nt in todo:
@@ -946,11 +1004,16 @@ def main():
     t0 = time.time()
     sent, failed = send_all(api_key, todo, tstr)
     print(f"送った {sent} 通・失敗 {failed} 通（{time.time() - t0:.1f} 秒）")
+    bad = False
+    if bmode == "me":
+        # 試しの段: 本人だけを入れた区分（kr-morning-test）に一斉配信を1通。kr_notify は書かない
+        res = NB.run("me", F, rows, NB.Api(api_key), tstr, notify_to=os.environ.get("NOTIFY_TO") or "")
+        bad = res["state"] in ("fallback", "unknown")
 
     # 確認されない申込みを消す（順番待ちの行は残す）
     if not a.only:
         cleanup()
-    return 1 if failed and not sent else 0
+    return 1 if (failed and not sent) or bad else 0
 
 
 if __name__ == "__main__":
