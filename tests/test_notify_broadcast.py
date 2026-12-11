@@ -149,12 +149,17 @@ contacts = [{"id": "ca", "email": "a@example.com", "segs": {SEG}},
             {"id": "cb", "email": "b@example.com", "segs": {SEG}},
             {"id": "cz", "email": "z@example.com", "segs": {SEG}},                         # サイトで止めた人
             {"id": "cc", "email": "c@example.com", "segs": {SEG}, "unsubscribed": True},   # Resend で解除した人
-            {"id": "cd", "email": "d+x@example.com", "segs": set()}]                       # よそで作られた連絡先
+            {"id": "cd", "email": "d+x@example.com", "segs": set()},                       # よそで作られた連絡先
+            {"id": "ce", "email": "e@example.com", "segs": set(), "unsubscribed": True}]   # 前に解除した人（サイトでまた申し込んだ）
+rows = rows + [{"id": 5, "email": "e@example.com", "codes": [], "last_sent": None}]
 
 # ─── 突き合わせ（API を呼ばない）
 P = B.plan_sync(rows, [{"email": c["email"], "id": c["id"], "unsubscribed": c.get("unsubscribed", False)} for c in contacts if SEG in c["segs"]], T)
 eq([r["id"] for r in P["update"]], [1], "両方にいる人は更新")
-eq([r["id"] for r in P["create"]], [4], "区分にいない人は足す")
+eq([r["id"] for r in P["create"]], [4, 5], "区分にいない人は足す候補")
+P2 = B.plan_sync(rows, [{"email": "a@example.com", "id": "ca", "unsubscribed": False}], T, sent_ids={1})
+eq(([r["id"] for r in P2["update"]], [c["email"] for c in P2["remove"]]), ([], ["a@example.com"]), "この走りで通常メールを送れた人は区分から外す")
+ok(1 not in [r["id"] for r in P2["create"]], "通常メールを送れた人は足さない")
 eq([(r and r["id"], c["email"]) for r, c in P["unsub"]], [(3, "c@example.com")], "解除した人")
 eq(sorted(c["email"] for c in P["remove"]), ["b@example.com", "z@example.com"], "止めた人・今日もう受け取った人は外す")
 
@@ -165,7 +170,11 @@ res = B.run("on", F, rows, api(fk), T, mark=marked.extend, drop=dropped.append, 
 eq(res, {"state": "sent", "n": 2}, "送った")
 eq(sorted(marked), [1, 4], "区分に入った人だけ last_sent")
 eq([r["id"] for r in dropped], [3], "Resend の解除を kr_notify に戻す（行を消す）")
-ok("c@example.com" not in fk.c, "解除した人の連絡先は消す（また申し込めば新しく作れる）")
+ok("c@example.com" in fk.c and SEG not in fk.c["c@example.com"]["segs"] and fk.c["c@example.com"]["unsubscribed"],
+   "解除した人は区分から外すだけ（チーム共通の連絡先は消さない・解除のまま）")
+ok(not any(c[0] == "DELETE" and re.match(r"/contacts/[^/]+$", c[1]) for c in fk.calls), "連絡先を消す口は呼ばない")
+ok(not any(isinstance(c[2], dict) and "unsubscribed" in c[2] for c in fk.calls), "unsubscribed には触らない")
+ok(SEG not in fk.c["e@example.com"]["segs"] and 5 not in marked, "前に解除した人は二度と区分に足さない")
 ok(SEG not in fk.c["z@example.com"]["segs"] and SEG not in fk.c["b@example.com"]["segs"], "区分から外す")
 ok(SEG in fk.c["d+x@example.com"]["segs"] and fk.c["d+x@example.com"]["props"]["kr_mine"] == B.NO_CODES_LINE, "よその連絡先は区分に足して1行を入れる")
 ok(fk.c["a@example.com"]["props"]["kr_mine"].startswith("11/11 の出来事：甲"), "1行を更新")
@@ -174,6 +183,10 @@ ok(len(bc) == 1 and bc[0]["status"] == "queued" and bc[0]["body"]["segment_id"] 
 ok(not any("@" in x for x in logs), "ログにメールアドレスを出さない")
 ok(all(set(c[2]) <= {"email", "properties", "segments"} for c in fk.calls if c[0] == "POST" and c[1] == "/contacts"), "渡すのはメールと1行だけ")
 ok(any(c[1] == "/contacts/d%2Bx@example.com/segments/" + SEG for c in fk.calls), "メールの + は符号化")
+
+# 解除した人が次の朝もいる（区分の外・解除のまま）→ 足さない
+res = B.run("on", F, rows, api(Fake(list(fk.c.values()))), "2026-11-12", mark=lambda x: None, drop=lambda r: None, log=lambda s: None)
+ok(res["state"] in ("sent", "already"), "次の朝も動く")
 
 # 走り直し: 今日の名前がもう送られている → 二重に送らない
 n_b = len(fk.b)
@@ -238,7 +251,81 @@ eq(fk.calls, [], "dry-run は Resend を呼ばない")
 ok("出来事あり 1人" in logs[0] and not any("@" in x or "甲" in x for x in logs), "ログは種類ごとの人数だけ（1行もメールも出さない）")
 
 # ─── フラグ
-eq([B.mode_of(x) for x in ("", "off", "ON", " dry-run ", "me", "all")], ["", "", "on", "dry-run", "me", ""], "フラグの読み方（知らない値は今までどおり）")
+eq([B.mode_of(x) for x in ("", "off", "ON", " dry-run ", "me", "all", "yes")], ["", "", "on", "dry-run", "me", "all", ""], "フラグの読み方（知らない値は今までどおり）")
+
+
+# ─── on（併用）: 出来事のある人は通常メール・ほかは一斉配信（notify_morning.run_live）
+class Post:
+    """通常メールの偽物（/emails/batch）。送った宛先を覚える"""
+    def __init__(self):
+        self.to = []
+
+    def __call__(self, key, path, body, idem=None):
+        self.to += [x["to"][0] for x in (body if isinstance(body, list) else [body])]
+        return 200, "{}", 0
+
+
+def todo_rows(rs):
+    return [(r, N.compose(F, r.get("codes") or [], "t" * 64), None) for r in rs]
+
+
+H = [{"id": 1, "email": "a@example.com", "codes": ["1111"], "last_sent": None},     # 出来事あり
+     {"id": 2, "email": "b@example.com", "codes": ["2222"], "last_sent": None},     # 出来事あり
+     {"id": 3, "email": "c@example.com", "codes": ["3333"], "last_sent": None},     # 銘柄あり・出来事なし
+     {"id": 4, "email": "d@example.com", "codes": [], "last_sent": None}]           # 銘柄なし
+real_cap = N.DAILY_CAP
+
+
+def live(bmode, cap, fake, post):
+    N.DAILY_CAP = cap
+    marked = []
+    st = N.run_live(bmode, F, H, todo_rows(H), T, "k", api=api(fake), post=post, mark=marked.extend, drop=lambda r: None, sleep=lambda s: None)
+    N.DAILY_CAP = real_cap
+    inseg = sorted(e for e, x in fake.c.items() if SEG in x["segs"])
+    return st, sorted(post.to), inseg, sorted(marked)
+
+
+fk, po = Fake(), Post()
+st, to, inseg, marked = live("on", 60, fk, po)
+eq(st, "sent", "併用で送った")
+eq(to, ["a@example.com", "b@example.com"], "出来事のある人は通常メール")
+eq(inseg, ["c@example.com", "d@example.com"], "出来事なし・銘柄なしの人は一斉配信")
+ok(not set(to) & set(inseg), "二重に届かない（通常メールの人は区分にいない）")
+eq(marked, [1, 2, 3, 4], "全員 last_sent")
+ok(N.compose(F, ["1111"], "t" * 64)["subject"].startswith("【株レーダー】甲"), "通常メールの件名は銘柄名つきのまま（#1070）")
+
+# 上限からあふれた人は一斉配信へ（同じ区分に前日からいた人も）
+fk, po = Fake([{"id": "ca", "email": "a@example.com", "segs": {SEG}}, {"id": "cb", "email": "b@example.com", "segs": {SEG}}]), Post()
+st, to, inseg, marked = live("on", 1, fk, po)
+eq(len(to), 1, "上限1なら通常メールは1人")
+over = ({"a@example.com", "b@example.com"} - set(to)).pop()
+ok(over in inseg and to[0] not in inseg, "あふれた人は一斉配信・通常メールの人は区分から外れる")
+eq(sorted(inseg), sorted([over, "c@example.com", "d@example.com"]), "一斉配信は残りの全員")
+# あふれる人は日によって変わる（同じ人に偏らない）
+picks = {B.split_rich(todo_rows(H), f"2026-11-{d:02d}", 1)[0][0][0]["id"] for d in range(1, 31)}
+eq(picks, {1, 2}, "30日のうちに両方が通常メールを受け取る")
+
+# 通常メールが送れなかった人は一斉配信へ回る
+class PostNG(Post):
+    def __call__(self, key, path, body, idem=None):
+        return 422, "bad", 0
+
+
+fk, po = Fake(), PostNG()
+st, to, inseg, marked = live("on", 60, fk, po)
+eq(inseg, ["a@example.com", "b@example.com", "c@example.com", "d@example.com"], "通常メールに失敗した人も一斉配信で届く")
+
+# all: 全員を一斉配信
+fk, po = Fake(), Post()
+st, to, inseg, marked = live("all", 60, fk, po)
+eq((st, to, len(inseg)), ("sent", [], 4), "all は全員を一斉配信")
+
+# 一斉配信を作る前に止まったら、まだ送っていない人を通常メールの残りの枠で（出来事のある人から）
+fk, po = Fake(fail={("POST", "/contact-properties"): 401}), Post()
+st, to, inseg, marked = live("on", 3, fk, po)
+eq(st, "fallback", "落とした")
+eq(len(to), 3, "上限3なら通常メールは合わせて3人")
+ok({"a@example.com", "b@example.com"} <= set(to) and len(set(to)) == 3, "落としても二重に送らない")
 
 print("OK" if not NG else f"{NG} 件 NG")
 sys.exit(1 if NG else 0)

@@ -13,7 +13,8 @@ name: Notify Morning (保有銘柄の朝の1通)
 #   夜に試すとき: only=me と today=翌営業日（YYYY-MM-DD）を一緒に入れる（today は only が空なら無視＝全員への配信は必ず本当の今日）
 #   このリポジトリの Actions のログは公開なので、メールアドレス・保有の銘柄・token はログに出さない（行の番号だけ）
 #
-# ■ 一斉配信（2026-12-12）: Settings → Variables の MAIL_BROADCAST（空・dry-run・me・on）。on で Resend の Broadcasts（通常メールの枠と別）
+# ■ 一斉配信（2026-12-12）: Settings → Variables の MAIL_BROADCAST（空・dry-run・me・on・all）。
+#   on＝出来事のある人は通常メール・ほかは Resend の Broadcasts（通常メールの枠と別）／all＝全員を Broadcasts
 # Secrets: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY（既存）/ RESEND_API_KEY（kaburadar の Vercel と同じ鍵。無い間は送らずに終わる）
 on:
   workflow_dispatch:
@@ -62,7 +63,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
-          # 一斉配信の切り替え（リポジトリ変数。空＝今までどおり / dry-run / me / on。notify_broadcast.py）
+          # 一斉配信の切り替え（リポジトリ変数。空＝今までどおり / dry-run / me / on（併用）/ all。notify_broadcast.py）
           MAIL_BROADCAST: ${{ vars.MAIL_BROADCAST || '' }}
           MODE: ${{ github.event.inputs.mode || 'send' }}
           ONLY: ${{ github.event.inputs.only || '' }}

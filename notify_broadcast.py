@@ -10,7 +10,12 @@
   空・off  … 今までどおり（通常メールで1人ずつ）。ここは何もしない
   dry-run  … 今までどおり送る。そのうえで、一斉配信なら何を送るか（件名・差し込み文の種類ごとの人数）をログに出すだけ。Resend の API は呼ばない
   me       … 今までどおり全員に送る。そのうえで、本人（Secrets の NOTIFY_TO）だけを入れた試しの区分（kr-morning-test）に一斉配信を1通
-  on       … 一斉配信で全員に（区分 kr-morning）。通常メールは使わない。一斉配信を作る前に失敗したら、通常メール（DAILY_CAP まで）に落とす
+  on       … 併用（統括 2026-12-12・既定の本番の形）。その朝、登録銘柄に出来事がある人は今までどおり通常メール（#1070 の中身の濃い1通・
+             DAILY_CAP まで）。それ以外の人（銘柄なし・出来事なし）と上限からあふれた人は一斉配信（区分 kr-morning・kr_mine の1行つき）。
+             順番は 通常メール → 区分の突き合わせ（通常メールで送れた人は今日だけ区分から外す）→ 一斉配信。
+             あふれる人は毎日同じ人に偏らないよう、日付と行の番号のハッシュの順（rot_key）で選ぶ
+  all      … 全員を一斉配信に（区分 kr-morning）。通常メールは使わない
+  on・all とも、一斉配信を作る前に失敗したら、まだ送っていない人を通常メール（DAILY_CAP の残りまで）に落とす
 
 ■ 人ごとに違う部分
   一斉配信は全員に同じ件名・同じ本文。人ごとに変えられるのは連絡先の項目（contact properties）の差し込みだけ
@@ -19,19 +24,22 @@
   プレーンテキストだけを入れる（< > & " ' { } | と改行を落とし、MINE_MAX 字まで）。銘柄ごとの細かい行はマイボード（hold.html）で見る
   1行の頭にその朝の日付を入れる（更新に失敗した人に前の日の1行が出ても、何日の話かが分かる）
 
-■ 毎朝の流れ（on・me）
+■ 毎朝の流れ（on・all・me）
   1. 項目 kr_mine と区分（segment）を用意（無ければ作る）
   2. 今日の名前（kr-morning-YYYY-MM-DD）の一斉配信がもう送られていたら何もしない（二重送信の印。下書きが残っていたら消して作り直す）
   3. 区分の連絡先を読み、kr_notify の確認済みの人と突き合わせる
-       区分にいて解除済み（Resend の解除リンクを押した人）→ kr_notify の行を消す（サイトの「配信を止める」と同じ）＋連絡先を消す
+       区分にいて解除済み（Resend の解除リンクを押した人）→ kr_notify の行を消す（サイトの「配信を止める」と同じ）＋区分から外す
+         連絡先そのものは消さない（チーム共通の連絡先で、ルールトレードも使っているかもしれない・統括 2026-12-12）
        区分にいて kr_notify に無い（サイトで止めた人）→ 区分から外す
-       kr_notify にいて区分に無い → 連絡先を作る（もう有れば区分に足す。よそで解除済みの人は足さない）
+       kr_notify にいて区分に無い → 連絡先を作る（もう有れば区分に足す）。解除済み（unsubscribed=true）の連絡先は二度と区分に足さない。
+         こちらから unsubscribed を false に戻すことはしない
        両方にいる → kr_mine を今朝の1行に更新
        今日もう通常メールで受け取った人（last_sent が今日）→ 今日は区分から外す（明日また足す）
   4. 一斉配信を作って送る → 送れたら、区分に入った人の last_sent を書く
   失敗の扱い: 作る前（用意・突き合わせ・作成）の失敗＝誰にも届いていないので通常メールに落とす（on のときだけ）。
              送る口の失敗で、送れたか分からないときは落とさない（exit 1・走り直せば 2 の印で二重にならない）
 """
+import hashlib
 import json
 import re
 import time
@@ -48,12 +56,27 @@ SEG_TEST = "kr-morning-test"
 GAP = 0.25               # 1回ごとの待ち（Resend は1チーム10リクエスト/秒・ルールトレードと共用なので4回/秒に抑える）
 FAIL_RATE = 0.1          # 連絡先の更新の失敗がこの割合（かつ3人）を超えたら、一斉配信を作らずに落とす
 NO_CODES_LINE = "マイボードに銘柄を入れて「通知の銘柄を更新」を押すと、その銘柄の出来事がここに1行で入ります"
-MODES = ("dry-run", "me", "on")
+MODES = ("dry-run", "me", "on", "all")
+LIVE = ("on", "all")
 
 
 def mode_of(v):
     v = (v or "").strip().lower()
     return v if v in MODES else ""
+
+
+def rot_key(tstr, row_id):
+    """通常メールの枠からあふれる人を選ぶ順（日付と行の番号のハッシュ）。表に列を足さずに、毎日違う並びになる＝同じ人に偏らない"""
+    return hashlib.sha256(f"{tstr}-{row_id}".encode()).hexdigest()
+
+
+def split_rich(todo, tstr, cap):
+    """on（併用）の振り分け。todo は notify_morning の (行, 文面, 案内)。
+    戻り値 (通常メールで送る組, それ以外)。通常メール＝銘柄があってその朝に出来事がある人を rot_key の順に cap 人まで"""
+    rich = sorted((x for x in todo if x[0].get("codes") and x[1].get("n")), key=lambda x: rot_key(tstr, x[0]["id"]))
+    pick = rich[:max(cap, 0)]
+    ids = {x[0]["id"] for x in pick}
+    return pick, [x for x in todo if x[0]["id"] not in ids]
 
 
 # ─────────────────────────────── 差し込みの1行・本文
@@ -216,20 +239,26 @@ def ensure_setup(api, seg_name):
     return d["id"]
 
 
-def plan_sync(rows, contacts, tstr):
+def sent_today(r, tstr, sent_ids=()):
+    """今日もう通常メールで受け取った人か（last_sent が今日、またはこの走りで通常メールを送れた人）"""
+    return r["id"] in sent_ids or bool(r.get("last_sent") and N._jst_date(r["last_sent"]).isoformat() == tstr)
+
+
+def plan_sync(rows, contacts, tstr, sent_ids=()):
     """kr_notify の確認済みの行（rows）と区分の連絡先（contacts）の突き合わせ。API を呼ばない（テストできる形）
+    sent_ids: この走りで通常メールを送れた行の番号（on の併用。今日だけ区分から外す）
     戻り値: dict(update=[row], create=[row], unsub=[(row|None, contact)], remove=[contact])"""
     by_mail = {}
     for r in rows:
         by_mail.setdefault((r.get("email") or "").strip().lower(), r)
-    today = {m for m, r in by_mail.items() if r.get("last_sent") and N._jst_date(r["last_sent"]).isoformat() == tstr}
+    today = {m for m, r in by_mail.items() if sent_today(r, tstr, sent_ids)}
     seen, P = set(), {"update": [], "create": [], "unsub": [], "remove": []}
     for c in contacts:
         m = (c.get("email") or "").strip().lower()
         seen.add(m)
         r = by_mail.get(m)
         if c.get("unsubscribed"):
-            P["unsub"].append((r, c))                  # Resend の解除リンクを押した人（行が無ければ連絡先を消すだけ）
+            P["unsub"].append((r, c))                  # Resend の解除リンクを押した人（区分から外す。行があれば消す）
         elif r is None or m in today:
             P["remove"].append(c)                      # サイトで止めた人・今日もう受け取った人は区分から外す
         else:
@@ -249,11 +278,13 @@ def find_today(api, name):
     return None
 
 
-def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print):
+def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print, sent_ids=()):
     """一斉配信の本体。戻り値 dict(state=..., n=...)
     state: dry（dry-run）/ skip（送る中身が無い・対象が無い）/ already（今日はもう送った）/ sent / fallback（作る前に止まった＝誰にも届いていない）
            / unknown（送る口で失敗し、送れたか分からない）
-    mark(ids) は last_sent を書く・drop(row) は kr_notify の行を消す（on のときだけ使う）"""
+    mark(ids) は last_sent を書く・drop(row) は kr_notify の行を消す（on・all のときだけ使う）
+    sent_ids: この走りで通常メールを送れた行の番号（on の併用。その人は今日の区分から外す）"""
+    live = mode in LIVE
     lines = {r["id"]: mine_line(F, r.get("codes") or []) for r in rows}
     m = compose_broadcast(F)
     kinds = {}
@@ -269,8 +300,8 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print)
         if not rows:
             log("::warning::一斉配信の試し: NOTIFY_TO が確認済みの登録に無い")
             return {"state": "skip", "n": 0}
-    seg_name = SEG_ALL if mode == "on" else SEG_TEST
-    name = ("kr-morning-" if mode == "on" else "kr-morning-test-") + tstr
+    seg_name = SEG_ALL if live else SEG_TEST
+    name = ("kr-morning-" if live else "kr-morning-test-") + tstr
     try:
         seg = ensure_setup(api, seg_name)
         b = find_today(api, name)
@@ -279,8 +310,8 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print)
             b = None
         if b:
             log(f"今日の一斉配信はもう {b.get('status')}（二重に送らない）")
-            if mode == "on" and mark:
-                ids = [r["id"] for r in rows if not (r.get("last_sent") and N._jst_date(r["last_sent"]).isoformat() == tstr)]
+            if live and mark:
+                ids = [r["id"] for r in rows if not sent_today(r, tstr, sent_ids)]
                 if ids:
                     mark(ids)
             return {"state": "already", "n": 0}
@@ -289,15 +320,14 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print)
         log(f"::error::一斉配信の用意で止まった: {e}")
         return {"state": "fallback", "n": 0}
 
-    P = plan_sync(rows, contacts, tstr)
+    P = plan_sync(rows, contacts, tstr, sent_ids)
     log(f"突き合わせ: 更新 {len(P['update'])}・新しく足す {len(P['create'])}・解除の戻し {len(P['unsub'])}・区分から外す {len(P['remove'])}")
     for r, c in P["unsub"]:
-        if r is not None and mode == "on" and drop:
+        if r is not None and live and drop:
             drop(r)                                             # サイトの「配信を止める」と同じ（行を消す）
             log(f"解除を戻した {N.who(r)}")
-        if mode == "on" or r is None:
-            api.call("DELETE", f"/contacts/{c.get('id') or c.get('email')}")   # 消しておけば、また申し込んだときに新しく作れる
-    for c in P["remove"]:
+    # 区分から外すだけ。連絡先は消さない（チーム共通・ルールトレードも使っているかもしれない）。unsubscribed にも触らない
+    for c in [c for _, c in P["unsub"]] + P["remove"]:
         api.call("DELETE", f"/contacts/{c.get('id') or c.get('email')}/segments/{seg}")
     got, fail = [], 0
     for r in P["update"]:
@@ -307,23 +337,26 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print)
         else:
             fail += 1
     for r in P["create"]:
-        st, _ = api.call("POST", "/contacts", {"email": r["email"], "properties": {PROP: lines[r["id"]]}, "segments": [{"id": seg}]})
-        if ok(st):
-            got.append(r["id"])
-            continue
-        # もう連絡先がある（よそで作られた・区分から外した人）: 解除済みでなければ区分に足して1行を入れる
-        st2, d = api.call("GET", f"/contacts/{q(r['email'])}")
-        if ok(st2) and isinstance(d, dict) and d.get("unsubscribed") is False:
+        # 先に連絡先があるかを見る（作成の口が既にある連絡先をどう扱うかは公式に書かれていないので、解除済みの人に触れないように）
+        st, d = api.call("GET", f"/contacts/{q(r['email'])}")
+        if st == 404:
+            s2, _ = api.call("POST", "/contacts", {"email": r["email"], "properties": {PROP: lines[r["id"]]}, "segments": [{"id": seg}]})
+            if ok(s2):
+                got.append(r["id"])
+                continue
+        elif ok(st) and isinstance(d, dict) and d.get("unsubscribed") is False:
+            # もう連絡先がある（よそで作られた・区分から外した人）: 区分に足して1行を入れる
             s3, _ = api.call("POST", f"/contacts/{q(r['email'])}/segments/{seg}")
             s4, _ = api.call("PATCH", f"/contacts/{q(r['email'])}", {"properties": {PROP: lines[r["id"]]}})
             if ok(s3) and ok(s4):
                 got.append(r["id"])
                 continue
-        elif ok(st2) and isinstance(d, dict) and d.get("unsubscribed"):
-            log(f"::warning::{N.who(r)} は Resend で解除済みの連絡先なので足さない（サイトの登録は残す）")
+        elif ok(st) and isinstance(d, dict) and d.get("unsubscribed"):
+            # 解除済みの人は二度と区分に足さない（unsubscribed を false に戻すこともしない）
+            log(f"::warning::{N.who(r)} は Resend で解除済みの連絡先なので一斉配信には足さない")
             continue
         fail += 1
-        log(f"::warning::{N.who(r)} を連絡先に足せない（{st}/{st2}）")
+        log(f"::warning::{N.who(r)} を連絡先に足せない（{st}）")
     n_try = len(P["update"]) + len(P["create"])
     if fail and fail > max(3, FAIL_RATE * n_try):
         log(f"::error::連絡先の更新の失敗が多い（{fail}/{n_try}）。一斉配信は作らない")
@@ -348,7 +381,7 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print)
         if status not in ("queued", "sent", "scheduled"):
             log(f"::error::一斉配信の送信の結果が分からない（{st}・{status}）。走り直せば今日の名前の印で二重にならない")
             return {"state": "unknown", "n": 0}
-    if mode == "on" and mark:
+    if live and mark:
         for k in range(0, len(got), 200):
             mark(got[k:k + 200])
     log(f"一斉配信を送った（{seg_name}・{len(got)}人・失敗 {fail}人）")
