@@ -1,34 +1,34 @@
 {
- "updated": "2026-12-11T09:43:29+09:00",
+ "updated": "2026-12-11T12:54:30+09:00",
  "trade_date": "2026-12-11",
- "n225": 58062.73,
+ "n225": 58054.14,
  "horizon": 20,
  "crash_def": -0.1,
- "score": 4,
+ "score": 5,
  "flag_total": 7,
- "stage": "平常圏",
- "stage_key": "calm",
- "prob": 7.4,
- "prob_recent": 5.5,
- "ratio": 0.9,
+ "stage": "警戒",
+ "stage_key": "warn",
+ "prob": 15.8,
+ "prob_recent": 15.7,
+ "ratio": 1.9,
  "flags": [
   {
-   "key": "vix_high",
-   "label": "VIXが20以上",
+   "key": "vix_chg5",
+   "label": "VIXが5日で15%以上上昇",
    "on": true,
-   "value": "20.73",
-   "threshold": "20以上",
-   "distance": "0.73超過",
-   "ratio": 1.39,
-   "why": "市場が平常時より不安定と見ている水準"
+   "value": "+21.04%",
+   "threshold": "15%以上",
+   "distance": "6.04%超過",
+   "ratio": 1.82,
+   "why": "恐怖指数の急な立ち上がり。水準より変化のほうが効く"
   },
   {
    "key": "spx_ma200_dev",
    "label": "S&P500が200日線割れ",
    "on": true,
-   "value": "-1.28%",
+   "value": "-4.16%",
    "threshold": "0%未満",
-   "distance": "1.28%超過",
+   "distance": "4.16%超過",
    "ratio": 1.68,
    "why": "米国株が長期トレンドを割ると、日本株の下落も深くなりやすい"
   },
@@ -36,9 +36,9 @@
    "key": "ma200_dev",
    "label": "日経が200日線割れ",
    "on": true,
-   "value": "-7.19%",
+   "value": "-7.23%",
    "threshold": "0%未満",
-   "distance": "7.19%超過",
+   "distance": "7.23%超過",
    "ratio": 1.27,
    "why": "長期トレンドの下。下げが下げを呼ぶ状態に入りやすい"
   },
@@ -46,29 +46,29 @@
    "key": "ret20",
    "label": "日経が20営業日でマイナス",
    "on": true,
-   "value": "-5.20%",
+   "value": "-4.55%",
    "threshold": "0%未満",
-   "distance": "5.20%超過",
+   "distance": "4.55%超過",
    "ratio": 1.22,
    "why": "すでに下げている。ボラティリティは連続する"
   },
   {
-   "key": "vix_chg5",
-   "label": "VIXが5日で15%以上上昇",
-   "on": false,
-   "value": "+12.30%",
-   "threshold": "15%以上",
-   "distance": "あと2.70%",
-   "ratio": 1.82,
-   "why": "恐怖指数の急な立ち上がり。水準より変化のほうが効く"
+   "key": "vix_high",
+   "label": "VIXが20以上",
+   "on": true,
+   "value": "26.23",
+   "threshold": "20以上",
+   "distance": "6.23超過",
+   "ratio": 1.39,
+   "why": "市場が平常時より不安定と見ている水準"
   },
   {
    "key": "usdjpy_chg20",
    "label": "20営業日で3%以上の円高",
    "on": false,
-   "value": "+1.76%",
+   "value": "+1.16%",
    "threshold": "-3%未満",
-   "distance": "あと4.76%",
+   "distance": "あと4.16%",
    "ratio": 1.92,
    "why": "急な円高は輸出企業の採算と指数を直接押し下げる"
   },
@@ -76,9 +76,9 @@
    "key": "gold_chg20",
    "label": "金が20営業日で5%以上上昇",
    "on": false,
-   "value": "-4.97%",
+   "value": "-5.56%",
    "threshold": "5%以上",
-   "distance": "あと9.97%",
+   "distance": "あと10.56%",
    "ratio": 1.24,
    "why": "株を持ちながら保険を買う動き。資金が逃げ場を探しているサイン"
   }
@@ -86,7 +86,7 @@
  "stats": {
   "all": {
    "calm": {
-    "days": 5803,
+    "days": 5804,
     "share": 90.8,
     "d7": 16.5,
     "d10": 7.4,
@@ -110,11 +110,11 @@
     "ratio": 3.3
    },
    "_base": 8.5,
-   "_n": 6393
+   "_n": 6394
   },
   "recent": {
    "calm": {
-    "days": 2491,
+    "days": 2492,
     "share": 93.9,
     "d7": 12.2,
     "d10": 5.5,
@@ -138,7 +138,7 @@
     "ratio": 4.5
    },
    "_base": 6.3,
-   "_n": 2652
+   "_n": 2653
   }
  },
  "period": {
@@ -146,10 +146,6 @@
   "recent": "2016年〜2026年"
  },
  "history": [
-  {
-   "d": "2026-06-16",
-   "s": 0
-  },
   {
    "d": "2026-06-17",
    "s": 0
@@ -623,8 +619,12 @@
    "s": 4
   },
   {
+   "d": "2026-12-10",
+   "s": 5
+  },
+  {
    "d": "2026-12-11",
-   "s": 4
+   "s": 5
   }
  ]
 }
