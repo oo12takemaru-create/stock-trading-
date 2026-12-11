@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-11T18:20:56+09:00",
+ "updated": "2026-12-11T21:01:25+09:00",
  "trade_date": "2026-12-11",
  "value": 16,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 3.2,
- "overall_position": 6.3,
+ "position_in_band": 4.5,
+ "overall_position": 7.3,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 27.74,
-   "pos": 9.3,
+   "raw": 25.35,
+   "pos": 14.0,
    "weight": 0.2
   }
  ],
@@ -247,10 +247,10 @@
      "n_days": 307,
      "episodes": 39,
      "r5": {
-      "n": 302,
-      "avg": 0.56,
-      "med": 0.82,
-      "up_pct": 65.6
+      "n": 303,
+      "avg": 0.54,
+      "med": 0.81,
+      "up_pct": 65.7
      },
      "r20": {
       "n": 290,
@@ -289,13 +289,13 @@
       "n": 459,
       "avg": 0.15,
       "med": 0.09,
-      "up_pct": 52.3
+      "up_pct": 52.1
      },
      "r20": {
       "n": 459,
       "avg": 0.72,
       "med": 1.25,
-      "up_pct": 67.3
+      "up_pct": 67.5
      },
      "sankou": false
     }
@@ -364,16 +364,16 @@
      "n_days": 760,
      "episodes": 78,
      "r5": {
-      "n": 753,
+      "n": 754,
       "avg": 0.48,
       "med": 0.6,
-      "up_pct": 62.8
+      "up_pct": 63.0
      },
      "r20": {
-      "n": 739,
-      "avg": 1.62,
+      "n": 740,
+      "avg": 1.61,
       "med": 1.92,
-      "up_pct": 68.3
+      "up_pct": 68.1
      },
      "sankou": false
     }
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.5
+      "up_pct": 53.4
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -445,13 +445,13 @@
       "n": 917,
       "avg": 0.03,
       "med": 0.04,
-      "up_pct": 51.0
+      "up_pct": 50.9
      },
      "r20": {
       "n": 917,
       "avg": 0.51,
       "med": 0.91,
-      "up_pct": 60.1
+      "up_pct": 60.2
      },
      "sankou": false
     }
@@ -481,16 +481,16 @@
      "n_days": 2442,
      "episodes": 1,
      "r5": {
-      "n": 2434,
+      "n": 2435,
       "avg": 0.2,
       "med": 0.25,
       "up_pct": 55.6
      },
      "r20": {
-      "n": 2419,
+      "n": 2420,
       "avg": 0.99,
       "med": 1.19,
-      "up_pct": 63.6
+      "up_pct": 63.5
      },
      "sankou": false
     }
