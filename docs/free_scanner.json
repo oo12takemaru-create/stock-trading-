@@ -1,6 +1,6 @@
 {
- "target_date": "2026-12-09",
- "generated_at": "2026-12-10T18:03:30+09:00",
+ "target_date": "2026-12-10",
+ "generated_at": "2026-12-11T18:04:18+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
   {
@@ -8,26 +8,26 @@
    "code": "4478",
    "name": "フリー",
    "sector": "SaaS",
-   "kairi": -19.36
+   "kairi": -19.34
   },
   {
    "judge": "watch",
    "code": "7201",
    "name": "日産自動車",
    "sector": "自動車",
-   "kairi": -9.32
+   "kairi": -8.91
   },
   {
    "judge": "watch",
    "code": "8267",
    "name": "イオン",
    "sector": "小売",
-   "kairi": -8.18
+   "kairi": -8.52
   }
  ],
- "asof": "2026-12-10",
+ "asof": "2026-12-11",
  "stale": false,
- "signals_today_date": "2026-12-10",
+ "signals_today_date": "2026-12-11",
  "is_halt": false,
  "signals_today_count": 1,
  "signals_today_by_strategy": {
@@ -36,7 +36,7 @@
   "MINERVINI": 0
  },
  "signal_of_day": {
-  "scan_date": "2026-12-10",
+  "scan_date": "2026-12-11",
   "strategy": "BNF-LITE",
   "strategy_label": "逆張り（乖離）",
   "code": "4587",
