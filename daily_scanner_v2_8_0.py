@@ -766,9 +766,13 @@ def check_bnf_signal(df, sector, regime):
 # という相場フィルタを10年検証したところ、最大DDが -37.3% → -18.9% と半減した
 # (相場フィルタ検証/判定_相場フィルタ_2026-09-12.md)。
 #
-# ただし本番では **まだ判定には使わない**。まず本数を数えて配信・表示し、
-# フォワードで1四半期観察してから、フィルタとして効かせるかを決める。
-# → この関数は「数えるだけ」。買いシグナルの採否には一切影響しない。
+# 2026-09-12〜12-11 は「数えるだけ」で観察していた。
+# ★2026-12-12 本人決定: フィルタとして効かせる(apply_market_filter)★
+#   本番と同じ340銘柄で回し直して再現した(相場フィルタ検証/340銘柄再検証_2026-12/):
+#     フィルタなし 1,218件 PF1.69 最大DD-37.7% 負け年1 → あり 992件 PF2.01 最大DD-18.7% 負け年0
+#     同数を無作為に見送る200回のうち、勝率・PF・総損益・最大DDでフィルタを上回った回は0
+#     検証で見ていない 2026-09-05〜12-03 でも なし-96,179円 → あり+87,615円
+#   is_short_signal() は今も「数えるだけ」。採否を決めるのは apply_market_filter() の1か所。
 #
 # 定義は 空売り検証/backtest_short_v1.py の momentum_short_mask(use_new_low=False)
 # を1日分に写したもの。買い側 MOMENTUM の鏡写しになっている:
@@ -783,8 +787,8 @@ def check_bnf_signal(df, sector, regime):
 #     検証側(エンジン JAPAN_STOCKS) = 341銘柄(4592 サンバイオを含む)
 #     本番側(このファイルの STOCKS) = 340銘柄(サンバイオは2026-06-27に恒久除外)
 #   本数は本番ユニバース340銘柄で数える(実際に運用する対象と揃えるため)。
-#   その結果、観察値は検証値よりわずかに小さく出る可能性がある。
-#   フィルタを実際に効かせる判断をする前に、340銘柄で検証を回し直して確かめること。
+#   340銘柄で数え直した本数と341銘柄の本数が違うのは10年で10日、見送りの判定が変わる日は0日
+#   (2026-12-07 確認済み)。
 # ============================================================
 
 def sp500_changes(global_data):
@@ -882,6 +886,42 @@ def is_short_signal(df, sp500_change_1d=0.0, sp500_change_3d=0.0):
         return False
 
     return True
+
+
+# ------------------------------------------------------------
+# ★相場フィルタ本体 (2026-12-12 本番ON)
+#   地合いが BEARISH/PANIC で、売りシグナルが MARKET_FILTER_MIN_COUNT 本以上出ている回は、
+#   新規買いを見送る。検証エンジンの --short-signal-max 0 --ssf-regimes BEARISH,PANIC と同じ意味。
+#   見送った分は捨てずに result["filtered_signals"] に残す(あとで実測するため)。
+#   止めたいときは環境変数 MARKET_FILTER=off (コードを戻さずに無効化できる)。
+#
+#   ⚠ PANIC の日の見送りは、検証では利益を減らしていた(見送った玉 51件 +494,860円)。
+#     ただし PANIC は10年で29日・ほぼ2020年3月の1局面だけなので、事前に決めた
+#     「BEARISH と PANIC の両方」のまま入れた(最大DDは両方 -18.7% / BEARISHのみ -21.5%)。
+#     実測がたまったら MARKET_FILTER_REGIMES を見直す。
+#   ⚠ 本数は「その回の最新の足」で数える。検証は終値で数えているので、対応するのは夕方の回。
+#     ザラ場の回は出来高1.5倍の条件がまだ満たされにくく、本数は少なめに出る(=見送りは弱めに働く)。
+# ------------------------------------------------------------
+MARKET_FILTER_REGIMES = ("BEARISH", "PANIC")
+MARKET_FILTER_MIN_COUNT = 1
+
+
+def market_filter_enabled():
+    return os.environ.get("MARKET_FILTER", "on").strip().lower() not in ("off", "0", "false", "no")
+
+
+def apply_market_filter(signals, regime, short_count, enabled=True):
+    """相場フィルタをかける。戻り値: (残すシグナル, 見送ったシグナル, 発動したか)
+
+    発動 = enabled かつ 地合いが対象 かつ 本数が閾値以上。
+    発動した回は新規買いをすべて見送る(BEARISH/PANIC で出るのは BNF-LITE だけ)。
+    本数が取れなかったとき(None)は発動しない=今までどおり出す(欠落より過剰の側に倒す)。
+    """
+    if not enabled or short_count is None:
+        return list(signals), [], False
+    if regime not in MARKET_FILTER_REGIMES or short_count < MARKET_FILTER_MIN_COUNT:
+        return list(signals), [], False
+    return [], list(signals), True
 
 
 def check_momentum_signal(df, sp500_change_1d=0.0, sp500_change_3d=0.0):
@@ -1241,6 +1281,9 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
     #   取得失敗は本当の失敗だけを数える。外した銘柄は ended に名前と最終売買日を残す
     last_days, delisted_error = load_delisted_last_days()
     ended = []
+    # ★相場フィルタ用: この回の売りシグナル(20日安値ブレイク)の本数
+    short_sig_count = 0
+    short_sig_names = []
 
     for ticker, (name, sector) in STOCKS.items():
         if progress_callback:
@@ -1258,6 +1301,15 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
 
         df = prepare_indicators(df)
         scanned += 1
+
+        # ★相場フィルタ用の本数(買いの判定より前に・全銘柄で数える)
+        try:
+            if is_short_signal(df, sp500_change_1d, sp500_change_3d):
+                short_sig_count += 1
+                if len(short_sig_names) < 8:
+                    short_sig_names.append(f"{name}({ticker.replace('.T', '')})")
+        except Exception:
+            pass
 
         # BNF-LITE (PANIC/BEARISH/NEUTRAL のみ、HALT中でもBNFは発動)
         if regime in ("PANIC", "BEARISH", "NEUTRAL"):
@@ -1335,6 +1387,11 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
                         "regime": regime,
                     })
 
+    # ★相場フィルタ(2026-12-12 本番ON): BEARISH/PANIC で売りシグナルが出ている回は新規買いを見送る
+    mf_enabled = market_filter_enabled()
+    signals, filtered_signals, mf_active = apply_market_filter(
+        signals, regime, short_sig_count, enabled=mf_enabled)
+
     return {
         "timestamp": now.isoformat(),
         "regime": regime,
@@ -1349,6 +1406,11 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
         "delisted_error": delisted_error,
         "total_stocks": total,
         "signals": signals,
+        "short_signals": short_sig_count,
+        "short_signal_names": short_sig_names,
+        "market_filter_enabled": mf_enabled,
+        "market_filter_active": mf_active,
+        "filtered_signals": filtered_signals,
         "capital": capital,
         "risk_pct": risk_pct,
     }
@@ -1469,6 +1531,25 @@ def generate_markdown_report(result, concise=False):
         lines.append(f"## 🟢 サーキットブレーカー: NORMAL")
     lines.append("")
 
+    # ★相場フィルタ(2026-12-12〜)
+    ss = result.get("short_signals")
+    if ss is not None:
+        if result.get("market_filter_active"):
+            skipped = result.get("filtered_signals") or []
+            lines.append("## 🛑 相場フィルタ: **発動(新規買いを見送り)**")
+            lines.append(f"- 地合い {result['regime']} で、売りシグナル(20日安値ブレイク)が {ss} 本出ています")
+            if skipped:
+                lines.append(f"- 見送った買い候補: {len(skipped)} 件（"
+                             + "、".join(f"{s['name']}({s['ticker'].replace('.T', '')})" for s in skipped[:12])
+                             + ("…" if len(skipped) > 12 else "") + "）")
+            else:
+                lines.append("- 見送った買い候補: 0 件")
+        elif not result.get("market_filter_enabled", True):
+            lines.append(f"## ⚪ 相場フィルタ: 停止中(MARKET_FILTER=off) / 売りシグナル {ss} 本")
+        else:
+            lines.append(f"## 🟢 相場フィルタ: 発動なし / 売りシグナル {ss} 本")
+        lines.append("")
+
     # スキャン状況
     lines.append(f"## 📋 スキャン結果")
     lines.append(f"- 検証銘柄: {result['total_stocks']} 銘柄")
@@ -1490,8 +1571,12 @@ def generate_markdown_report(result, concise=False):
     if not signals:
         lines.append("## ❌ 本日のシグナル: **なし**")
         lines.append("")
-        lines.append("> 今日はエントリー候補がありませんでした。")
-        lines.append("> 相場環境が改善するまで待機してください。")
+        if result.get("market_filter_active") and result.get("filtered_signals"):
+            lines.append("> 相場フィルタが発動したため、新規買いを見送りました。")
+            lines.append("> 売りシグナルが0本になる(売りが止まる)まで待機してください。")
+        else:
+            lines.append("> 今日はエントリー候補がありませんでした。")
+            lines.append("> 相場環境が改善するまで待機してください。")
         return "\n".join(lines)
 
     # ★2026-09-30: 前営業日から続いているシグナルは「継続中」に分ける。

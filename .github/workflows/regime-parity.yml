@@ -18,6 +18,7 @@ on:
       - 'precompute/thresholds.json'
       - 'precompute/config.py'
       - 'tests/test_regime_parity.py'
+      - 'tests/test_market_filter.py'
       - 'tests/test_regime_parity_precompute.py'
       - '.github/workflows/regime-parity.yml'
   push:
@@ -29,6 +30,7 @@ on:
       - 'precompute/thresholds.json'
       - 'precompute/config.py'
       - 'tests/test_regime_parity.py'
+      - 'tests/test_market_filter.py'
       - 'tests/test_regime_parity_precompute.py'
   workflow_dispatch:
 
@@ -52,3 +54,8 @@ jobs:
 
       - name: Test regime parity (precompute == engine == scanner)
         run: python -X utf8 tests/test_regime_parity_precompute.py
+
+      # 2026-12-12: 相場フィルタ(BEARISH/PANIC で売りシグナルが出ている回は新規買いを見送る)を本番ONにした。
+      #   買いシグナルを消す仕組みなので、条件の取り違えをここで止める(作り物のデータ・通信なし)。
+      - name: Test market filter (BEARISH/PANIC × 売りシグナル本数)
+        run: python -X utf8 tests/test_market_filter.py

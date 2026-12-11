@@ -833,14 +833,17 @@ def run_digest(trades_path="trades.json", stops_path="stops.json",
             lines.append(f"相場: 日経{market['nikkei']:,}(25MA{market['dev25']:+.1f}%)"
                          + (f" / 騰落レシオ25日 {adr}" if adr else "")
                          + f" / 静けさ{market['calm_pctile']}%ile")
-        # ★売りシグナル本数(2026-09-12〜 観察中。まだ発注判定には使っていない)
+        # ★売りシグナル本数(2026-12-12〜 相場フィルタとして本番ON。判定は ds.apply_market_filter)
         ss = market.get("short_signals")
         if ss is not None:
             note = "" if regime in ("BEARISH", "PANIC") else "(強気・中立では判定に使いません)"
             lines.append(f"売りシグナル(20日安値ブレイク): {ss}件 {note}")
             if ss and regime in ("BEARISH", "PANIC"):
-                lines.append("  ※検証では、弱気・暴落でこれが1件以上出た日の新規買いを見送ると")
-                lines.append("    最大DDが半減しました。**観察中のため今は自動では止めません。**")
+                if ds.market_filter_enabled():
+                    lines.append("  ※相場フィルタの対象です。弱気・暴落でこれが1件以上出ている回は、")
+                    lines.append("    新規買いシグナルを出しません(検証では最大DDが半減)。")
+                else:
+                    lines.append("  ※相場フィルタは停止中(MARKET_FILTER=off)です。")
             names = market.get("short_signal_names") or []
             if names:
                 lines.append("  内訳: " + "、".join(names[:6])
