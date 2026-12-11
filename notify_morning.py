@@ -111,6 +111,12 @@ REGIME_JP = {"BULLISH": "強気", "NEUTRAL": "中立", "BEARISH": "弱気", "PAN
 AI_JP = {"attack": "攻め", "lean_attack": "やや攻め", "neutral": "中立", "lean_defense": "やや守り", "defense": "守り"}
 # 文面に入れない言葉（推奨・断定・リアルタイム）。当たった行は落とす
 BANNED = re.compile(r"買い時|売り時|買うべき|売るべき|おすすめ|オススメ|推奨|狙い目|チャンス|必ず|確実|絶対|急騰確定|リアルタイム")
+# 件名に AI朝刊の見出しを入れるときの、より厳しい言葉の網（2026-12-12）。当たったら見出しは件名に入れない（本文の扱いは今までどおり）
+SUBJECT_NG = re.compile(r"買い|売り|推奨|おすすめ|オススメ|必ず|リアルタイム|予想|狙い目|有望|チャンス|面白い|過熱|底|天井|警戒|要注意|儲か|資金流入|候補|割安|割高")
+SUBJECT_HOOK_MAX = 30    # 件名に入れる見出しの長さの上限（スマホの受信一覧で見える長さ）
+NAME_MAX = 12            # 件名に入れる社名の長さの上限
+# 決算の予定の「あと◯営業日」（2026-12-12・決算シーズンに向けて）。今日・明日は今までどおり毎日、この営業日数の前にも1行
+COUNTDOWN = (5, 3)
 
 
 # ─────────────────────────────── 日付
@@ -221,6 +227,9 @@ class Facts:
         self.hakken = None     # 今日の発見の日付（前営業日のものがあるときだけ）
         self.ai = None         # 今朝の AI朝刊の結論 (見立て, 1行, 生成時刻)。今日の号があるときだけ（2026-11-13）
         self.call = None       # アーサーの今日の予想の1行（today_call から機械で組む・AI の文は入れない・2026-12-09）
+        self.scheduled = set() # 今日以降の決算の予定が kessan.json にある銘柄（2026-12-12）
+        self._ato = {}         # 決算またぎ帳（docs/kessan_ato/コード.json）を銘柄ごとに1回だけ読む
+        self._done = set()     # ensure 済みの銘柄
 
     def add(self, code, rank, text):
         if BANNED.search(text):
@@ -331,14 +340,24 @@ class Facts:
         t1 = next_bizday(self.today).isoformat()
         first_of_week = self.p1.isocalendar()[:2] != self.today.isocalendar()[:2]
         fri = (self.today + timedelta(days=4 - self.today.weekday())).isoformat()
+        # あと◯営業日（2026-12-12）: 今日から数えて COUNTDOWN 営業日後の日
+        ahead, d_ = {}, self.today
+        for k in range(1, max(COUNTDOWN) + 1):
+            d_ = next_bizday(d_)
+            if k in COUNTDOWN:
+                ahead[d_.isoformat()] = k
         for day in ks.get("days") or []:
             dd = day.get("d") or ""
+            if dd >= t0:
+                self.scheduled.update(it["c"] for it in day.get("items") or [] if it.get("c"))
             if dd == t0:
                 w = "今日"
             elif dd == t1:
                 w = "明日" if (date.fromisoformat(t1) - self.today).days == 1 else f"次の営業日 {mdw(t1)}"
             elif first_of_week and t1 < dd <= fri:
                 w = f"今週 {mdw(dd)}"
+            elif dd in ahead:
+                w = f"あと{ahead[dd]}営業日 {mdw(dd)}"
             else:
                 continue
             for it in day.get("items") or []:
@@ -374,6 +393,47 @@ class Facts:
     def weight(self, code):
         """銘柄の並び順に使う段（いちばん重い出来事の段）"""
         return min((TIER.get(r, 9) for r, _ in self.ev.get(code) or []), default=9)
+
+    def ato(self, code):
+        """決算またぎ帳（kessan_ato.py が書く docs/kessan_ato/コード.json）。無い・読めないときは None"""
+        if code not in self._ato:
+            d = load(f"kessan_ato/{code}.json") if (DOCS / "kessan_ato" / f"{code}.json").exists() else None
+            self._ato[code] = d if isinstance(d, dict) and isinstance(d.get("rows"), list) and isinstance(d.get("cols"), list) else None
+        return self._ato[code]
+
+    def ensure(self, code):
+        """登録銘柄の決算の行を足す（2026-12-12・compose が銘柄ごとに呼ぶ。同じ銘柄は1回だけ）
+          - 決算の予定の行があれば、前回の発表のときの「発表前の終値→翌営業日の終値」を同じ行に（決算またぎ帳）
+          - 予定がまだ kessan.json に無い銘柄は、前年の同じ時期（今日の翌日〜14日後に当たる日）に発表していれば、
+            週の最初の営業日にだけ「前年は ◯/◯ に発表・今年の日付はまだ」の1行"""
+        if code in self._done:
+            return
+        self._done.add(code)
+        a = self.ato(code)
+        if not a:
+            return
+        cols, t0 = a["cols"], self.today.isoformat()
+        try:
+            i_d, i_q, i_c1 = cols.index("発表日"), cols.index("四半期"), cols.index("前の終値→翌営業日の終値")
+        except ValueError:
+            return
+        past = sorted((r for r in a["rows"] if isinstance(r, list) and len(r) > i_c1 and str(r[i_d]) < t0), key=lambda r: str(r[i_d]), reverse=True)
+        ev = self.ev.get(code) or []
+        for k, (rank, text) in enumerate(ev):
+            if rank == 7 and past and isinstance(past[0][i_c1], (int, float)):
+                ev[k] = (rank, text + f"・前回（{md(past[0][i_d])}）は発表前の終値→翌営業日の終値 {past[0][i_c1]:+.1f}%")
+        if code in self.scheduled or self.p1.isocalendar()[:2] == self.today.isocalendar()[:2]:
+            return
+        for r in past:
+            try:
+                d0 = date.fromisoformat(str(r[i_d])[:10])
+                same = d0.replace(year=d0.year + 1)
+            except ValueError:
+                continue
+            if 1 <= (same - self.today).days <= 14:
+                q = Q_JP.get(r[i_q], r[i_q] or "")
+                self.add(code, 7, f"決算の時期：前年は {mdw(d0.isoformat())}に{q or '決算'}を発表（今年の日付はまだ発表されていません）")
+                break
 
     def lines(self, code):
         ev = sorted(self.ev.get(code) or [], key=lambda x: x[0])
@@ -441,11 +501,48 @@ def rows_text(rows):
 
 
 def rows_html(rows):
+    # 2026-12-12: 行ごとの「開く →」をやめ、見出しを控えめなリンクに（サイトへ戻る大きなボタンは1通に1つ＝button_html）
     return [f'<div style="{BOX}">'
-            f'<div style="font-size:16px;font-weight:bold">{escape(a)}</div>'
+            f'<div style="font-size:16px;font-weight:bold"><a href="{u}" style="color:#1f2933;text-decoration:none">{escape(a)}</a></div>'
             f'<div style="margin-top:4px">{escape(b)}</div>'
-            f'<div style="margin-top:4px;color:#4a5560;font-size:14px">{escape(n)}</div>'
-            f'<div style="margin-top:6px"><a href="{u}" {A}>開く →</a></div></div>' for a, b, u, n in rows]
+            f'<div style="margin-top:4px;color:#4a5560;font-size:14px">{escape(n)}</div></div>' for a, b, u, n in rows]
+
+
+def button_html(label, url):
+    """サイトへ戻る大きなボタン（1通に1つ）。スマホの指で押せる高さ"""
+    return (f'<p style="margin:14px 0"><a href="{url}" style="display:inline-block;padding:12px 20px;background:#0b6b3a;'
+            f'color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold">{escape(label)}</a></p>')
+
+
+def subject_hook(F):
+    """件名の前に置く、その日だけの1行（AI朝刊の見出し）。長い・言葉の網に当たる日は None（2026-12-12）"""
+    if not F.ai:
+        return None
+    hd = (F.ai[1] or "").strip()
+    if not hd or len(hd) > SUBJECT_HOOK_MAX or SUBJECT_NG.search(hd):
+        return None
+    return hd
+
+
+def subject_label(F, code):
+    """件名に入れる、その銘柄のいちばん重い出来事の呼び名（2026-12-12）"""
+    r, t = min(F.ev.get(code) or [(9, "")], key=lambda x: x[0])
+    if r == 0:
+        return "決算の発表"
+    if r == 1:
+        return "ストップ安" if "ストップ安" in t else "ストップ高"
+    if r == 7:
+        m = re.match(r"(今日|明日|次の営業日|今週|あと(\d)営業日)", t)
+        if m and m.group(2):
+            return f"あと{m.group(2)}営業日で決算"
+        if m and m.group(1) in ("今日", "明日"):
+            return f"{m.group(1)}決算の予定"
+        return "決算の予定" if m else "決算の時期"
+    return EV_LABEL.get(r, "出来事")
+
+
+def short_name(n):
+    return n if len(n) <= NAME_MAX else n[:NAME_MAX - 1] + "…"
 
 
 def sender_text():
@@ -484,25 +581,18 @@ def compose_market(F, token):
     h = ['<div style="max-width:600px;margin:0 auto;padding:0 16px;font-size:15px;line-height:1.7;color:#1f2933">',
          f'<p style="margin:16px 0 10px">{escape(head)}</p>']
     h += rows_html(rows)
+    # サイトへ戻る大きなボタンは1つ（2026-12-12）: 今朝の号があれば AI朝刊、無ければ温度計
+    h.append(button_html("今朝の AI朝刊を読む →", f"{SITE}/ai.html?{UTM}") if F.ai else button_html("相場の温度計を見る →", f"{SITE}/radar.html?{UTM}"))
     h.append('<hr style="border:none;border-top:1px solid #dde3ea;margin:16px 0">')
-    h += [f'<div style="margin:4px 0">{escape(a)}：{escape(b)} <a href="{u}" {A}>開く →</a></div>' for a, b, u in tail]
+    h += [f'<div style="margin:4px 0;font-size:14px">{escape(a)}：{escape(b)} <a href="{u}" {A}>開く</a></div>' for a, b, u in tail]
     h.append(f'<p style="color:#666;font-size:13px;margin-top:16px">{escape(note)}<br>このメールは株レーダーの「朝の1通」（地合いと AI朝刊の結論だけ）を申し込んだ方に送っています。<br>'
              f'<a href="{stop}" style="color:#666">配信を止める</a>（押すとすぐ止まり、メールアドレスを消します）</p>'
              + sender_html() + '</div>')
-    subject = f"株レーダー 朝の1通（{md(F.today.isoformat())}）" + "・".join(market_parts(F))
+    # 件名（2026-12-12）: その日の AI朝刊の見出しを前に（毎朝同じ形の件名は開かれにくい）。見出しを使えない日は今までの形
+    hook = subject_hook(F)
+    subject = (f"【株レーダー】{hook}｜{md(F.today.isoformat())} 朝の1通" if hook
+               else f"株レーダー 朝の1通（{md(F.today.isoformat())}）" + "・".join(market_parts(F)))
     return {"subject": subject, "text": "\n".join(text), "html": "\n".join(h), "n": 0, "stop": stop}
-
-
-def ev_summary(F, codes):
-    """件名の「決算1件・大きな値動き2件」。呼び名ごとに出来事のある銘柄の数（重い順に2つまで）"""
-    cnt = {}
-    for c in codes:
-        for lab in {EV_LABEL.get(r) for r, _ in F.ev.get(c) or [] if EV_LABEL.get(r)}:
-            cnt[lab] = cnt.get(lab, 0) + 1
-    order = list(dict.fromkeys(EV_LABEL[r] for r in sorted(EV_LABEL)))
-    labs = [x for x in order if x in cnt]
-    s = "・".join(f"{x}{cnt[x]}件" for x in labs[:2])
-    return s + ("ほか" if len(labs) > 2 else "")
 
 
 def _jst_date(iso):
@@ -528,6 +618,8 @@ def compose(F, codes, token, notice=None):
     notice: None＝案内なし／"old"＝旧方式（出来事の日だけ）から切り替わった人／"new"＝1通型で始めた人（最初の1通）"""
     if not codes:
         return compose_market(F, token)
+    for c in codes:
+        F.ensure(c)                              # 決算の予定に前回の値動き・前年の決算の時期（2026-12-12）
     blocks = [(c, F.names.get(c) or c, F.lines(c)) for c in codes]
     blocks = [b for b in blocks if b[2]]
     blocks.sort(key=lambda b: F.weight(b[0]))   # 重い出来事の銘柄から（同じ段はボードの順）
@@ -558,21 +650,24 @@ def compose(F, codes, token, notice=None):
         nt = ""
     stop_label = "配信を止める（押すとすぐ止まり、メールアドレスと銘柄コードを消します）"
 
+    # 並び（2026-12-12）: 登録銘柄に出来事がある日は「あなたの銘柄」を地合いより上に（決算が近い・大きく動いた、を一番上に）。
+    #   出来事の無い日は今までどおり地合いが上・銘柄の1行が下
+    mine_first = bool(blocks)
+    t_mine = [f"■■ {sec}", f"マイボードで損益を見る → {HOLD_URL}", ""]
+    if blocks:
+        for c, n, ls in blocks:
+            t_mine.append(f"■ {n}（{c}）")
+            t_mine += [f"・{x}" for x in ls]
+            if c in one:
+                t_mine.append(f"・アーサー（{md(one[c][1])}）：{one[c][0]}")
+            t_mine.append(f"  {karte(c)}")
+            t_mine.append("")
+    else:
+        t_mine += [f"・{NO_EVENT_LINE}", ""]
     text = [head, ""]
     if nt:
         text += [nt, f"{stop_label}：{stop}", ""]
-    text += rows_text(rows)
-    text += [f"■■ {sec}", f"マイボードで損益を見る → {HOLD_URL}", ""]
-    if blocks:
-        for c, n, ls in blocks:
-            text.append(f"■ {n}（{c}）")
-            text += [f"・{x}" for x in ls]
-            if c in one:
-                text.append(f"・アーサー（{md(one[c][1])}）：{one[c][0]}")
-            text.append(f"  {karte(c)}")
-            text.append("")
-    else:
-        text += [f"・{NO_EVENT_LINE}", ""]
+    text += (t_mine + rows_text(rows)) if mine_first else (rows_text(rows) + t_mine)
     text.append("―――")
     text += [f"{a}：{b}  {u}" for a, b, u in tail]
     text += ["", note, "このメールは株レーダーのマイボードで「朝の1通」を申し込んだ方に送っています。",
@@ -580,36 +675,45 @@ def compose(F, codes, token, notice=None):
              f"{stop_label}：{stop}"] + sender_text()
 
     # スマホの Gmail で読みやすく: 本文 15px・行間 1.7・最大 600px・左右の余白 16px・銘柄名 16px 太字
+    # サイトへ戻る大きなボタンは「マイボードで損益を見る →」の1つだけ（2026-12-12）。銘柄名はカルテへの控えめなリンク
     h = ['<div style="max-width:600px;margin:0 auto;padding:0 16px;font-size:15px;line-height:1.7;color:#1f2933">',
          f'<p style="margin:16px 0 10px">{escape(head)}</p>']
     if nt:
         h.append(f'<div style="margin:10px 0 14px;padding:10px 12px;background:#f3f7f5;border-radius:8px;font-size:14px">{escape(nt)}<br>'
                  f'<a href="{stop}" style="color:#0b6b3a">配信を止める</a>（押すとすぐ止まり、メールアドレスと銘柄コードを消します）</div>')
-    h += rows_html(rows)
-    h.append(f'<div style="margin:22px 0 8px;font-size:17px;font-weight:bold">{escape(sec)}</div>')
-    h.append(f'<p style="margin:0 0 12px"><a href="{HOLD_URL}" style="display:inline-block;padding:10px 18px;background:#0b6b3a;'
-             'color:#ffffff;text-decoration:none;border-radius:8px;font-weight:bold">マイボードで損益を見る →</a></p>')
+    h_mine = [f'<div style="margin:{"8px" if mine_first else "22px"} 0 8px;font-size:17px;font-weight:bold">{escape(sec)}</div>']
     if blocks:
         for c, n, ls in blocks:
-            h.append(f'<div style="{BOX}">'
-                     f'<div style="font-size:16px;font-weight:bold"><a href="{karte(c)}" style="color:#0b6b3a;text-decoration:none">{escape(n)}（{c}）</a></div>'
-                     + "".join(f'<div style="margin-top:4px">・{escape(x)}</div>' for x in ls)
-                     + (f'<div style="margin-top:6px;color:#4a5560;font-size:14px">アーサー（{md(one[c][1])}）：{escape(one[c][0])}</div>'
-                        if c in one else "")
-                     + f'<div style="margin-top:6px"><a href="{karte(c)}" {A}>カルテを見る →</a></div></div>')
+            h_mine.append(f'<div style="{BOX}">'
+                          f'<div style="font-size:16px;font-weight:bold"><a href="{karte(c)}" style="color:#0b6b3a;text-decoration:none">{escape(n)}（{c}）</a></div>'
+                          + "".join(f'<div style="margin-top:4px">・{escape(x)}</div>' for x in ls)
+                          + (f'<div style="margin-top:6px;color:#4a5560;font-size:14px">アーサー（{md(one[c][1])}）：{escape(one[c][0])}</div>'
+                             if c in one else "")
+                          + '</div>')
     else:
-        h.append(f'<div style="{BOX};color:#4a5560">{escape(NO_EVENT_LINE)}</div>')
+        h_mine.append(f'<div style="{BOX};color:#4a5560">{escape(NO_EVENT_LINE)}</div>')
+    h_mine.append(button_html("マイボードで損益を見る →", HOLD_URL))
+    if mine_first:
+        h += h_mine + ['<div style="margin:22px 0 4px;font-size:15px;font-weight:bold;color:#4a5560">今日の地合い</div>'] + rows_html(rows)
+    else:
+        h += rows_html(rows) + h_mine
     h.append('<hr style="border:none;border-top:1px solid #dde3ea;margin:16px 0">')
-    h += [f'<div style="margin:4px 0">{escape(a)}：{escape(b)} <a href="{u}" {A}>開く →</a></div>' for a, b, u in tail]
+    h += [f'<div style="margin:4px 0;font-size:14px">{escape(a)}：{escape(b)} <a href="{u}" {A}>開く</a></div>' for a, b, u in tail]
     h.append(f'<p style="color:#666;font-size:13px;margin-top:16px">{escape(note)}<br>このメールは株レーダーのマイボードで「朝の1通」を申し込んだ方に送っています。<br>'
              f'<a href="{HOLD_URL}" style="color:#666">通知の銘柄を変える</a>（マイボードで「通知の銘柄を更新」）<br>'
              f'<a href="{stop}" style="color:#666">配信を止める</a>（押すとすぐ止まり、メールアドレスと銘柄コードを消します）</p>'
              + sender_html() + '</div>')
+    # 件名（2026-12-12）: 出来事のある日は、いちばん重い出来事の銘柄名を前に（「トヨタ自動車：決算の発表ほか2銘柄｜12/12 朝の1通」）。
+    #   出来事の無い日は、その日の AI朝刊の見出し（使えない日は今までの形）
     if blocks:
-        subject = f"【株レーダー】{md(today)} の地合い｜登録銘柄に{ev_summary(F, [c for c, _, _ in blocks])}"
+        c0, n0, _ = blocks[0]
+        lab = subject_label(F, c0)
+        subject = f"【株レーダー】{short_name(n0)}：{lab}" + (f"ほか{len(blocks) - 1}銘柄" if len(blocks) > 1 else "") + f"｜{md(today)} 朝の1通"
     else:
+        hook = subject_hook(F)
         parts = ([REGIME_JP.get(F.regime[0], F.regime[0])] if F.regime else []) + ([f"AI朝刊 {AI_JP[F.ai[0]]}"] if F.ai else [])
-        subject = f"【株レーダー】{md(today)} の地合い｜" + "・".join(parts)   # 出来事の無い日は銘柄に触れない
+        subject = (f"【株レーダー】{hook}｜{md(today)} 朝の1通" if hook
+                   else f"【株レーダー】{md(today)} の地合い｜" + "・".join(parts))   # 出来事の無い日は銘柄に触れない
     return {"subject": subject, "text": "\n".join(text), "html": "\n".join(h), "n": len(blocks), "stop": stop}
 
 
