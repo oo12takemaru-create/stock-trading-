@@ -29,6 +29,7 @@
   - 決算の予定（kessan.json）: 今日・明日（＝次の営業日）は毎日、今週のほかの日は週の最初の営業日だけ
   銘柄は出来事の重い順（決算の発表 → ストップ高/安・±5% → 空売り/大量保有/分割/配当 → 決算の予定）
   増収増益などの札は売上と営業利益の前年同期比（営業利益が無い会社は経常利益→純利益）。判定できなければ付けない
+  地合いの段の最後に、今日・次の営業日の相場の予定（event_score.json の schedule・予定のある日だけ・yotei_line・2026-12-13）
   上に地合い（温度計・AI朝刊）、「あなたの銘柄」の節の頭にマイボードへのボタン。末尾にマイボード（AIに聞く・通知の銘柄を変える）・今日の発見のリンク、停止のリンク
 
 ■ 守り
@@ -120,6 +121,13 @@ SUBJECT_HOOK_MAX = 30    # 件名に入れる見出しの長さの上限（ス�
 NAME_MAX = 12            # 件名に入れる社名の長さの上限
 # 決算の予定の「あと◯営業日」（2026-12-12・決算シーズンに向けて）。今日・明日は今までどおり毎日、この営業日数の前にも1行
 COUNTDOWN = (5, 3)
+# 相場の予定の行（2026-12-13）: event_score.json の schedule（相場の暦・event-score.yml が毎月2日に作り直す）から
+#   今日と次の営業日の予定を地合いの段に1行。対象は schedule にある種類だけ（大納会・6月/12月の権利付き最終日は schedule に無い）
+YOTEI_KINDS = ("fomc", "boj", "sq", "sq_minor", "cpi", "payroll", "kenri", "kenri_ex", "topix")
+YOTEI_STALE_DAYS = 45    # 月1回の更新が1回落ちたら（updated が45日より前）止まったとみなして行を出さない
+YOTEI_MAX = 4            # 1行に載せる予定の数の上限（超えた分は「ほか n 件」）
+YOTEI_SEND = (7, 30)     # 朝の1通の時刻。今日の予定でこれより前の時刻（FOMC の午前4:00 など）は「発表済み」
+YOTEI_URL = f"{SITE}/calendar.html?{UTM}"
 
 
 # ─────────────────────────────── 日付
@@ -231,6 +239,7 @@ class Facts:
         self.ai = None         # 今朝の AI朝刊の結論 (見立て, 1行, 生成時刻)。今日の号があるときだけ（2026-11-13）
         self.call = None       # アーサーの今日の予想の1行（today_call から機械で組む・AI の文は入れない・2026-12-09）
         self.scheduled = set() # 今日以降の決算の予定が kessan.json にある銘柄（2026-12-12）
+        self.yotei = None      # 今日・次の営業日の相場の予定の1行（event_score.json の schedule・2026-12-13）
         self._ato = {}         # 決算またぎ帳（docs/kessan_ato/コード.json）を銘柄ごとに1回だけ読む
         self._done = set()     # ensure 済みの銘柄
 
@@ -392,6 +401,12 @@ class Facts:
             hd = (L.get("headline") or "").strip()
             self.ai = (L["stance"], "" if (not hd or BANNED.search(hd) or len(hd) > 80) else hd, (L.get("updated") or "")[:16])
             self.call = call_line(L.get("today_call"), self.today)
+        # 相場の予定（2026-12-13）。読めない・古い・形が違うときは行を出さないだけ（朝の1通は今までどおり）
+        try:
+            self.yotei = yotei_line(load("event_score.json"), self.today)
+        except Exception as e:  # 予定の1行で全員の配信を止めない
+            print(f"  event_score.json: 予定の行を作れない {e}（この行は出さない）", file=sys.stderr)
+            self.yotei = None
 
     def weight(self, code):
         """銘柄の並び順に使う段（いちばん重い出来事の段）"""
@@ -459,6 +474,71 @@ def call_line(tc, today):
     return f"{w}（{md(prev_biz(today).isoformat())} の終値{int(line):,}円より{w}で引ける）"
 
 
+def _jst_dt(iso):
+    """schedule の iso（例 2027-01-28T04:00:00+09:00）を日本時間の datetime に。時差の無い形は日本時間とみなす"""
+    t = datetime.fromisoformat(str(iso).replace("Z", "+00:00"))
+    return (t if t.tzinfo else t.replace(tzinfo=JST)).astimezone(JST)
+
+
+def yotei_line(es, today):
+    """今日・次の営業日の相場の予定の1行（2026-12-13）。例
+      「今日 昼ごろ: 日銀会合 結果発表（12/17-18開催）」
+      「次の営業日 1/28（木） 午前4:00: FOMC結果発表（1/26-27開催）」（1/27 の朝）
+      「今日 午前4:00（発表済み）: FOMC結果発表（1/26-27開催）」（1/28 の朝）
+    日付はどれも日本時間。米国の発表は schedule の日本の日付で数える（FOMC は日本時間の午前4:00 の日）。
+    次の営業日の前に東証の休場日があれば、その日の予定（米国の指標など）も日付と「東証は休場」をつけて載せる。
+    予定の日付が今日か次の営業日までのものだけを拾うので、予定表が古くても過ぎた予定を「今日」とは書かない。
+    予定表が無い・壊れている・YOTEI_STALE_DAYS より古い・予定が無い日は None（行を出さない）"""
+    if not isinstance(es, dict) or not isinstance(es.get("schedule"), list):
+        return None
+    try:
+        upd = _jst_dt(es.get("updated") or "").date()
+    except (TypeError, ValueError):
+        print("  event_score.json: updated が読めない（予定の行は出さない）", file=sys.stderr)
+        return None
+    if (today - upd).days > YOTEI_STALE_DAYS:
+        print(f"::warning::event_score.json の更新が {upd} で止まっている（{YOTEI_STALE_DAYS}日より前）。相場の予定の行は出さない")
+        return None
+    t0, t1 = today.isoformat(), next_bizday(today).isoformat()
+    cut = datetime(today.year, today.month, today.day, *YOTEI_SEND, tzinfo=JST)
+    items, seen = [], set()
+    for x in es["schedule"]:
+        if not isinstance(x, dict) or x.get("k") not in YOTEI_KINDS:
+            continue
+        d, t, tm = str(x.get("d") or "")[:10], str(x.get("t") or "").strip(), str(x.get("time") or "").strip()
+        if not (t0 <= d <= t1) or not t or len(t) > 40 or (d, t) in seen:
+            continue
+        if BANNED.search(t + tm) or SUBJECT_NG.search(t + tm) or len(tm) > 8:
+            print(f"  event_score.json: 使わない言葉・形の違う予定は落とした: {d} {x.get('k')}", file=sys.stderr)
+            continue
+        try:
+            date.fromisoformat(d)
+            at = _jst_dt(x["iso"]) if x.get("iso") else None
+        except (TypeError, ValueError):
+            continue
+        if at is not None and at.date().isoformat() != d:
+            continue                                    # 日付と時刻が食い違う行は出さない
+        seen.add((d, t))
+        done = d == t0 and at is not None and at < cut
+        items.append((d, at.isoformat() if at else d, tm, t, done))
+    if not items:
+        return None
+    items.sort(key=lambda it: (it[0], it[1]))
+    more = len(items) - YOTEI_MAX
+    items = items[:YOTEI_MAX]
+    out, cur = [], None
+    for d, _, tm, t, done in items:
+        s = (f"{tm}（発表済み）: {t}" if done else f"{tm}: {t}") if tm else t
+        if d != cur:
+            cur = d
+            lab = "今日" if d == t0 else f"次の営業日 {mdw(d)}" if d == t1 else f"{md(d)}（{WD[date.fromisoformat(d).weekday()]}・東証休場）"
+            out.append([lab, s])
+        else:
+            out[-1].append(s)
+    line = "／".join(g[0] + ("" if g[0].endswith("）") else " ") + "、".join(g[1:]) for g in out)
+    return line + (f"（ほか{more}件は相場の暦で）" if more > 0 else "")
+
+
 # ─────────────────────────────── 文面
 def karte(code):
     return f"{SITE}/stocks/{code}.html?{UTM}"
@@ -483,6 +563,10 @@ def market_rows(F):
     if F.ai and getattr(F, "call", None):
         rows.append(("アーサーの今日の予想", F.call, ai,
                      "相場全体の向きの予想で、売買のすすめではありません。夕方に機械が当たり外れを採点し、外れも残します"))
+    # 相場の予定（2026-12-13）: 全員に同じ1行。予定のある日だけ。地合いも AI朝刊も無い日は足さない（送る・送らないの判断を変えない）
+    if rows and getattr(F, "yotei", None):
+        rows.append(("今日・次の営業日の相場の予定", F.yotei, YOTEI_URL,
+                     "株レーダーの相場の暦（FOMC・日銀会合・SQ・米CPI・米雇用統計など）から。時刻は日本時間です"))
     return rows
 
 

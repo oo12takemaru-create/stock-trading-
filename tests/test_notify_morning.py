@@ -370,5 +370,71 @@ ok("last_sent=lt.1970-01-02" in qs[2] and "created_at=lt.2026-08-31" in qs[2], "
 ok(all("confirmed=eq.false" in q for q in qs), "確認済みの行は消さない")
 eq((N.DAILY_CAP, N.WARN_AT), (60, 50), "今の上限は60通のまま")
 
+
+# ─── 今日・次の営業日の相場の予定（event_score.json の schedule・2026-12-13）
+def ev(d, k, t, tm, hm):
+    return {"d": d, "k": k, "t": t, "time": tm, "iso": f"{d}T{hm}:00+09:00"}
+
+
+SCH = [ev("2026-12-10", "fomc", "FOMC結果発表（12/8-9開催）", "午前4:00", "04:00"),
+       ev("2026-12-10", "cpi", "米CPI（11月分）", "22:30", "22:30"),
+       ev("2026-12-11", "sq", "メジャーSQ（12月限）", "寄付", "09:00"),
+       ev("2026-12-14", "payroll", "米雇用統計（テスト）", "22:30", "22:30"),
+       ev("2026-12-18", "boj", "日銀会合 結果発表（12/17-18開催）", "昼ごろ", "12:00"),
+       ev("2027-01-11", "cpi", "米CPI（休場日のテスト）", "22:30", "22:30"),
+       ev("2027-01-12", "sq_minor", "マイナーSQ（テスト）", "寄付", "09:00"),
+       ev("2027-01-28", "fomc", "FOMC結果発表（1/26-27開催）", "午前4:00", "04:00"),
+       ev("2027-01-29", "topix", "次期TOPIX 段階的ウエイト低減（移行係数87.5%）", "大引け", "15:30"),
+       {"d": "2026-12-11", "k": "daikai", "t": "対象外の種類", "time": "", "iso": "2026-12-11T09:00:00+09:00"}]
+ES = {"updated": "2026-12-02T15:53:34+00:00", "schedule": SCH}
+Y = N.yotei_line
+eq(Y(ES, date(2026, 12, 18)), "今日 昼ごろ: 日銀会合 結果発表（12/17-18開催）", "予定: 今日だけ")
+eq(Y(ES, date(2026, 12, 17)), "次の営業日 12/18（金）昼ごろ: 日銀会合 結果発表（12/17-18開催）", "予定: 次の営業日だけ")
+eq(Y(ES, date(2026, 12, 10)), "今日 午前4:00（発表済み）: FOMC結果発表（12/8-9開催）、22:30: 米CPI（11月分）／次の営業日 12/11（金）寄付: メジャーSQ（12月限）",
+   "予定: 今日と次の営業日（朝4時の FOMC は発表済み）・対象外の種類は出さない")
+eq(Y(ES, date(2026, 12, 9)), "次の営業日 12/10（木）午前4:00: FOMC結果発表（12/8-9開催）、22:30: 米CPI（11月分）", "予定: FOMC は前の営業日の朝に「次の営業日」")
+eq(Y(ES, date(2026, 12, 16)), None, "予定: 無い日は行を出さない")
+eq(Y(ES, date(2026, 12, 11)), "今日 寄付: メジャーSQ（12月限）／次の営業日 12/14（月）22:30: 米雇用統計（テスト）", "予定: 金曜の朝に月曜の予定")
+ES2 = dict(ES, updated="2027-01-02T05:00:00+00:00")
+# 1/8（金）の次の営業日は 1/12（火）（1/11 成人の日）。間の休場日の米国の指標も日付つきで載る
+eq(Y(ES2, date(2027, 1, 8)), "1/11（月・東証休場）22:30: 米CPI（休場日のテスト）／次の営業日 1/12（火）寄付: マイナーSQ（テスト）", "予定: 祝日またぎ")
+eq(Y(ES2, date(2027, 1, 27)), "次の営業日 1/28（木）午前4:00: FOMC結果発表（1/26-27開催）", "予定: 1/27 の朝に1/28 午前4:00 の FOMC")
+ok(Y(ES2, date(2027, 1, 28)).startswith("今日 午前4:00（発表済み）: FOMC結果発表（1/26-27開催）／次の営業日 1/29（金）大引け: "), "予定: 1/28 の朝は発表済み")
+eq(Y(ES2, date(2027, 2, 1)), None, "予定: 過ぎた予定は出さない")
+# 古い・壊れている
+eq(Y(dict(ES, updated="2026-10-01T00:00:00+00:00"), date(2026, 12, 10)), None, "予定: 予定表が45日より古いときは出さない")
+eq(Y({"updated": "x", "schedule": SCH}, date(2026, 12, 10)), None, "予定: updated が読めない")
+eq(Y({"updated": ES["updated"], "schedule": {"a": 1}}, date(2026, 12, 10)), None, "予定: schedule の形が違う")
+eq(Y(None, date(2026, 12, 10)), None, "予定: 予定表が無い")
+eq(Y({"updated": ES["updated"], "schedule": [None, 3, {"d": "2026-12-10", "k": "fomc", "t": "必ず上がる", "time": "", "iso": ""},
+                                              {"d": "2026-12-10", "k": "cpi", "t": "米CPI", "time": "22:30", "iso": "2026-12-11T22:30:00+09:00"}]},
+      date(2026, 12, 10)), None, "予定: 使わない言葉・日付の食い違う行は落とす")
+many = {"updated": ES["updated"], "schedule": [ev("2026-12-10", "cpi", f"米CPI（{i}）", "22:30", "22:30") for i in range(6)]}
+ok(Y(many, date(2026, 12, 10)).endswith("（ほか2件は相場の暦で）"), "予定: 多い日は4件まで")
+# 文面: 地合いの段に入る（銘柄なし・銘柄あり・一斉配信の共通の本文）
+put("event_score.json", ES)
+put("ai_analysis.json", {"latest": {"date": "2026-12-09", "updated": "2026-12-09T06:18:00+09:00", "stance": "neutral", "headline": "様子見の朝"}})
+put("radar.json", {"regime": "NEUTRAL", "scanner_timestamp": "2026-12-08T18:01:00"})
+P = N.Facts(date(2026, 12, 9)); P.build()
+ok(P.yotei and P.yotei.startswith("次の営業日 12/10（木）午前4:00: FOMC"), "Facts が予定の行を読む")
+pm, pc = N.compose(P, [], "p" * 64), N.compose(P, ["9999"], "p" * 64)
+for g, lab in ((pm, "銘柄なし"), (pc, "銘柄あり")):
+    ok("■ 今日・次の営業日の相場の予定" in g["text"] and f"・{P.yotei}" in g["text"] and "calendar.html?utm_source=notify" in g["html"], f"{lab}: 予定の行")
+    eq(g["subject"], "【株レーダー】様子見の朝｜12/9 朝の1通", f"{lab}: 件名は変えない")
+    b = re.sub("売買の推奨ではありません|売買のすすめではありません", "", g["text"] + g["html"])
+    eq([w for w in ("買い", "売り", "推奨", "おすすめ", "必ず", "リアルタイム", "予想", "狙い目", "有望", "チャンス", "面白い", "過熱", "警戒", "要注意", "候補", "割安", "割高")
+        if w in b], [], f"{lab}: 予定の行に使わない言葉")
+import notify_broadcast as NBC   # noqa: E402
+bc = NBC.compose_broadcast(P)
+ok(f"・{P.yotei}" in bc["text"] and N.escape(P.yotei) in bc["html"], "一斉配信の本文にも同じ予定の行")
+P.regime = P.ai = None
+eq(N.compose(P, [], "p" * 64), None, "予定だけの日は送らない（今までどおり）")
+eq(NBC.compose_broadcast(P), None, "一斉配信も予定だけの日は送らない")
+P2 = N.Facts(date(2026, 12, 16)); P2.build()
+ok(P2.yotei is None and all("相場の予定" not in r[0] for r in N.market_rows(P2)), "予定の無い日は行が無い")
+(tmp / "event_score.json").write_text("{壊れた", encoding="utf-8")
+P3 = N.Facts(date(2026, 12, 9)); P3.build()
+ok(P3.yotei is None and N.compose(P3, [], "p" * 64)["subject"] == "【株レーダー】様子見の朝｜12/9 朝の1通", "予定表が壊れていても1通は今までどおり")
+
 print("OK" if not NG else f"{NG} 件 NG")
 sys.exit(1 if NG else 0)
