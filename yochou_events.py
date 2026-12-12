@@ -7,6 +7,8 @@
     "v": 1, "updated": ISO, "date": 最新の記録日, "prev": その前の記録日, "dates": [prev, date],
     "items":  {コード: [{"d": 日付, "type": 種類, "label": 種類名, "note": 理由の一言}]},
     "market": [{"d", "type", "label", "note"}]   … 市場全体（温度計の段階変化・暴落の傾斜計）。code なし
+    "names": {コード: 銘柄名}                     … 2026-12-12 追加。items に出た銘柄だけ（名前が分からない銘柄は入れない）。
+                                                   tenbagger_universe.csv、無ければ公開済みの heatmap_all.json の名前（yochou.names と同じ）
   }
   note は理由の一言に使う派生値だけ（出来高の倍率・信用買残の前回比%・始値の前日比%・開示の時刻など）。
   JPX の残高そのもの・機関名・株価そのものなど生の値は入れない。
@@ -141,8 +143,18 @@ def load_live(data_dir, months):
     return rows
 
 
-def build(rows, day=None, now=None):
-    """rows（events の行）→ 公開する dict。day を省くと最新の記録日"""
+def load_names(docs=None):
+    """コード → 銘柄名（yochou.names と同じ。読めなければ {} で、names を空のまま出す）"""
+    try:
+        import yochou as Y
+        return Y.names(docs or (HERE / "docs"))
+    except Exception as ex:
+        print(f"::warning::銘柄名を読めない: {ex}")
+        return {}
+
+
+def build(rows, day=None, now=None, names=None):
+    """rows（events の行）→ 公開する dict。day を省くと最新の記録日。names（コード→銘柄名）は items に出た銘柄だけ入れる"""
     rows = [r for r in rows if r.get("origin") == "live" and not r.get("imported_from")]
     dates = sorted({r["date"] for r in rows if r.get("date")})
     if day:
@@ -170,7 +182,8 @@ def build(rows, day=None, now=None):
     return {"v": 1, "updated": now or datetime.now(JST).isoformat(timespec="seconds"),
             "date": day, "prev": prev, "dates": sorted(want),
             "note": "台帳（出来事の記録）から、銘柄ごとにその日と前の記録日の出来事だけ。理由の値は派生値（倍率・前回比など）。過去の統計ではありません。",
-            "items": dict(sorted(items.items())), "market": market}
+            "items": dict(sorted(items.items())), "market": market,
+            "names": {c: names[c] for c in sorted(items) if (names or {}).get(c)}}
 
 
 def months_for(day):
@@ -188,8 +201,9 @@ def main():
     ap.add_argument("--data", default=str(DATA))
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--date", help="この日までの最新の記録日（既定: 最新）")
+    ap.add_argument("--docs", default=str(HERE / "docs"), help="銘柄名を読む docs/（tenbagger_universe.csv はリポジトリ直下）")
     a = ap.parse_args()
-    obj = build(load_live(a.data, months_for(a.date)), a.date)
+    obj = build(load_live(a.data, months_for(a.date)), a.date, names=load_names(a.docs))
     if not obj:
         print("当日記録が無いので書かない")
         return 0
