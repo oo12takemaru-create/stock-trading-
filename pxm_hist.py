@@ -15,7 +15,8 @@
 ■ 出力（docs/ の下 → GitHub Pages）
   docs/pxm/{コード}.json  {"code","m0" 先頭の月 YYYY-MM,"c" 月末の終値（m0 から1か月ずつ・無い月は null）,"to" 最後の月}
       終わった月だけ（走らせた月＝途中の月は入れない。画面は px1y の日足で今月をつなぐ）。
-  docs/pxm/_state.json    {"updated","to","count","skipped"}
+  docs/pxm/_state.json    {"updated","to","count","skipped","codes" ファイルのあるコード}
+      株レーダーの Site Rebuild が codes を読み、ファイルのある銘柄のページにだけ「読みに行く」印を焼く（無い銘柄で 404 を出さない）。
   1ファイル約0.6KB。月が変わる回と分割の調整が入った銘柄だけ書き換わる（履歴が膨らみにくい）。
 
 ■ 守ること
@@ -170,12 +171,13 @@ def main():
             continue
         p.write_text(body, encoding="utf-8")
         wrote += 1
-    n = sum(1 for _ in out.glob("[0-9]*.json"))
-    if not (wrote or gone) and prev.get("to") == last_ym and prev.get("count") == n:
+    have = sorted(f.stem for f in out.glob("[0-9]*.json"))
+    n = len(have)
+    if not (wrote or gone) and prev.get("to") == last_ym and prev.get("codes") == have:
         log(f"変更なし（同じ {same}・全部で {n}）")
         return
     st_p.write_text(json.dumps({"updated": now.isoformat(timespec="seconds"), "to": last_ym, "count": n,
-                                "skipped": skipped[:200]}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+                                "skipped": skipped[:200], "codes": have}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     log(f"書いた {wrote}・同じ {same}・書かない（段差） {len(skipped)}・全部で {n}")
 
 
