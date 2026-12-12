@@ -32,6 +32,16 @@
   docs/yochou/today.json          … その日の出来事の件数と、基準を満たす予兆（上限30件）
   data/ledger2/signals/YYYY-MM.jsonl … 出した予兆を1件1行で追記（event_id で重複しない。外れも消さない）
   docs/yochou/record.json         … 出した予兆と、答えが出たものの結果（全件）
+    2026-12-12 追加（項目を足しただけ・前からの項目は同じ）:
+      items[].result[窓].vs_all  … 同じ起点の日の全銘柄（等ウエイト）との差（%）。下の「全銘柄との差の測り方」
+      items[].same_dir_vs_all    … 窓の満了時の vs_all が、出したときの過去の数字（vs_all.day_mean）と同じ向きだったか
+      answered_vs_all / same_dir_vs_all（上の段）… その件数
+      moves[]                    … 予兆レーダーの②「今日、大きく動いた銘柄」の3種類に当たった銘柄の全件（当日記録の日から・
+                                   上限なし・外れも消さない）と、その答え（ret＝対TOPIX・vs_all＝全銘柄との差）
+      moves_summary / moves_rule / moves_window … moves の数え方と、種類ごとの件数
+    全銘柄との差の測り方: 起点の日が遡及の物差し（backfill/baseline.json.gz）にあればその平均（遡及の集計と同じ値）。
+      無ければ data/bars の起点の日の始値→終点の日の終値で、内国株の等ウエイト平均を出して引く
+      （ledger2_score._all_mean と同じ。決算の前の答え合わせと同じ作り）。data/bars が欠けている日は null
   JPX の生の値（信用残・空売り残高の数字）は docs/ に出さない。出すのは件数と派生した統計だけ。
 
 ■ 言葉（設計書 6章）
@@ -64,6 +74,15 @@ SIGNAL_MIN_DAYS = 50           # 予兆に出す発生日数の下限（設計�
 LIVE_MIN = 20                  # live の件数の基準（設計書 6章）
 MAX_SIGNALS = 30
 RECORD_SPLIT_BYTES = 2_000_000
+
+# 予兆レーダーの②「今日、大きく動いた銘柄」（2026-12-12）。1銘柄1日1行。上から順に当てはめ、先に当たった種類にする
+# （サイトの yochou.html の evSets と同じ順）。答えは base の種類の出来事の答え
+MOVE_KINDS = (
+    ("stop_high2", "ストップ高が2日続いた", "stop_high"),          # その日も前の営業日も終値でストップ高
+    ("stop_high", "ストップ高", "stop_high"),
+    ("stop_low", "ストップ安", "stop_low"),
+    ("gapvol", "窓を開けて高く寄り付き＋出来高の急増", "gap_up"),   # 同じ日に gap_up と volume_surge の両方
+)
 
 STAGES = (("PANIC", "総崩れ", -20, -9), ("BEARISH", "弱気", -8, 11), ("NEUTRAL", "中立", 12, 27), ("BULLISH", "強気", 28, 60))
 STAGE_JA = {k: ja for k, ja, _, _ in STAGES}
@@ -565,7 +584,137 @@ def names(docs):
                     out[r["code"].strip()] = unicodedata.normalize("NFKC", r.get("name") or "").strip()
     except FileNotFoundError:
         pass
+    # 一覧に無い銘柄（上場したばかりなど）だけ、公開済みの全銘柄ヒートマップの名前で補う（2026-12-12）
+    try:
+        h = json.loads((Path(docs) / "heatmap_all.json").read_text(encoding="utf-8"))
+        cols = h.get("cols") or []
+        it, inn = cols.index("t"), cols.index("n")
+        for r in h.get("rows") or []:
+            c, n = r[it], r[inn]
+            if c and n and not out.get(c):
+                out[c] = unicodedata.normalize("NFKC", str(n)).strip()
+    except (OSError, ValueError, AttributeError, IndexError, TypeError):
+        pass
     return out
+
+
+# ──────────────────────────────────────── 全銘柄との差（記録の答えに足す・2026-12-12）
+class AllMean:
+    """同じ起点の日の「全銘柄（等ウエイト）」の値。
+    遡及の物差し（baseline: {h: {起点の日: (対TOPIX超過の平均, 中央値)}}）にあればそれ、
+    無ければ data/bars の起点の日の始値→終点の日の終値の平均（ledger2_score._all_mean・生の騰落）"""
+
+    def __init__(self, baseline, data=None, day=None):
+        self.baseline = baseline or {}
+        self.data = data
+        self.day = day
+        self._stocks = None
+        self._c = {}
+
+    def raw_mean(self, base_d, end_d):
+        if self.data is None or not base_d or not end_d:
+            return None
+        k = (base_d, end_d)
+        if k not in self._c:
+            try:
+                import ledger2_score as LS
+                if self._stocks is None:
+                    self._stocks = self.data.stock_codes(self.day or end_d) or set()
+                m, n = LS._all_mean(self.data, base_d, end_d, self._stocks)
+                self._c[k] = m if n >= 500 else None        # 銘柄が少なすぎる日（ファイルの欠け）は出さない
+            except Exception as ex:                          # 1日の欠けで全体を止めない
+                print(f"::warning::全銘柄の平均を出せない {base_d}〜{end_d}: {ex}")
+                self._c[k] = None
+        return self._c[k]
+
+    def vs_all(self, h, s, base_d):
+        """s（scores の行: ret・raw_ret・end_date）→ 全銘柄との差（%）。出せなければ None"""
+        if not s or s.get("ret") is None:
+            return None
+        b = (self.baseline.get(h) or {}).get(base_d)
+        if b and b[0] is not None:
+            return s["ret"] - b[0]
+        if s.get("raw_ret") is None:
+            return None
+        m = self.raw_mean(base_d, s.get("end_date"))
+        return None if m is None else s["raw_ret"] - m
+
+
+def result_of(e, eid, scores, am):
+    """{窓: {ret, end_date, vs_all}}（答えが出た窓だけ）"""
+    res = {}
+    for h in H:
+        s = scores.get((eid, h))
+        if s and s.get("status") != "invalid":
+            v = metric_of(e, s)
+            x = {"ret": round(v, 2) if v is not None else None, "end_date": s.get("end_date")}
+            if e and e.get("code") not in (None, "", "MKT"):
+                va = am.vs_all(h, s, e.get("base_date"))
+                x["vs_all"] = round(va, 2) if va is not None else None
+            res[str(h)] = x
+    return res
+
+
+def load_invalid(data_dir):
+    """当日記録の答え合わせで invalid（上場廃止・データの異常・株価がそろわない）になった出来事 {event_id: 理由}"""
+    out = {}
+    for f in sorted((Path(data_dir) / "scores").glob("*.jsonl")):
+        for r in L.jsonl(f):
+            if r.get("status") == "invalid" and r.get("event_id"):
+                out.setdefault(r["event_id"], r.get("reason") or "")
+    return out
+
+
+def move_rows(events):
+    """当日記録（origin=live・取り込みでない）から、②の3種類に当たった銘柄を1日1銘柄1行で → [(日付, コード, kind, 答えに使う event_id)]。
+    ストップ高の2日続きは、前の営業日にも終値でストップ高の出来事があるか（遡及・取り込みの分も見る）"""
+    by = defaultdict(dict)                      # (date, code) → {event_type: event_id}
+    sh_any = set()                              # (date, code) 終値でストップ高（origin を問わない）
+    for e in events.values():
+        t = e.get("event_type")
+        if t not in ("stop_high", "stop_low", "gap_up", "volume_surge"):
+            continue
+        if t == "stop_high":
+            sh_any.add((e["date"], e["code"]))
+        if e.get("origin") != "live" or e.get("imported_from"):
+            continue
+        by[(e["date"], e["code"])][t] = e["event_id"]
+    out = []
+    for (d, c), ts in sorted(by.items()):
+        if "stop_high" in ts:
+            kind = "stop_high2" if (L.prev_bizday(d), c) in sh_any else "stop_high"
+            eid = ts["stop_high"]
+        elif "stop_low" in ts:
+            kind, eid = "stop_low", ts["stop_low"]
+        elif "gap_up" in ts and "volume_surge" in ts:
+            kind, eid = "gapvol", ts["gap_up"]
+        else:
+            continue
+        out.append((d, c, kind, eid))
+    return out
+
+
+def build_moves(events, scores, invalid, nm, am):
+    """record.json の moves（全件・外れも消さない）と、種類ごとの件数"""
+    kind_ja = {k: ja for k, ja, _ in MOVE_KINDS}
+    kind_base = {k: b for k, _, b in MOVE_KINDS}
+    rows = []
+    for d, c, kind, eid in move_rows(events):
+        e = events.get(eid) or {}
+        r = {"event_id": eid, "date": d, "code": c, "name": nm.get(c, ""), "kind": kind, "kind_label": kind_ja[kind],
+             "type": kind_base[kind], "base_date": e.get("base_date"), "result": result_of(e, eid, scores, am)}
+        if eid in invalid:
+            r["invalid"] = invalid[eid]
+        rows.append(r)
+    summ = {}
+    for k, ja, _ in MOVE_KINDS:
+        xs = [r for r in rows if r["kind"] == k]
+        ans = [r["result"][str(WINDOW)] for r in xs if (r["result"].get(str(WINDOW)) or {}).get("vs_all") is not None]
+        summ[k] = {"label": ja, "n": len(xs), "answered": len(ans),
+                   "weaker_vs_all": sum(1 for a in ans if a["vs_all"] < 0),
+                   "stronger_vs_all": sum(1 for a in ans if a["vs_all"] > 0),
+                   "invalid": sum(1 for r in xs if r.get("invalid"))}
+    return rows, summ
 
 
 def main():
@@ -708,38 +857,60 @@ def main():
                 f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")
 
     # ── 的中記録（出したものすべて＋答え。外れも消さない）
+    # 2026-12-12: 答えに「同じ日の全銘柄との差（vs_all）」を足し、②の3種類に当たった銘柄の全件（moves）を足した（前からの項目は同じ）
+    am = AllMean(load_baseline(data_dir), L.Sources(docs=a.docs), day)
     rec_rows = []
     for eid, r in sorted(logged.items(), key=lambda x: (x[1]["date"], x[1].get("type"), x[1].get("code"))):
-        e = events.get(eid) or {}
-        res = {}
-        for h in H:
-            s = scores.get((eid, h))
-            if s and s.get("status") != "invalid":
-                v = metric_of(e or {"code": r.get("code") or "MKT"}, s)
-                res[str(h)] = {"ret": round(v, 2) if v is not None else None, "end_date": s.get("end_date")}
+        e = events.get(eid) or {"code": r.get("code") or "MKT"}
+        res = result_of(e, eid, scores, am)
         main_r = res.get(str(r.get("window", WINDOW)))
+        ref_va = (r.get("vs_all") or {}).get("day_mean")
+        if ref_va is None:
+            ref_va = r.get("median_vs_all")
         rec_rows.append({"event_id": eid, "date": r["date"], "code": r.get("code"), "name": r.get("name"),
                          "type": r.get("type"), "label": r.get("label"), "text": r.get("text"),
                          "median": r.get("median"), "window": r.get("window"), "result": res,
                          "same_dir": (None if not main_r or main_r["ret"] is None or not r.get("median")
-                                      else sign(main_r["ret"]) == sign(r["median"]))})
+                                      else sign(main_r["ret"]) == sign(r["median"])),
+                         "same_dir_vs_all": (None if not main_r or main_r.get("vs_all") is None or not ref_va
+                                             else sign(main_r["vs_all"]) == sign(ref_va))})
     answered = [x for x in rec_rows if x["same_dir"] is not None]
+    answered_va = [x for x in rec_rows if x["same_dir_vs_all"] is not None]
+    moves, moves_summ = build_moves(events, scores, load_invalid(data_dir), nm, am)
     rec_obj = {"v": 1, "updated": now, "n": len(rec_rows), "answered": len(answered),
                "same_dir": sum(1 for x in answered if x["same_dir"]),
                "note": "出した予兆をすべて残している（外れも消さない）。same_dir は、窓の満了時の値が出したときの中央値と同じ向きだったか。",
-               "items": rec_rows}
+               "items": rec_rows,
+               "answered_vs_all": len(answered_va),
+               "same_dir_vs_all": sum(1 for x in answered_va if x["same_dir_vs_all"]),
+               "vs_all_note": "result の vs_all は、同じ起点の日の全銘柄（等ウエイト）との差（%）。same_dir_vs_all は、窓の満了時の vs_all が"
+                              "出したときの過去の数字（同じ日の全銘柄との差）と同じ向きだったか。",
+               "moves_window": WINDOW,
+               "moves_rule": "当日記録（2026-11-18〜）で、その日に「終値でストップ高」「終値でストップ安」「窓を開けて高く寄り付き＋出来高の急増」"
+                             "に当たった銘柄の全件（1日1銘柄1行・上限なし・外れも消さない）。種類は上から順に当てはめる: "
+                             "ストップ高が2日続いた（前の営業日も終値でストップ高）→ ストップ高 → ストップ安 → 窓を開けて高く寄り付き＋出来高の急増。"
+                             "答えは base の種類の出来事の答え（起点＝翌営業日の始値。ret＝対TOPIX・vs_all＝同じ日の全銘柄との差）。",
+               "moves_summary": moves_summ,
+               "moves": moves}
     body = json.dumps(rec_obj, ensure_ascii=False, separators=(",", ":"))
     if len(body.encode("utf-8")) > RECORD_SPLIT_BYTES:
         months = defaultdict(list)
+        mmonths = defaultdict(list)
         for x in rec_rows:
             months[x["date"][:7]].append(x)
-        for ym, xs in months.items():
-            write_json(docs_out / "record" / f"{ym}.json", {"v": 1, "updated": now, "month": ym, "items": xs})
-        rec_obj = {k: v for k, v in rec_obj.items() if k != "items"}
-        rec_obj["months"] = sorted(months)
-        rec_obj["items"] = [x for x in rec_rows if x["date"][:7] == max(months)]
+        for x in moves:
+            mmonths[x["date"][:7]].append(x)
+        all_m = sorted(set(months) | set(mmonths))
+        for ym in all_m:
+            write_json(docs_out / "record" / f"{ym}.json", {"v": 1, "updated": now, "month": ym,
+                                                            "items": months.get(ym, []), "moves": mmonths.get(ym, [])})
+        rec_obj = {k: v for k, v in rec_obj.items() if k not in ("items", "moves")}
+        rec_obj["months"] = all_m
+        rec_obj["items"] = [x for x in rec_rows if x["date"][:7] == all_m[-1]]
+        rec_obj["moves"] = [x for x in moves if x["date"][:7] == all_m[-1]]
     write_json(docs_out / "record.json", rec_obj)
-    print(f"今日（{day}）: 出来事の種類 {len(counts)}・予兆 {len(sigs)}件（新しく記録 {len(new)}件）・的中記録 {len(rec_rows)}件")
+    print(f"今日（{day}）: 出来事の種類 {len(counts)}・予兆 {len(sigs)}件（新しく記録 {len(new)}件）・的中記録 {len(rec_rows)}件"
+          f"・大きく動いた銘柄の記録 {len(moves)}件")
     return 0
 
 

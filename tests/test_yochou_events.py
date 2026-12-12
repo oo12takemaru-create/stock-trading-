@@ -75,6 +75,15 @@ for t in list(E.LABEL) + [x for v in o["items"].values() for x in v] + o["market
     for w in BANNED:
         eq(w in txt2, False, f"禁止語「{w}」: {txt}")
 
+# 銘柄名（2026-12-12）: items に出た銘柄だけ・名前が無い銘柄は入れない・前からの欄は同じ
+eq(o["names"], {}, "names を渡さなければ空")
+NMS = {"130A": "テスト一", "3042": "テスト二", "9984": "範囲外", "6758": "遡及"}
+o2 = E.build(rows, "2026-11-19", now="2026-11-19T20:00:00+09:00", names=NMS)
+eq(o2["names"], {"130A": "テスト一", "3042": "テスト二"}, "names は items に出た銘柄だけ")
+eq({k: v for k, v in o2.items() if k != "names"}, {k: v for k, v in o.items() if k != "names"}, "names のほかは同じ")
+nm_real = E.load_names()
+eq(isinstance(nm_real, dict), True, "load_names は dict")
+
 # 何も無いとき
 eq(E.build([], None), None, "記録なし → None（書かない）")
 

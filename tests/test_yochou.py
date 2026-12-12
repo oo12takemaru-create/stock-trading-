@@ -115,5 +115,59 @@ eq(Y.band_keys({"date": "2026-01-06", "base_date": "2026-01-06", "event_type": "
 import ledger2_detect as L        # noqa: E402
 eq(sorted(set(L.TYPES) - set(Y.HYPOTHESES)), [], "仮説が無い種類")
 
+# ── 記録の答えの「全銘柄との差」と、②の3種類の全件（moves）（2026-12-12）
+class FakeAM(Y.AllMean):
+    def __init__(self, baseline, raw):
+        super().__init__(baseline, data=None)
+        self.raw = raw
+
+    def raw_mean(self, base_d, end_d):
+        return self.raw.get((base_d, end_d))
+
+
+am = FakeAM({20: {"2026-11-19": (0.5, None)}}, {("2026-11-20", "2026-12-18"): 1.0})
+eq(am.vs_all(20, {"ret": -3.0, "raw_ret": -2.0, "end_date": "2026-12-17"}, "2026-11-19"), -3.5, "遡及の物差しにある日はその平均を引く")
+eq(am.vs_all(20, {"ret": -3.0, "raw_ret": -2.0, "end_date": "2026-12-18"}, "2026-11-20"), -3.0, "無い日は data/bars の生の平均を生の値から引く")
+eq(am.vs_all(20, {"ret": -3.0, "raw_ret": -2.0, "end_date": "2026-12-21"}, "2026-11-23"), None, "どちらも無ければ None")
+eq(am.vs_all(20, {"ret": None, "raw_ret": None}, "2026-11-19"), None, "答えが無ければ None")
+
+
+def mev(d, code, t, origin="live", **kw):
+    return {"event_id": f"{d}_{code}_{t}", "date": d, "code": code, "event_type": t, "origin": origin,
+            "base_date": L.next_bizday(d), **kw}
+
+
+evs = [mev("2026-11-18", "1111", "stop_high", origin="backfill"),     # 前の営業日（遡及）
+       mev("2026-11-19", "1111", "stop_high"),                        # → 2日続いた
+       mev("2026-11-19", "1111", "gap_up"), mev("2026-11-19", "1111", "volume_surge"),   # ストップ高が先
+       mev("2026-11-19", "2222", "stop_high"),                        # 1日目
+       mev("2026-11-19", "3333", "stop_low"),
+       mev("2026-11-19", "4444", "gap_up"), mev("2026-11-19", "4444", "volume_surge"),   # 窓＋出来高
+       mev("2026-11-19", "5555", "gap_up"),                           # 窓だけ → 入らない
+       mev("2026-11-19", "6666", "volume_surge"),                     # 出来高だけ → 入らない
+       mev("2026-11-19", "7777", "stop_high", origin="backfill"),     # 遡及 → 入らない
+       mev("2026-11-19", "8888", "stop_high", imported_from="x"),     # 取り込み → 入らない
+       mev("2026-11-20", "2222", "stop_high")]                        # 前の営業日も → 2日続いた
+evd = {e["event_id"]: e for e in evs}
+eq([(d, c, k) for d, c, k, _ in Y.move_rows(evd)],
+   [("2026-11-19", "1111", "stop_high2"), ("2026-11-19", "2222", "stop_high"), ("2026-11-19", "3333", "stop_low"),
+    ("2026-11-19", "4444", "gapvol"), ("2026-11-20", "2222", "stop_high2")], "moves の種類と順")
+sc = {("2026-11-19_2222_stop_high", 20): {"ret": -8.0, "raw_ret": -7.0, "status": "scored", "end_date": "2026-12-17"},
+      ("2026-11-19_2222_stop_high", 1): {"ret": 2.0, "raw_ret": 2.5, "status": "open", "end_date": "2026-11-21"},
+      ("2026-11-19_4444_gap_up", 20): {"ret": 1.0, "raw_ret": 2.0, "status": "scored", "end_date": "2026-12-17"}}
+am2 = FakeAM({20: {"2026-11-20": (0.5, None)}}, {})
+mv, summ = Y.build_moves(evd, sc, {"2026-11-19_3333_stop_low": "上場廃止"}, {"2222": "テスト"}, am2)
+m2 = [x for x in mv if x["code"] == "2222" and x["date"] == "2026-11-19"][0]
+eq(m2["name"], "テスト", "銘柄名")
+eq(m2["result"]["20"], {"ret": -8.0, "end_date": "2026-12-17", "vs_all": -8.5}, "20営業日の答え（ret と vs_all）")
+eq(m2["result"]["1"]["vs_all"], None, "物差しの無い窓は vs_all=None（ret は出す）")
+eq([x.get("invalid") for x in mv if x["code"] == "3333"], ["上場廃止"], "答えを出せなかった理由")
+eq(summ["stop_high"], {"label": "ストップ高", "n": 1, "answered": 1, "weaker_vs_all": 1, "stronger_vs_all": 0, "invalid": 0},
+   "種類ごとの件数（ストップ高）")
+eq(summ["gapvol"]["stronger_vs_all"], 1, "種類ごとの件数（窓＋出来高）")
+eq(summ["stop_high2"]["n"], 2, "2日続いた")
+for k, ja, _ in Y.MOVE_KINDS:
+    eq(Y.banned_in(ja), [], f"種類名に禁止語なし: {ja}")
+
 print("NG", NG) if NG else print("OK")
 sys.exit(1 if NG else 0)
