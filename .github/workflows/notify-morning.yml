@@ -16,6 +16,7 @@ name: Notify Morning (保有銘柄の朝の1通)
 # ■ 一斉配信（2026-12-12）: Settings → Variables の MAIL_BROADCAST（空・dry-run・me・on・all）。
 #   on＝出来事のある人は通常メール・ほかは Resend の Broadcasts（通常メールの枠と別）／all＝全員を Broadcasts
 # Secrets: SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY（既存）/ RESEND_API_KEY（kaburadar の Vercel と同じ鍵。無い間は送らずに終わる）
+#   / RESEND_FULL_KEY（一斉配信用の「Full access」の鍵・2026-12-12。無ければ RESEND_API_KEY で試し、権限不足なら通常メールに落とす）
 on:
   workflow_dispatch:
     inputs:
@@ -62,6 +63,8 @@ jobs:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          # 一斉配信（連絡先・区分・Broadcasts）用の「Full access」の鍵。無ければ RESEND_API_KEY に落ちる（通常メールは RESEND_API_KEY のまま）
+          RESEND_FULL_KEY: ${{ secrets.RESEND_FULL_KEY }}
           NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
           # 一斉配信の切り替え（リポジトリ変数。空＝今までどおり / dry-run / me / on（併用）/ all。notify_broadcast.py）
           MAIL_BROADCAST: ${{ vars.MAIL_BROADCAST || '' }}

@@ -38,9 +38,15 @@
   4. 一斉配信を作って送る → 送れたら、区分に入った人の last_sent を書く
   失敗の扱い: 作る前（用意・突き合わせ・作成）の失敗＝誰にも届いていないので通常メールに落とす（on のときだけ）。
              送る口の失敗で、送れたか分からないときは落とさない（exit 1・走り直せば 2 の印で二重にならない）
+
+■ 鍵（2026-12-12）
+  連絡先・区分・Broadcasts の API は「Full access」の鍵が要る。今の RESEND_API_KEY は「Sending access」（通常メールだけ）なので、
+  一斉配信は別の secret RESEND_FULL_KEY を使う（無ければ RESEND_API_KEY に落ちる）。通常メールは RESEND_API_KEY のまま。
+  鍵が無い・権限が足りない（401/403）ときは作る前に止まる＝誰にも届いていない扱いで通常メールに落とす。鍵の値はログに出さない
 """
 import hashlib
 import json
+import os
 import re
 import time
 import urllib.error
@@ -58,6 +64,24 @@ FAIL_RATE = 0.1          # 連絡先の更新の失敗がこの割合（かつ3�
 NO_CODES_LINE = "マイボードに銘柄を入れて「通知の銘柄を更新」を押すと、その銘柄の出来事がここに1行で入ります"
 MODES = ("dry-run", "me", "on", "all")
 LIVE = ("on", "all")
+FULL_KEY = "RESEND_FULL_KEY"
+SEND_KEY = "RESEND_API_KEY"
+AUTH_MSG = "一斉配信用の鍵（RESEND_FULL_KEY）が無いか、権限が足りません"
+
+
+def broadcast_key(env=None):
+    """一斉配信（連絡先・区分・Broadcasts）に使う鍵と、その secret の名前。RESEND_FULL_KEY が無ければ RESEND_API_KEY（どちらも無ければ空）"""
+    env = os.environ if env is None else env
+    full = (env.get(FULL_KEY) or "").strip()
+    if full:
+        return full, FULL_KEY
+    return (env.get(SEND_KEY) or "").strip(), SEND_KEY
+
+
+def key_line(env=None):
+    """ログに出す1行（あり／なしだけ。値は出さない）"""
+    env = os.environ if env is None else env
+    return f"{FULL_KEY}: " + ("あり" if (env.get(FULL_KEY) or "").strip() else "なし")
 
 
 def mode_of(v):
@@ -207,7 +231,15 @@ def ok(st):
 
 
 class Stop(Exception):
-    """一斉配信を作る前に止まった（誰にも届いていない）"""
+    """一斉配信を作る前に止まった（誰にも届いていない）。auth＝鍵の権限が足りない（401/403）"""
+
+    def __init__(self, msg, auth=False):
+        super().__init__(msg)
+        self.auth = auth
+
+
+def auth_ng(st):
+    return st in (401, 403)
 
 
 def list_all(api, path):
@@ -215,7 +247,7 @@ def list_all(api, path):
     for _ in range(1000):
         st, d = api.call("GET", path + ("&" if "?" in path else "?") + "limit=100" + (f"&after={after}" if after else ""))
         if not ok(st) or not isinstance(d, dict):
-            raise Stop(f"GET {path.split('?')[0]} {st}")
+            raise Stop(f"GET {path.split('?')[0]} {st}", auth_ng(st))
         data = d.get("data") or []
         out += data
         if not d.get("has_more") or not data:
@@ -228,14 +260,14 @@ def ensure_setup(api, seg_name):
     """項目 kr_mine と区分を用意して区分の id を返す。権限が無い（401/403）・通信できないときは Stop"""
     st, _ = api.call("POST", "/contact-properties", {"key": PROP, "type": "string", "fallback_value": NO_CODES_LINE})
     if st in (0, 401, 403) or st >= 500:
-        raise Stop(f"項目 {PROP} を用意できない（{st}）。Resend の鍵が「Sending access」だと連絡先・一斉配信は使えない")
+        raise Stop(f"項目 {PROP} を用意できない（{st}）。Resend の鍵が「Sending access」だと連絡先・一斉配信は使えない", auth_ng(st))
     # 2xx＝作った／4xx＝もうある（その他の 4xx は次の連絡先の更新で分かる）
     for s in list_all(api, "/segments"):
         if s.get("name") == seg_name:
             return s["id"]
     st, d = api.call("POST", "/segments", {"name": seg_name})
     if not ok(st) or not isinstance(d, dict) or not d.get("id"):
-        raise Stop(f"区分 {seg_name} を作れない（{st}）")
+        raise Stop(f"区分 {seg_name} を作れない（{st}）", auth_ng(st))
     return d["id"]
 
 
@@ -271,19 +303,20 @@ def find_today(api, name):
     """今日の名前の一斉配信（無ければ None）。一覧を読めなければ Stop（二重送信を防げないので作らない）"""
     st, d = api.call("GET", "/broadcasts?limit=100")
     if not ok(st) or not isinstance(d, dict):
-        raise Stop(f"一斉配信の一覧を読めない（{st}）")
+        raise Stop(f"一斉配信の一覧を読めない（{st}）", auth_ng(st))
     for b in d.get("data") or []:
         if b.get("name") == name:
             return b
     return None
 
 
-def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print, sent_ids=()):
+def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print, sent_ids=(), env=None):
     """一斉配信の本体。戻り値 dict(state=..., n=...)
     state: dry（dry-run）/ skip（送る中身が無い・対象が無い）/ already（今日はもう送った）/ sent / fallback（作る前に止まった＝誰にも届いていない）
            / unknown（送る口で失敗し、送れたか分からない）
     mark(ids) は last_sent を書く・drop(row) は kr_notify の行を消す（on・all のときだけ使う）
-    sent_ids: この走りで通常メールを送れた行の番号（on の併用。その人は今日の区分から外す）"""
+    sent_ids: この走りで通常メールを送れた行の番号（on の併用。その人は今日の区分から外す）
+    env: 鍵の有無を見る環境変数（テスト用。既定は os.environ）"""
     live = mode in LIVE
     lines = {r["id"]: mine_line(F, r.get("codes") or []) for r in rows}
     m = compose_broadcast(F)
@@ -292,6 +325,7 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print,
         kinds[kind_of(v)] = kinds.get(kind_of(v), 0) + 1
     log(f"一斉配信（{mode}）: 件名「{m['subject'] if m else '（送らない日）'}」・差し込みの1行 " + "・".join(f"{k} {n}人" for k, n in sorted(kinds.items())))
     if mode == "dry-run":
+        log(key_line(env))                                      # API は呼ばない。鍵があるかだけ（値は出さない）
         return {"state": "dry", "n": len(rows)}
     if not m:
         return {"state": "skip", "n": 0}
@@ -318,6 +352,8 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print,
         contacts = list_all(api, f"/contacts?segment_id={seg}")
     except Stop as e:
         log(f"::error::一斉配信の用意で止まった: {e}")
+        if e.auth:
+            log(f"::error::{AUTH_MSG}（{key_line(env)}）。誰にも届いていないので、今までどおりの通常メールに落とす")
         return {"state": "fallback", "n": 0}
 
     P = plan_sync(rows, contacts, tstr, sent_ids)

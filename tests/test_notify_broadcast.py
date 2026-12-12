@@ -250,6 +250,34 @@ eq(B.run("dry-run", F, rows, api(fk), T, log=logs.append)["state"], "dry", "dry-
 eq(fk.calls, [], "dry-run は Resend を呼ばない")
 ok("出来事あり 1人" in logs[0] and not any("@" in x or "甲" in x for x in logs), "ログは種類ごとの人数だけ（1行もメールも出さない）")
 
+# ─── 鍵（2026-12-12）: 一斉配信は RESEND_FULL_KEY（無ければ RESEND_API_KEY）。値はログに出さない
+SECRET_FULL, SECRET_SEND = "re_FULL_dummy_123", "re_SEND_dummy_456"
+eq(B.broadcast_key({"RESEND_FULL_KEY": SECRET_FULL, "RESEND_API_KEY": SECRET_SEND}), (SECRET_FULL, "RESEND_FULL_KEY"), "FULL があれば FULL")
+eq(B.broadcast_key({"RESEND_FULL_KEY": "  ", "RESEND_API_KEY": SECRET_SEND}), (SECRET_SEND, "RESEND_API_KEY"), "FULL が空なら今までの鍵に落ちる")
+eq(B.broadcast_key({}), ("", "RESEND_API_KEY"), "どちらも無ければ空")
+eq(B.key_line({"RESEND_FULL_KEY": SECRET_FULL}), "RESEND_FULL_KEY: あり", "あり")
+eq(B.key_line({}), "RESEND_FULL_KEY: なし", "なし")
+# dry-run: API は呼ばず、鍵の有無だけを1行（値は出さない）
+for env, want in (({"RESEND_FULL_KEY": SECRET_FULL}, "RESEND_FULL_KEY: あり"), ({"RESEND_API_KEY": SECRET_SEND}, "RESEND_FULL_KEY: なし")):
+    fk, logs = Fake(), []
+    B.run("dry-run", F, rows, B.Api(SECRET_FULL, http=fk, sleep=lambda s: None), T, log=logs.append, env=env)
+    ok(want in logs and fk.calls == [], f"dry-run の鍵の1行（{want}）")
+    ok(not any(SECRET_FULL in x or SECRET_SEND in x for x in logs), "dry-run のログに鍵の値が無い")
+# 権限が足りない（401/403）: 最初の API で止まる → fallback・決まった1行・値は出さない
+for st_ng, where in ((401, ("POST", "/contact-properties")), (403, ("POST", "/contact-properties")), (403, ("GET", "/segments"))):
+    for mode_ in ("me", "on", "all"):
+        fk, logs = Fake(contacts, segs=[{"id": SEG, "name": "kr-morning"}], fail={where: st_ng}), []
+        res = B.run(mode_, F, rows, B.Api(SECRET_SEND, http=fk, sleep=lambda s: None), T, mark=lambda x: None, drop=lambda r: None,
+                    notify_to="a@example.com", log=logs.append, env={"RESEND_API_KEY": SECRET_SEND})
+        eq(res["state"], "fallback", f"{mode_}・{st_ng} {where[1]} は落とす（誰にも届いていない）")
+        ok(sum(B.AUTH_MSG in x for x in logs) == 1, f"{mode_}・{st_ng}: 権限の1行")
+        ok(not any(SECRET_SEND in x or SECRET_FULL in x for x in logs), f"{mode_}・{st_ng}: ログに鍵の値が無い")
+        ok(not any(c[0] == "POST" and c[1].startswith("/broadcasts") for c in fk.calls), f"{mode_}・{st_ng}: 一斉配信は作らない")
+# 5xx（権限の問題ではない）は権限の1行を出さない
+fk, logs = Fake(contacts, segs=[{"id": SEG, "name": "kr-morning"}], fail={("GET", "/broadcasts"): 500}), []
+B.run("on", F, rows, api(fk), T, mark=lambda x: None, drop=lambda r: None, log=logs.append)
+ok(not any(B.AUTH_MSG in x for x in logs), "5xx では権限の1行を出さない")
+
 # ─── フラグ
 eq([B.mode_of(x) for x in ("", "off", "ON", " dry-run ", "me", "all", "yes")], ["", "", "on", "dry-run", "me", "all", ""], "フラグの読み方（知らない値は今までどおり）")
 
@@ -326,6 +354,41 @@ st, to, inseg, marked = live("on", 3, fk, po)
 eq(st, "fallback", "落とした")
 eq(len(to), 3, "上限3なら通常メールは合わせて3人")
 ok({"a@example.com", "b@example.com"} <= set(to) and len(set(to)) == 3, "落としても二重に送らない")
+
+# run_live: 一斉配信は bkey（RESEND_FULL_KEY）、通常メールは api_key（RESEND_API_KEY）
+seen_keys = []
+real_api = B.Api
+
+
+class KeyApi(real_api):
+    def __init__(self, key, http=None, sleep=None, gap=0):
+        seen_keys.append(key)
+        super().__init__(key, http=Fake(), sleep=lambda s: None, gap=0)
+
+
+class PostKey(Post):
+    def __init__(self):
+        super().__init__()
+        self.keys = []
+
+    def __call__(self, key, path, body, idem=None):
+        self.keys.append(key)
+        return super().__call__(key, path, body, idem)
+
+
+B.Api = KeyApi
+try:
+    po = PostKey()
+    N.DAILY_CAP = 60
+    N.run_live("on", F, H, todo_rows(H), T, SECRET_SEND, post=po, mark=lambda x: None, drop=lambda r: None, sleep=lambda s: None, bkey=SECRET_FULL)
+    eq(seen_keys, [SECRET_FULL], "一斉配信の API は RESEND_FULL_KEY")
+    ok(po.keys and set(po.keys) == {SECRET_SEND}, "通常メールは RESEND_API_KEY のまま")
+    seen_keys.clear()
+    N.run_live("all", F, H, todo_rows(H), T, SECRET_SEND, post=PostKey(), mark=lambda x: None, drop=lambda r: None, sleep=lambda s: None, bkey="")
+    eq(seen_keys, [SECRET_SEND], "RESEND_FULL_KEY が無ければ今までの鍵")
+finally:
+    B.Api = real_api
+    N.DAILY_CAP = real_cap
 
 print("OK" if not NG else f"{NG} 件 NG")
 sys.exit(1 if NG else 0)

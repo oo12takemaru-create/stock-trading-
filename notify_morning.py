@@ -847,17 +847,18 @@ def drop_row(r):
     sb(f"kr_notify?id=eq.{int(r['id'])}&confirmed=eq.true", "DELETE", prefer="return=minimal")
 
 
-def run_live(bmode, F, rows, todo, tstr, api_key, api=None, post=None, mark=None, drop=None, sleep=time.sleep):
+def run_live(bmode, F, rows, todo, tstr, api_key, api=None, post=None, mark=None, drop=None, sleep=time.sleep, bkey=None):
     """一斉配信の本番（MAIL_BROADCAST が on・all）。戻り値は一斉配信の state（notify_broadcast.run）
     on（併用・統括 2026-12-12）: 銘柄に出来事がある人は先に通常メール（中身の濃い1通・DAILY_CAP まで・あふれる人は rot_key の順）。
       送れた人は今日の区分から外し、残り（銘柄なし・出来事なし・あふれた人・送れなかった人）は一斉配信
     all: 全員を一斉配信
     一斉配信を作る前に止まったら（fallback）、まだ送っていない人を通常メールで DAILY_CAP の残りまで（出来事のある人から）
+    api_key＝通常メールの鍵（RESEND_API_KEY）。bkey＝一斉配信の鍵（RESEND_FULL_KEY・無ければ api_key）
     api / post / mark / drop / sleep はテストで偽物に差し替える"""
     import notify_broadcast as NB
     mark = mark or mark_sent
     drop = drop or drop_row
-    api = api or NB.Api(api_key)
+    api = api or NB.Api(bkey or api_key)
     sent_ids, sent = [], 0
 
     def mk(ids):
@@ -974,8 +975,11 @@ def main():
     import notify_broadcast as NB
     bmode = "" if a.only else NB.mode_of(os.environ.get("MAIL_BROADCAST"))
     api_key = (os.environ.get("RESEND_API_KEY") or "").strip()
+    bkey, bkey_name = NB.broadcast_key()             # 一斉配信は RESEND_FULL_KEY（無ければ RESEND_API_KEY）。値は出さない
+    if bmode in ("me",) + NB.LIVE and not a.dry_run:
+        print(f"一斉配信の鍵: {bkey_name}（{NB.key_line()}）")
     if bmode in NB.LIVE and not a.dry_run and api_key:
-        state = run_live(bmode, F, rows, todo, tstr, api_key)
+        state = run_live(bmode, F, rows, todo, tstr, api_key, bkey=bkey)
         cleanup()
         return 1 if state in ("unknown", "fallback") else 0
 
@@ -1007,7 +1011,7 @@ def main():
     bad = False
     if bmode == "me":
         # 試しの段: 本人だけを入れた区分（kr-morning-test）に一斉配信を1通。kr_notify は書かない
-        res = NB.run("me", F, rows, NB.Api(api_key), tstr, notify_to=os.environ.get("NOTIFY_TO") or "")
+        res = NB.run("me", F, rows, NB.Api(bkey or api_key), tstr, notify_to=os.environ.get("NOTIFY_TO") or "")
         bad = res["state"] in ("fallback", "unknown")
 
     # 確認されない申込みを消す（順番待ちの行は残す）
