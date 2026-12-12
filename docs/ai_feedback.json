@@ -1,6 +1,24 @@
 {
  "issues": [
   {
+   "kind": "sun",
+   "date": "2026-12-13",
+   "issue": 10,
+   "title": "日銀の週、戻りは月曜から試す",
+   "first": "焦点は金曜昼ごろの日銀会合、それまでは米国株の戻り待ち",
+   "chars": 2958,
+   "view": "up",
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sat",
    "date": "2026-12-12",
    "issue": null,
@@ -1014,5 +1032,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-12T08:13:10+09:00"
+ "updated": "2026-12-13T07:02:08+09:00"
 }
