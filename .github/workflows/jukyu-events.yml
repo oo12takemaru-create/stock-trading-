@@ -43,6 +43,9 @@ jobs:
       - name: Pull latest
         run: git pull --rebase origin main
 
+      - name: Test（足の異常の守り）
+        run: python -X utf8 tests/test_jukyu_guard.py
+
       - name: Build jukyu_stats.json / delisted.json
         run: python -X utf8 jukyu_events.py
 
