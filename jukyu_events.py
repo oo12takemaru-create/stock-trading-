@@ -64,6 +64,15 @@ Q1_RATIO_CAP = 100
 Q2_UP, Q2_LISTED_PCT = 0.20, 0.5          # 買い残 前週比+20%以上・上場株式数比0.5%以上（Fable 10/10）
 Q3_UP, SQUEEZE = 0.30, 0.15               # 売り残 前週比+30%以上・踏み上げ=20営業日以内に+15%以上
 Q7_VR = 2.0                               # 出来高が20日平均の2倍以上
+# ★1銘柄のリターンとしてありえない値の守り（2026-12-13）★ yfinance の1本の足の取り違え・分割の調整漏れで
+#   1銘柄のリターンが桁違いになると、外れ値を除かない「全信用銘柄の平均」が数千pt ずれ、全区分の
+#   excess_univ_mean が壊れた（12/12 の集計。1銘柄の1本の足＝出来高0の日の値段が数百万倍になっていた）。
+#   しきい値: 2026-04〜12 の全信用銘柄×全起点のリターンを並べると、5・20・60営業日とも下は −85% より上、
+#   上は本物の急騰で +500% 台まであり、その上は数百万倍の壊れた足まで空いている。本物の急騰を落とさない
+#   ように上は +1000%（11倍）、下は −95% とし、その外の銘柄はその期間の平均から外し、イベント側も落とす
+#   （落とした件数はログに出す）
+R_MIN, R_MAX = -0.95, 10.0
+UNIV_UX_MAX = 30.0                        # 区分平均の「全信用銘柄の平均との差」がこれを超えたら壊れている → None
 JPX_LIST = "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xlsx"
 JPX_DELISTED = "https://www.jpx.co.jp/listing/stocks/delisted/index.html"
 MARKETS = ("プライム", "スタンダード", "グロース")
@@ -340,8 +349,15 @@ def fetch_prices(codes, start):
     return px
 
 
-def measure(e, px, cal, delisted, umean=None):
-    """起点＝公表日の翌営業日の始値。5・20・60営業日後の終値まで。TOPIX比・最大下落率・踏み上げ"""
+def r_ok(r):
+    """1銘柄のリターン（比率）が、ありうる範囲か（R_MIN〜R_MAX）"""
+    return R_MIN <= r <= R_MAX
+
+
+def measure(e, px, cal, delisted, umean=None, drops=None):
+    """起点＝公表日の翌営業日の始値。5・20・60営業日後の終値まで。TOPIX比・最大下落率・踏み上げ
+    どれかの期間のリターン（20日の期間中の最高・最安も）がありえない範囲なら、足の異常とみなしてイベントごと落とす
+    （None を返し、drops に数える）"""
     bars = px.get(e["c"] + ".T")
     tp = px.get(TOPIX_PROXY)
     if not bars or not tp:
@@ -369,6 +385,10 @@ def measure(e, px, cal, delisted, umean=None):
         else:
             continue
         r = c / o - 1
+        if not r_ok(r):
+            if drops is not None:
+                drops.append((e["c"], e["pub"], h, round(r * 100, 1)))
+            return None
         rt = tp[end][1] / to - 1 if end in tp else None
         res[f"r{h}"] = round(r * 100, 3)
         if rt is not None:
@@ -379,6 +399,11 @@ def measure(e, px, cal, delisted, umean=None):
         if h == 20:
             win = [bars[d][1] for d in after[: h + 1] if d in bars]
             if win:
+                if not (r_ok(min(win) / o - 1) and r_ok(max(win) / o - 1)):
+                    if drops is not None:
+                        drops.append((e["c"], e["pub"], "20日の期間中",
+                                      f"{(min(win) / o - 1) * 100:.1f}〜{(max(win) / o - 1) * 100:.1f}"))
+                    return None
                 res["dd20"] = round((min(win) / o - 1) * 100, 3)
                 res["up20max"] = round((max(win) / o - 1) * 100, 3)
     return res
@@ -387,9 +412,11 @@ def measure(e, px, cal, delisted, umean=None):
 def universe_mean_fn(px, cal, margin_codes):
     """信用取引のある全銘柄の、同じ起点・同じ期間の平均リターン（%）。区分どうしの違いを見るための基準。
     空売りの答え合わせ（karauri_score.py）が「同じ公表日に報告があった銘柄の平均」と比べるのと同じ考え方
-    （Fable 判断 2026-10-10）。公表日ごとにキャッシュする"""
+    （Fable 判断 2026-10-10）。公表日ごとにキャッシュする。
+    1銘柄のリターンがありえない範囲（R_MIN〜R_MAX の外）なら足の異常とみなして平均から外す（f.dropped に記録）"""
     cache = {}
     tick = [c + ".T" for c in margin_codes if (c + ".T") in px]
+    dropped = {}                              # (銘柄, 起点, 終点) → リターン%（ログ用）
 
     def f(pub, h):
         k = (pub, h)
@@ -403,11 +430,35 @@ def universe_mean_fn(px, cal, margin_codes):
             for t in tick:
                 b = px[t]
                 if base in b and end in b and b[base][0]:
-                    rs.append(b[end][1] / b[base][0] - 1)
+                    r = b[end][1] / b[base][0] - 1
+                    if not r_ok(r):
+                        dropped[(t, base, end)] = round(r * 100, 1)
+                        continue
+                    rs.append(r)
             v = float(np.mean(rs)) * 100 if len(rs) >= 100 else None
         cache[k] = v
         return v
+    f.dropped = dropped
     return f
+
+
+def guard_univ(stats):
+    """出力の前に、区分平均の excess_univ_mean が絶対値 UNIV_UX_MAX を超えていたら警告して None にする
+    （平均の側が壊れた値をサイトに出さない最後の守り）。None にした件数を返す"""
+    n = 0
+
+    def walk(node, path):
+        nonlocal n
+        if isinstance(node, dict):
+            v = node.get("excess_univ_mean")
+            if isinstance(v, (int, float)) and abs(v) > UNIV_UX_MAX:
+                log(f"::warning::全信用銘柄の平均との差がありえない値 {v}pt → None にした: {path}")
+                node["excess_univ_mean"] = None
+                n += 1
+            for k, c in node.items():
+                walk(c, f"{path}/{k}")
+    walk(stats.get("questions", {}), "questions")
+    return n
 
 
 def vol_ratio_fn(px):
@@ -559,12 +610,21 @@ def main():
     margin_codes = {c for c, rows in items.items() if c in universe and any(rows)}
     umean = universe_mean_fn(px, cal, margin_codes)
     allev = dedup(e123 + e6 + e7, cal)
+    drops = []
     for e in allev:
-        e["m"] = measure(e, px, cal, delisted, umean)
+        e["m"] = measure(e, px, cal, delisted, umean, drops)
         e["regime"] = regime_on(rs, e["pub"])
         e["size"] = tier(e["c"])
         e["market"] = meta.get(e["c"]) or "不明"
     ev_f = [flat(e) for e in allev]
+    # 足の異常（1銘柄のリターンが −95% 未満・+1000% 超）で外した分
+    ud = umean.dropped
+    log(f"足の異常で全信用銘柄の平均から外した: {len(ud)}件（銘柄×起点×終点） / "
+        f"{len({t for t, _, _ in ud})}銘柄 / イベントごと落とした: {len(drops)}件")
+    for (t, b0, b1), r in sorted(ud.items())[:30]:
+        log(f"  平均から外した {t} {b0}→{b1} {r}%")
+    for x in drops[:30]:
+        log(f"  落としたイベント {x}")
 
     def qs(q):
         return [e for e in ev_f if e["q"] == q]
@@ -580,6 +640,8 @@ def main():
             "size": "規模＝直近20営業日の平均売買代金を、今の全銘柄の三分位で大型・中型・小型に分けた",
             "size_cut": tier_cut, "regime": "温度計（radar_history.json・2026-08-02〜）。それより前は「不明」",
             "prices": "yfinance（分割調整済み）",
+            "outlier": f"1銘柄のリターンが{R_MIN * 100:.0f}%未満・+{R_MAX * 100:.0f}%超は株価データの異常とみなし、"
+                       f"イベントからも全信用銘柄の平均からも外す。区分の全信用銘柄の平均との差が絶対値{UNIV_UX_MAX:.0f}pt超なら出さない",
             "q1_cap": f"Q1（とそれを掛け合わせる Q7）は信用倍率が{Q1_RATIO_CAP}倍を超える週と売り残0の週を除く（売り残がごく少ない・無い週）",
             "excess_univ": "全信用銘柄の平均との差＝同じ起点・同じ期間の、信用残のある全銘柄の平均リターンを引いた値（サイトの1行はこちら）。TOPIX比はデータに残す", "survivorship": "2026-10-10 から上場廃止を記録（delisted.json）。それ以前の廃止銘柄は含まれない",
         },
@@ -608,6 +670,9 @@ def main():
         "weekly_pubs": len(weeks),
         "weekly_pubs_h20": sum(1 for p_ in pubs if len([d for d in cal if d > p_]) > 20),
     }
+    n_guard = guard_univ(stats)
+    if n_guard:
+        log(f"::warning::excess_univ_mean を None にした区分: {n_guard}個（平均の側の異常が残っている）")
     OUT.write_text(json.dumps(stats, ensure_ascii=False, indent=1), encoding="utf-8")
     # 手計算の照合用に、イベントの明細も残す（大きいので docs には置かない）
     (HERE / "jukyu_events_detail.json").write_text(json.dumps(ev_f, ensure_ascii=False), encoding="utf-8")
