@@ -24,9 +24,13 @@ import sys
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-from scipy import stats
+try:   # 値動きの集計（ふつうの実行）で使う。--schedule-only は標準ライブラリと jp_bizday だけで動く
+    import numpy as np
+    import pandas as pd
+    from scipy import stats
+except ImportError:
+    if "--schedule-only" not in sys.argv:
+        raise
 
 HERE = Path(__file__).parent
 DATES = HERE / "event_dates.json"
@@ -172,6 +176,8 @@ TOPIX_NEXT = [(2026, 10, "移行100%（初回定期入替）"), (2027, 1, "移�
               (2028, 4, "移行係数25.0%"), (2028, 7, "移行係数12.5%"), (2028, 10, "移行係数0%・移行完了")]
 # 日程の先行きの見張り（healthcheck_content.py）で見る種別。SQ・権利日は規則で計算するので見ない
 HORIZON_KINDS = ("boj", "fomc", "cpi", "payroll")
+# 予定表（schedule）に載せる権利日の月（月末が基準日の会社）。朝の1通の「予定」とサイトの権利日のページが同じ表を読む
+KENRI_SCHEDULE_MONTHS = (3, 6, 9, 12)
 
 
 def _us_dst(d):
@@ -232,7 +238,9 @@ def build_schedule(tbl, today):
         sq = _prev_bd(first + timedelta(days=(4 - first.weekday()) % 7 + 7))
         major = m in (3, 6, 9, 12)
         add(sq, "sq" if major else "sq_minor", f"{'メジャー' if major else 'マイナー'}SQ（{m}月限）", "09:00", "寄付")
-        if m in (3, 9):
+        # 予定表の権利日は 3・6・9・12月末（2026-12-13）。サイト側 gen_events.py（KENRI_MAIN）と同じ月。
+        # 値動きの統計（kenri()・events.kenri）は 3月末・9月末のまま。年末は 12/31 が休場なので大納会 12/30 から数える
+        if m in KENRI_SCHEDULE_MONTHS:
             nxt = date(y + (m == 12), m % 12 + 1, 1)
             k = _add_bd(_prev_bd(nxt - timedelta(days=1)), -2)
             add(k, "kenri", f"権利付き最終日（{m}月末）", "15:30", "大引け")
@@ -251,7 +259,35 @@ def build_horizon(tbl):
     return {k: max(x["d"] for x in tbl[k]["dates"]) for k in HORIZON_KINDS if tbl.get(k, {}).get("dates")}
 
 
+def schedule_only(today=None, path=OUT):
+    """今後の日程（schedule・horizon）だけを event_dates.json から作り直す（2026-12-13）。
+    株価は取りに行かない・日銀や FRB のサイトも見ない・ほかの項目（events・updated など）は触らない。
+    毎月2日の作り直し（main）を待たずに、予定表の規則の変更（6月末・12月末の権利日など）を朝の1通に届けるため、
+    日次の gauge-daily.yml から呼ぶ。中身が変わらなければ書かない（毎日の空コミットを作らない）。
+    戻り値: 書いたら True"""
+    today = today or datetime.now().date()
+    out = json.loads(path.read_text(encoding="utf-8"))
+    tbl = json.loads(DATES.read_text(encoding="utf-8"))
+    sc, hz = build_schedule(tbl, today), build_horizon(tbl)
+    if sc == out.get("schedule") and hz == out.get("horizon"):
+        print("schedule: 変更なし")
+        return False
+    old = {(e["d"], e["k"], e["t"]) for e in out.get("schedule") or []}
+    new = {(e["d"], e["k"], e["t"]) for e in sc}
+    for d, k, t in sorted(new - old):
+        print(f"  + {d} {k} {t}")
+    for d, k, t in sorted(old - new):
+        print(f"  - {d} {k} {t}")
+    out["schedule"], out["horizon"] = sc, hz
+    path.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"schedule: {len(sc)}件（足した {len(new - old)}・外した {len(old - new)}）→ {path.name}")
+    return True
+
+
 def main():
+    if "--schedule-only" in sys.argv:
+        schedule_only()
+        return
     px = prices()
     idx = list(px.index)
     pos = {t: i for i, t in enumerate(idx)}
