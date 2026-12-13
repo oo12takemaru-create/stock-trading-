@@ -2,7 +2,7 @@
  "date": "2026-12-14",
  "made_at": "2026-12-14 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-11",
  "missing": [],
@@ -15,42 +15,42 @@
      "name": "米航空JETS",
      "move": "米航空JETS +7.2%",
      "ratio": "ふだんの4.2倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "原油の下落で燃料費の負担が和らぐとの見方から、米航空株が大きく上げたと報じられている",
+     "url": "https://www.adn.com/business-economy/2026/12/11/stocks-hold-steadier-as-oil-prices-ease-and-ai-stocks-stop-selling-off-at-least-for-now/",
+     "urls": [
+      "https://www.adn.com/business-economy/2026/12/11/stocks-hold-steadier-as-oil-prices-ease-and-ai-stocks-stop-selling-off-at-least-for-now/",
+      "https://koreatimes.co.kr/world/20261212/wall-st-bounces-back-as-oil-price-slump-powers-ai-recovery"
+     ],
      "related": [
       "食料品（市場平均より安く始まった朝が78回のうち65回）",
       "水産・農林業（市場平均より安く始まった朝が78回のうち64回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 1
     },
     {
      "name": "米エネルギーXLE",
      "move": "米エネルギーXLE −4.8%",
      "ratio": "ふだんの4.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "原油が大きく下げ、米エネルギー株が下げたと報じられている",
+     "url": "https://unusualwhales.com/news/stock-market-close-oil-slide-energy-gamestop-2026-12-11",
+     "urls": [
+      "https://unusualwhales.com/news/stock-market-close-oil-slide-energy-gamestop-2026-12-11"
+     ],
      "related": [
       "石油・石炭製品（市場平均より安く始まった朝が76回のうち61回）",
       "鉱業（市場平均より安く始まった朝が76回のうち61回）"
-     ]
-    },
-    {
-     "name": "米公益XLU",
-     "move": "米公益XLU −2.5%",
-     "ratio": "ふだんの3.2倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "水産・農林業（市場平均より高く始まった朝が79回のうち49回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 2
     }
    ],
-   "mode": "machine",
-   "more": "ほかにも、ふだんの2倍以上動いたものが1個ありました（倍率の大きい3つまで）。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米航空JETS +7.2%（4.2倍）・米エネルギーXLE −4.8%（4.1倍）・米公益XLU −2.5%（3.2倍）・原油WTI −5.8%（2.8倍）・米地銀KRE −1.9%（2.0倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。",
+   "few": "出どころのリンクを付けられたものは2つでした（水増ししません）。"
   },
   {
    "key": "open",
@@ -139,5 +139,8 @@
   "items": [],
   "note": "GDELT の返事が 429（この朝はニュース無しで出す）"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-14 06:26",
+ "answer_searched": 3,
+ "answer_sha": "105f98cfe279619f"
 }
