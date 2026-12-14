@@ -58,6 +58,60 @@ def test_measure():
     assert m2["d5"] is None and m2["d1"] is not None
 
 
+def px_long(n=30):
+    """2026-11-02 から n 営業日（土日を飛ばす）。終値は 100.5+i、始値は 100+i"""
+    from datetime import date, timedelta
+    cal, d = [], date(2026, 11, 2)
+    while len(cal) < n:
+        if d.weekday() < 5:
+            cal.append(d.isoformat())
+        d += timedelta(days=1)
+    O = np.array([[100 + i, 50.0] for i in range(n)], dtype=float)
+    C = np.array([[100.5 + i, 50.0] for i in range(n)], dtype=float)
+    return K.Px(cal, ["1111", "1306"], O, C)
+
+
+def test_c5_c20():
+    p = px_long()
+    # 引け後 11/04（i=2）: p=2（終値102.5）a=3、5本目 a+4=7（107.5）、20本目 a+19=22（122.5）
+    m = K.measure(p, {"code": "1111", "date": p.cal[2], "time": "15:30"})
+    assert abs(m["c5"] - round((107.5 / 102.5 - 1) * 100, 2)) < 1e-9
+    assert abs(m["c20"] - round((122.5 / 102.5 - 1) * 100, 2)) < 1e-9
+    # c5 は窓と始値→5本目を合わせたもの（四捨五入の差まで）
+    assert abs(m["c5"] - K.c5_from_seed(m)) <= 0.02
+    # 20本目がまだ無い回は c20 なし（c5 はある）
+    m2 = K.measure(p, {"code": "1111", "date": p.cal[-10], "time": "15:30"})
+    assert m2["c20"] is None and m2["c5"] is not None
+    # 区間の途中に飛びがあれば c20 は出さない
+    p.C[15, 0] = 400.0
+    m3 = K.measure(p, {"code": "1111", "date": p.cal[2], "time": "15:30"})
+    assert m3["c20"] is None
+
+
+def test_seed_c5_c20():
+    p = px_long()
+    assert K.c5_from_seed({"gap": 2.0, "d5": 3.0}) == round((1.02 * 1.03 - 1) * 100, 2)
+    assert K.c5_from_seed({"gap": None, "d5": 3.0}) is None
+    # 日足の範囲の中の回は測る（measure と同じ値）
+    e = {"code": "1111", "date": p.cal[2], "time": "13:00"}
+    assert K.c20_only(p, e) == K.measure(p, e)["c20"]
+    # 表の最初の日より前の発表は測らない（発表の前の終値が表に無い）
+    assert K.c20_only(p, {"code": "1111", "date": "2026-10-30", "time": "15:30"}) is None
+    assert K.c20_only(p, {"code": "1111", "date": p.cal[0], "time": "13:00"}) is None
+    assert K.c20_only(p, {"code": "9999", "date": p.cal[2], "time": "15:30"}) is None
+
+
+def test_row_cols():
+    # 新しい列は後ろに足す（銘柄ページの生成は前の8列の位置を読む）
+    assert K.ROW_COLS[:12] == ["発表日", "時刻", "時間帯", "四半期", "決算期", "窓", "翌営業日", "5営業日後",
+                               "前の終値→翌営業日の終値", "窓の対TOPIX", "翌営業日の対TOPIX", "5営業日後の対TOPIX"]
+    assert K.ROW_COLS[12:] == [K.C5_COL, K.C20_COL]
+    o = K.file_obj("1111", "テスト", [{"date": "2026-11-05", "time": "15:30", "timing": "after", "q": "2Q", "fy": "2027-03",
+                                       "gap": 1.0, "d1": 1.0, "d5": 2.0, "c1": 2.01, "xg": 0, "x1": 0, "x5": 0,
+                                       "c5": 3.02, "c20": 5.0}], None, "2026-12-11")
+    assert len(o["rows"][0]) == len(K.ROW_COLS) and o["rows"][0][12:] == [3.02, 5.0]
+
+
 def test_jump_guard():
     p = px()
     p.C[3, 0] = 400.0      # 1日で4倍＝取り込み漏れの類

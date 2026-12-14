@@ -16,7 +16,12 @@
     d1（翌営業日） = a の終値 ÷ a の始値 − 1      … 発表を知ってから寄りで入った人の、その日の終わりまで
     d5（5営業日後）= a を1本目として5本目の終値 ÷ a の始値 − 1
     c1             = a の終値 ÷ p の終値 − 1      … 発表の前の終値から翌営業日の終値まで（いちばん大きく動いた回を選ぶ物差し）
+    c5             = a を1本目として5本目の終値 ÷ p の終値 − 1   … 発表の前の終値から5営業日目の終値まで（2026-12-15）
+    c20            = a を1本目として20本目の終値 ÷ p の終値 − 1  … 同じく20営業日目まで（2026-12-15）
     x1・x5・xg     = 同じ区間の TOPIX（1306）との差（ポイント）
+  c5・c20 は銘柄ページの表（発表前の終値から 1日目／5日目／20日目）が読む。
+    seed の回（過去の分）の c5 は seed の gap と d5 から出す（(1+gap)(1+d5)−1・同じ日足から測った値どうし）。
+    seed の回の c20 は、収集側の日足（data/bars_backfill・data/bars＝2025-11〜）の範囲に入る回だけ測る。それより古い回は空（null）。
   1日で 0.4倍未満・2.5倍超の飛び（分割の取り込み漏れなど）が区間にあれば、その値は出さない（ledger2・similar と同じ線）。
   先読みなし: 起点より後の情報は使わない（d5 は5本目の終値が付いてから）。
 
@@ -68,10 +73,12 @@ CLOSE_CHANGE = "2024-11-05"     # 東証の取引時間の延長（引け 15:00 
 JUMP_LO, JUMP_HI = 0.4, 2.5
 TOPIX = "1306"
 H = 5                           # 5営業日後
+H20 = 20                        # 20営業日後（c20・2026-12-15）
 UPCOMING_DAYS = 14              # 今後2週間（暦日）
 SEED_COLS = ["code", "date", "time", "q", "fy", "src", "anchor", "gap", "d1", "d5", "c1", "xg", "x1", "x5"]
+C5_COL, C20_COL = "前の終値→5営業日後の終値", "前の終値→20営業日後の終値"   # 列は後ろに足す（前の列の位置は変えない）
 ROW_COLS = ["発表日", "時刻", "時間帯", "四半期", "決算期", "窓", "翌営業日", "5営業日後", "前の終値→翌営業日の終値",
-            "窓の対TOPIX", "翌営業日の対TOPIX", "5営業日後の対TOPIX"]
+            "窓の対TOPIX", "翌営業日の対TOPIX", "5営業日後の対TOPIX", C5_COL, C20_COL]
 
 
 def log(*a):
@@ -275,7 +282,40 @@ def measure(px, e):
     t_d5 = tx(a, O, a + H - 1, C) if (d5 is not None) else None
     sub = lambda x, y: None if (x is None or y is None) else x - y  # noqa: E731
     return {"anchor": px.cal[a], "timing": tm, "gap": r2(gap), "d1": r2(d1), "d5": r2(d5), "c1": r2(c1),
-            "xg": r2(sub(gap, t_gap)), "x1": r2(sub(d1, t_d1)), "x5": r2(sub(d5, t_d5))}
+            "xg": r2(sub(gap, t_gap)), "x1": r2(sub(d1, t_d1)), "x5": r2(sub(d5, t_d5)),
+            "c5": r2(close_from_prev(px, j, p, a, H)), "c20": r2(close_from_prev(px, j, p, a, H20))}
+
+
+def close_from_prev(px, j, p, a, h):
+    """発表の前の終値（p）→ a を1本目とした h 本目の終値。表の外・飛びのある区間・足の無い日は None"""
+    i = a + h - 1
+    if i >= px.T or not _path_ok(px.C, j, p, i):
+        return None
+    return _ret(px.C[p, j], px.C[i, j])
+
+
+def c20_only(px, e):
+    """seed の回（過去の分）の c20 を、収集側の日足の範囲に入るときだけ測る。
+    表の最初の日より前の発表は idx が None を返す（p＝発表の前の終値が表に無い）ので測らない"""
+    j = px.col.get(e["code"])
+    if j is None:
+        return None
+    tm = timing_of(e["date"], e.get("time")) or "after"
+    ix = px.idx(e["date"], e.get("time"), tm)
+    if ix is None:
+        return None
+    p, a = ix
+    if a - p > 6:
+        return None
+    return r2(close_from_prev(px, j, p, a, H20))
+
+
+def c5_from_seed(e):
+    """seed の gap と d5 から c5（同じ日足から測った値どうし）"""
+    g, d5 = e.get("gap"), e.get("d5")
+    if g is None or d5 is None:
+        return None
+    return r2(((1 + g / 100) * (1 + d5 / 100) - 1) * 100)
 
 
 # ──────────────────────────────────────── 収集側の日足（直近1年）
@@ -398,7 +438,7 @@ def file_obj(code, name, evs, nxt, asof):
     for e in reversed(evs):          # 新しい順
         rows.append([e["date"], e.get("time"), TIMING_JA.get(e.get("timing")) if e.get("time") else None,
                      e.get("q"), e.get("fy"), e.get("gap"), e.get("d1"), e.get("d5"), e.get("c1"),
-                     e.get("xg"), e.get("x1"), e.get("x5")])
+                     e.get("xg"), e.get("x1"), e.get("x5"), e.get("c5"), e.get("c20")])
     return {"code": code, "name": name, "asof": asof, "next": nxt, "sum": summarize(evs), "cols": ROW_COLS, "rows": rows}
 
 
@@ -501,6 +541,17 @@ def build(root=ROOT, out=OUT, upcoming_only=False):
         allev[k] = e
         added += 1
     log(f"新しい回 {added}（測れなかった {skipped}）")
+    # seed の回（過去の分）: c5 は seed の gap・d5 から、c20 は収集側の日足の範囲に入る回だけ測る（2026-12-15）
+    n_c20_seed = 0
+    for k, e in allev.items():
+        if k not in seed:
+            continue
+        e = dict(e)
+        e["c5"] = c5_from_seed(e)
+        e["c20"] = c20_only(px, e)
+        n_c20_seed += e["c20"] is not None
+        allev[k] = e
+    log(f"seed の回の20営業日後: 測れた {n_c20_seed} / {len(seed)}（収集側の日足 {px.cal[0] if px.cal else '-'}〜 の範囲だけ）")
     by = {}
     for (c, d), e in allev.items():
         if c in names:
@@ -513,7 +564,7 @@ def build(root=ROOT, out=OUT, upcoming_only=False):
         index[c] = index_row(obj["sum"])
         mx = obj["sum"].get("max") or {}
         allrows[c] = [index[c] + [mx.get("date"), mx.get("c1")],
-                      [[r[0], r[1], r[3], r[5], r[6], r[7], r[8], r[10]] for r in obj["rows"]]]
+                      [[r[0], r[1], r[3], r[5], r[6], r[7], r[8], r[10], r[12], r[13]] for r in obj["rows"]]]
         keep.add(f"{c}.json")
         obj_txt = dumps(obj)
         if write_text(out / f"{c}.json", obj_txt):
@@ -531,16 +582,20 @@ def build(root=ROOT, out=OUT, upcoming_only=False):
     write_text(out / "all.json", dumps({"asof": px.cal[-1] if px.cal else today,
                                          "cols_sum": INDEX_COLS + ["いちばん大きく動いた回", "その回の前の終値→翌営業日の終値"],
                                          "cols_row": ["発表日", "時刻", "四半期", "窓", "翌営業日", "5営業日後",
-                                                      "前の終値→翌営業日の終値", "翌営業日の対TOPIX"],
+                                                      "前の終値→翌営業日の終値", "翌営業日の対TOPIX", C5_COL, C20_COL],
                                          "items": allrows}))
     write_upcoming(out, index, names, days, today)
     cnt = Counter(min(len(v), 12) for v in by.values())
     meta = {"updated": datetime.now(JST).isoformat(timespec="seconds"), "asof": px.cal[-1] if px.cal else None,
             "n_codes": len(by), "n_events": sum(len(v) for v in by.values()),
+            "n_c5": sum(1 for v in by.values() for e in v if e.get("c5") is not None),
+            "n_c20": sum(1 for v in by.values() for e in v if e.get("c20") is not None),
             "n_codes_by_count": {str(k): v for k, v in sorted(cnt.items())},
             "rule": {"anchor": "寄り前の発表はその日、場中・引け後の発表は翌営業日の始値（知り得たあとの最初の始値）",
                      "gap": "発表の前の最後の終値 → 起点の始値", "d1": "起点の始値 → 同じ日の終値",
                      "d5": "起点の始値 → 起点を1本目とした5本目の終値", "c1": "発表の前の最後の終値 → 起点の日の終値",
+                     "c5": "発表の前の最後の終値 → 起点を1本目とした5本目の終値（seed の回は gap と d5 から）",
+                     "c20": "発表の前の最後の終値 → 起点を1本目とした20本目の終値（収集側の日足 2025-11〜 の範囲の回だけ・それより古い回は null）",
                      "topix": "同じ区間の 1306（TOPIX 連動 ETF）との差", "jump": [JUMP_LO, JUMP_HI],
                      "close_time": "引けは 2024-11-05 から 15:30・それより前は 15:00"},
             "source": {"dates": "決算短信の開示の日と時刻（2024-06〜2026-09 は J-Quants の決算サマリー、それ以後は TDnet の開示一覧）",
