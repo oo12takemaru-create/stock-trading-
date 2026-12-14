@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-14T18:20:05+09:00",
+ "updated": "2026-12-14T19:37:51+09:00",
  "trade_date": "2026-12-14",
- "value": 18,
+ "value": 17,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 10.9,
- "overall_position": 11.2,
+ "position_in_band": 10.3,
+ "overall_position": 10.8,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 1
+   "diff": 0
   },
   "week": {
    "d": "2026-12-07",
    "value": 19,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -1
+   "diff": -2
   },
   "month": {
    "d": "2026-11-13",
    "value": 20,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -2
+   "diff": -3
   }
  },
  "year": {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 22.96,
-   "pos": 19.7,
+   "raw": 23.74,
+   "pos": 17.8,
    "weight": 0.2
   }
  ],
@@ -250,7 +250,7 @@
       "n": 304,
       "avg": 0.54,
       "med": 0.81,
-      "up_pct": 65.1
+      "up_pct": 64.8
      },
      "r20": {
       "n": 291,
@@ -289,7 +289,7 @@
       "n": 457,
       "avg": 0.14,
       "med": 0.08,
-      "up_pct": 51.9
+      "up_pct": 52.1
      },
      "r20": {
       "n": 457,
@@ -367,13 +367,13 @@
       "n": 755,
       "avg": 0.48,
       "med": 0.6,
-      "up_pct": 62.4
+      "up_pct": 62.5
      },
      "r20": {
       "n": 741,
       "avg": 1.61,
       "med": 1.92,
-      "up_pct": 68.2
+      "up_pct": 68.0
      },
      "sankou": false
     }
@@ -412,7 +412,7 @@
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.2
      },
      "sankou": false
     }
@@ -445,13 +445,13 @@
       "n": 915,
       "avg": 0.03,
       "med": 0.02,
-      "up_pct": 50.7
+      "up_pct": 50.5
      },
      "r20": {
       "n": 915,
       "avg": 0.51,
       "med": 0.91,
-      "up_pct": 60.1
+      "up_pct": 60.3
      },
      "sankou": false
     }
@@ -490,7 +490,7 @@
       "n": 2419,
       "avg": 0.99,
       "med": 1.19,
-      "up_pct": 63.5
+      "up_pct": 63.6
      },
      "sankou": false
     }
