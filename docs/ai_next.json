@@ -2,7 +2,7 @@
  "date": "2026-12-15",
  "made_at": "2026-12-15 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-14",
  "missing": [],
@@ -12,43 +12,26 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "米航空JETS",
-     "move": "米航空JETS −3.4%",
-     "ratio": "ふだんの1.9倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "SOX",
+     "move": "SOX −3.1%",
+     "ratio": "ふだんの1.0倍",
+     "what": "エヌビディアなど半導体株が、AI分野への懸念と輸出規制の不透明感で下げたと報じられている",
+     "url": "https://www.iux24.com/news/wall-street-drops-as-nvidia-and-chip-stocks-slide-amid-mounting-artificial-intelligence-sector-concerns-20261214/",
+     "urls": [
+      "https://www.iux24.com/news/wall-street-drops-as-nvidia-and-chip-stocks-slide-amid-mounting-artificial-intelligence-sector-concerns-20261214/"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
-    },
-    {
-     "name": "米地銀KRE",
-     "move": "米地銀KRE −1.6%",
-     "ratio": "ふだんの1.6倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
-    },
-    {
-     "name": "米素材XLB",
-     "move": "米素材XLB −1.6%",
-     "ratio": "ふだんの1.5倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 11
     }
    ],
-   "mode": "machine",
-   "few": "今朝は、ふだんの2倍以上動いたものはありません。夜の動きの大きい順に3つを出しています。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米航空JETS −3.4%（1.9倍）・米地銀KRE −1.6%（1.6倍）・米素材XLB −1.6%（1.5倍）・米金融XLF −1.2%（1.3倍）・S&P500 −1.1%（1.3倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。",
+   "few": "出どころのリンクを付けられたものは1つでした（水増ししません）。"
   },
   {
    "key": "open",
@@ -133,5 +116,8 @@
   "items": [],
   "note": "大きく動いたものが無いので取らない"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-15 06:27",
+ "answer_searched": 5,
+ "answer_sha": "79d0d2e534114c75"
 }
