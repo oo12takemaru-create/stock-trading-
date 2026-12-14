@@ -1,65 +1,55 @@
 {
- "date": "2026-12-11",
- "updated": "2026-12-11T16:02:44+09:00",
- "issue": 45,
- "headline": "米株急落の朝、寄りは58,345円近辺の想定",
+ "date": "2026-12-14",
+ "updated": "2026-12-14T16:02:35+09:00",
+ "issue": 46,
+ "headline": "半導体の反発で、今日は58,000円台へ戻す朝",
  "stance": "defense",
  "stance_jp": "守り",
  "machine_stance": "defense",
- "n225_prev_close": 59814.04,
- "n225_close": 57564.61,
- "n225_ret": -3.76,
- "hit": true,
- "result_jp": "当たり",
- "machine_hit": true,
+ "n225_prev_close": 57564.61,
+ "n225_close": 58683.56,
+ "n225_ret": 1.94,
+ "hit": false,
+ "result_jp": "外れ",
+ "machine_hit": false,
  "month": {
   "month": "2026-12",
   "win": 4,
-  "lose": 5,
+  "lose": 6,
   "neutral": 0
  },
  "total": {
   "win": 32,
-  "lose": 31
+  "lose": 32
  },
- "streak": 1,
- "streak_jp": "1連勝",
+ "streak": -1,
+ "streak_jp": "1連敗",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
  "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
- "week_question": {
-  "id": "ma25",
-  "q": "FOMCとCPIの週、日経平均は25日線の上に戻れるか",
-  "set_on": "2026-12-07",
-  "asof": "2026-12-11",
-  "close": 57564.61,
-  "level": 59366.3,
-  "hit": false,
-  "rule": "判定日の終値が、その日の25日移動平均（終値の単純平均）を上回るか"
- },
  "call": {
-  "side": "down",
-  "side_jp": "下",
-  "line": 59814.04,
+  "side": "up",
+  "side_jp": "上",
+  "line": 57564.61,
   "hit": true,
   "result_jp": "当たり",
-  "vs_stance": false,
+  "vs_stance": true,
   "vs_futures": false,
-  "fut_side": "down",
+  "fut_side": "up",
   "fut_hit": true,
   "month": {
-   "win": 1,
+   "win": 3,
    "lose": 1
   },
   "total": {
-   "win": 1,
+   "win": 3,
    "lose": 1
   },
   "fut_month": {
-   "win": 2,
+   "win": 4,
    "lose": 0
   },
   "fut_total": {
-   "win": 2,
+   "win": 4,
    "lose": 0
   },
   "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
