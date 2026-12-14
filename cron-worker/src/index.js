@@ -76,7 +76,7 @@ const PLAN = {
   // ★2026-10-08 積上①-b★ 日次で本番に出るデータを作るものは全部ここから起こす。
   //   GitHub の schedule は 3〜7時間遅れるのが実測で確定（10/6 の値動きは深夜に走って中身が古かった）。
   //   各ワークフローの schedule は保険として残してある（二重に走っても各自の冪等ガードが効く）。
-  // 決算速報（TDnet）。15:30・16:30・18:30 の3回が正常（NO_DEDUP）
+  // 決算速報（TDnet）。15:30・16:30・18:30 と朝 07:00 の4回が正常（NO_DEDUP）
   "15:30": ["kessan-flash.yml", "heatmap.yml"],
   "16:00": ["heatmap.yml"],
   "16:30": ["kessan-flash.yml", "board.yml"],
@@ -113,7 +113,10 @@ const PLAN = {
   "06:00": ["quiz-daily.yml"],
   "06:05": ["ai-morning-prep.yml"],
   // 06:30 ai-analysis.yml（旧・API課金版のAI朝刊）は 2026-10-28 に停止。朝刊は Claude Code routine（ai-morning-prep→routine→ingest）で作る。
-  "07:00": ["pipeline-morning.yml"], // 前営業日ぶんが無ければ失敗させる関門
+  // 前営業日ぶんが無ければ失敗させる関門（pipeline-morning）を先に叩く。
+  // 決算速報の朝の回（2026-12-14）: 前の営業日の 18:30 より後の適時開示を寄り付き前に取り込み、
+  //   サイトのヒートマップの「朝の地図」用の docs/morning_marks.json を作る（kessan-flash.yml・朝の 7:30 の1通より前）
+  "07:00": ["pipeline-morning.yml", "kessan-flash.yml"],
   // 関門（07:00）の後・会員通知（07:30）の前に置く（§23 相談⑫(3)）。
   // cron-job.org の Morning Digest を止めるための受け皿。
   "07:15": ["morning-digest.yml"],
@@ -125,8 +128,13 @@ const PLAN = {
   "08:30": ["kessan-react-daily.yml", "board.yml"],
 };
 
-/** 土日に動かすもの（JSTの曜日 → 時刻 → ワークフロー） */
-const WEEKEND_PLAN = {
+/**
+ * 土日に動かすもの（JSTの曜日 → 時刻 → ワークフロー）
+ * ★ここに書いたものは RUN_ON_HOLIDAYS にも入れる★ 土日は isTradingDay が false なので、
+ *   入っていないと runnableFor() で外されて黙って起動されない（2026-12-14: jukyu-events が 10/10 から毎週これだった）。
+ *   入っていなければ plan.test.mjs が落ちる。
+ */
+export const WEEKEND_PLAN = {
   // 土: 週末版AI（答え合わせ）の前段 07:40＋予備 08:00、週末バッチ 09:30
   6: {
     "06:00": ["quiz-daily.yml"], // 今日のチャート当て（2026-11-22・PLAN の 06:00 と同じ）
@@ -164,7 +172,7 @@ const DISPATCH_INPUTS = {
  * pipeline-weekly は土曜の週末バッチ。AI朝刊・週末版の prep は
  * GitHub の schedule と同じく曜日だけで動かす（祝日でも止めない）。
  */
-const RUN_ON_HOLIDAYS = new Set([
+export const RUN_ON_HOLIDAYS = new Set([
   "pipeline-weekly.yml",
   "ai-morning-prep.yml",
   "ai-weekly-prep.yml",
@@ -175,6 +183,9 @@ const RUN_ON_HOLIDAYS = new Set([
   "ai-weekly-ingest.yml",
   // 今日のチャート当て（2026-11-22）。株価を取りに行かず在庫から選ぶだけなので、休場日も毎朝出す
   "quiz-daily.yml",
+  // 信用残・需給の検証（2026-12-14）。WEEKEND_PLAN の土曜 11:00 に書いてあったが、ここに無かったので
+  // 10/10 の追加から毎週外されていた（GitHub の schedule の遅れた回だけで動いていた）
+  "jukyu-events.yml",
 ]);
 
 /** 特定の曜日だけ動かすもの（平日）。JST の曜日で判定 */
@@ -571,6 +582,15 @@ async function notify(subject, text, env) {
   }
 }
 
+/**
+ * 実際に起こすもの。東証が閉まっている日（土日・休場日）は RUN_ON_HOLIDAYS に入っているものだけ。
+ * extra（米国株・世界の地図）は休場の判定を各自で済ませてあるので、そのまま足す（重複は除く）。
+ */
+export function runnableFor(targets, marketOpen, extra = []) {
+  return (marketOpen ? targets : targets.filter((w) => RUN_ON_HOLIDAYS.has(w)))
+    .concat(extra.filter((w, i) => !targets.includes(w) && extra.indexOf(w) === i));
+}
+
 /** ザラ場の時間帯か（"HH:MM" は辞書順がそのまま時刻順） */
 export function inIntraday(key) {
   // :00 :15 :30 :45 だけ。3本目の cron（:05 :35 :40）で realtime-signal を
@@ -667,11 +687,8 @@ export default {
       const r = await morningNotify(today, env);
       console.log(`JST ${key}: 朝の通知 → ${r.ok ? "送信" : "見送り"}`);
     }
-    const runnable = (marketOpen
-      ? targets
-      : targets.filter((w) => RUN_ON_HOLIDAYS.has(w)))
-      // 米国の分は東証の休場日でも起こす（休場は us_market.js が NYSE の表で判定済み）。世界の地図も同じ（world.js）
-      .concat(extra.filter((w, i) => !targets.includes(w) && extra.indexOf(w) === i));
+    // 米国の分は東証の休場日でも起こす（休場は us_market.js が NYSE の表で判定済み）。世界の地図も同じ（world.js）
+    const runnable = runnableFor(targets, marketOpen, extra);
 
     if (runnable.length === 0) {
       console.log(`JST ${key}: 休場日（${today}）なので何もしない`);

@@ -20,7 +20,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
 import { isTradingDay, isKnownYear, ymd } from "../src/holidays.js";
-import { targetsFor, inIntraday, inputsFor } from "../src/index.js";
+import { targetsFor, inIntraday, inputsFor, runnableFor, RUN_ON_HOLIDAYS, WEEKEND_PLAN, NO_DEDUP } from "../src/index.js";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -434,4 +434,46 @@ test("朝の通知は関門が success のときだけ叩く", () => {
     "関門の判定が `r !== \"success\"` になっていません（送らない側に倒す）",
   );
   assert.match(SRC, /CRON_SECRET/, "CRON_SECRET を使っていません");
+});
+
+/* ─────────────────────────────────────────────
+   土日・休場日に起こすもの（2026-12-14）
+
+   WEEKEND_PLAN に書いても RUN_ON_HOLIDAYS に無いと、土日は isTradingDay が false なので
+   runnableFor() で外されて黙って起動されない。jukyu-events（土曜 11:00）が 10/10 の追加から
+   毎週これで、GitHub の schedule の遅れた回だけで動いていた。
+   ───────────────────────────────────────────── */
+
+test("WEEKEND_PLAN のワークフローは全部 RUN_ON_HOLIDAYS に入っている", () => {
+  const missing = filesIn(P.WEEKEND_PLAN).filter((y) => !RUN_ON_HOLIDAYS.has(y));
+  assert.deepEqual(missing, [], `土日に外されて起動されません: ${missing.join(", ")}`);
+});
+
+test("土曜 11:00 に jukyu-events が実際に起動される（休場日のふるい分けを通る）", () => {
+  const sat = new Date("2026-12-12T11:00:00Z"); // JST の壁時計として扱う（土曜）
+  assert.equal(isTradingDay(sat), false);
+  const { targets } = targetsFor(sat);
+  assert.deepEqual(runnableFor(targets, isTradingDay(sat)), ["jukyu-events.yml"]);
+  // 土日のどの時刻でも、書いたものがふるいで消えない
+  for (const [dow, day] of [[6, "2026-12-12"], [0, "2026-12-13"]]) {
+    for (const t of Object.keys(WEEKEND_PLAN[dow])) {
+      const d = new Date(`${day}T${t}:00Z`);
+      assert.deepEqual(runnableFor(targetsFor(d).targets, false), WEEKEND_PLAN[dow][t], `${day} ${t}`);
+    }
+  }
+});
+
+test("平日の休場日は RUN_ON_HOLIDAYS のものだけ・営業日はそのまま", () => {
+  assert.deepEqual(runnableFor(["heatmap.yml", "quiz-daily.yml"], false), ["quiz-daily.yml"]);
+  assert.deepEqual(runnableFor(["heatmap.yml"], true), ["heatmap.yml"]);
+  assert.deepEqual(runnableFor([], false, ["world.yml", "world.yml"]), ["world.yml"], "extra は休場日でも足す（重複なし）");
+});
+
+test("決算速報の朝の回: 平日 07:00 に関門の後で kessan-flash を起こし、土日・休場日は起こさない", () => {
+  const at = (s) => targetsFor(new Date(s)).targets;
+  assert.deepEqual(at("2026-12-15T07:00:00Z"), ["pipeline-morning.yml", "kessan-flash.yml"], "火曜 07:00");
+  assert.ok(NO_DEDUP.has("kessan-flash.yml"), "kessan-flash は1日4回が正常（重複確認で消えない）");
+  assert.ok(!RUN_ON_HOLIDAYS.has("kessan-flash.yml"), "休場日の朝は起こさない");
+  assert.deepEqual(at("2026-12-12T07:00:00Z"), [], "土曜 07:00");
+  assert.match(wf("kessan-flash.yml"), /cron: '0 22 \* \* 0-4'/, "朝の回の予備（schedule）がありません");
 });
