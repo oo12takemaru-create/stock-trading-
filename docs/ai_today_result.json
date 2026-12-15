@@ -1,55 +1,55 @@
 {
- "date": "2026-12-14",
- "updated": "2026-12-14T16:02:35+09:00",
- "issue": 46,
- "headline": "半導体の反発で、今日は58,000円台へ戻す朝",
+ "date": "2026-12-15",
+ "updated": "2026-12-15T15:46:57+09:00",
+ "issue": 47,
+ "headline": "米半導体が3%下げ、昨日の戻りが試される朝",
  "stance": "defense",
  "stance_jp": "守り",
  "machine_stance": "defense",
- "n225_prev_close": 57564.61,
- "n225_close": 58683.56,
- "n225_ret": 1.94,
- "hit": false,
- "result_jp": "外れ",
- "machine_hit": false,
+ "n225_prev_close": 58683.56,
+ "n225_close": 58198.21,
+ "n225_ret": -0.83,
+ "hit": true,
+ "result_jp": "当たり",
+ "machine_hit": true,
  "month": {
   "month": "2026-12",
-  "win": 4,
+  "win": 5,
   "lose": 6,
   "neutral": 0
  },
  "total": {
-  "win": 32,
+  "win": 33,
   "lose": 32
  },
- "streak": -1,
- "streak_jp": "1連敗",
+ "streak": 1,
+ "streak_jp": "1連勝",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
  "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
  "call": {
-  "side": "up",
-  "side_jp": "上",
-  "line": 57564.61,
+  "side": "down",
+  "side_jp": "下",
+  "line": 58683.56,
   "hit": true,
   "result_jp": "当たり",
-  "vs_stance": true,
+  "vs_stance": false,
   "vs_futures": false,
-  "fut_side": "up",
+  "fut_side": "down",
   "fut_hit": true,
   "month": {
-   "win": 3,
+   "win": 4,
    "lose": 1
   },
   "total": {
-   "win": 3,
+   "win": 4,
    "lose": 1
   },
   "fut_month": {
-   "win": 4,
+   "win": 5,
    "lose": 0
   },
   "fut_total": {
-   "win": 4,
+   "win": 5,
    "lose": 0
   },
   "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
