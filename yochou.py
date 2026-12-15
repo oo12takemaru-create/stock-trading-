@@ -163,7 +163,8 @@ PHRASE = {
     "kisei_ease": "信用取引の規制が緩んだ",
     "kisei_release": "信用取引の日々公表・規制から外れた",
 }
-LABEL_FIX = {"earnings_revision_up": "業績見通しの上方修正", "earnings_revision_down": "業績見通しの下方修正",
+LABEL_FIX = {"stop_high2": "ストップ高が2日続いた", "gapvol": "窓を開けて高く寄り付き＋出来高の急増",
+             "earnings_revision_up": "業績見通しの上方修正", "earnings_revision_down": "業績見通しの下方修正",
              "signal_ai": "AI朝刊の判定", "signal_score3": "3点スコアの判定", "signal_crash": "暴落の判定",
              "signal_tenbagger": "十倍株候補",
              "signal_movers": "急騰・急落の一覧", "signal_treasure_quiet": "宝探し（静か）",
@@ -419,6 +420,8 @@ def stat_record(t, band, h, obs, ordinal):
            "mean": round(sum(vals) / n, 3) if n else None, "median": round(median(vals), 3) if n else None,
            "pos_rate": round(sum(1 for v in vals if v > 0) / n * 100, 1) if n else None,
            "neg_rate": round(sum(1 for v in vals if v < 0) / n * 100, 1) if n else None,
+           # 回数（2026-12-15・割合と同じ数え方。pos_n + neg_n + 0 だった回 = n）
+           "pos_n": sum(1 for v in vals if v > 0), "neg_n": sum(1 for v in vals if v < 0),
            "period": [days[0], days[-1]] if days else None,
            "hypothesis": hyp, "hypothesis_dir": hyp_dir}
     live = [v for _, v, o in obs if o == "live"]
@@ -503,6 +506,9 @@ def vs_all(obs, base, ordinal, h):
                 bmeds.append(base[b][1])
     days = sorted(by_day)
     extra = {"vs_all_n": len(diffs),
+             # 全銘柄より上だった回数／下だった回数／同じだった回数（2026-12-15・pos_rate_vs_all と同じ数え方。3つの和 = vs_all_n）
+             "vs_all_up": sum(1 for x in diffs if x > 0), "vs_all_down": sum(1 for x in diffs if x < 0),
+             "vs_all_even": sum(1 for x in diffs if x == 0),
              "median_vs_all": round(median(diffs), 3) if diffs else None,
              "pos_rate_vs_all": round(sum(1 for x in diffs if x > 0) / len(diffs) * 100, 1) if diffs else None,
              "neg_rate_vs_all": round(sum(1 for x in diffs if x < 0) / len(diffs) * 100, 1) if diffs else None,
@@ -694,6 +700,42 @@ def move_rows(events):
     return out
 
 
+# 5年の集計に足す組み合わせの種類（2026-12-15）。当日記録の moves（MOVE_KINDS）と同じ見つけ方を、
+# 遡及も含めた全部の出来事に当てる。1銘柄1日1つ・上から順に当てはめる（move_rows と同じ順）。
+#   stop_high2 … その日も前の営業日も終値でストップ高（答えは その日の stop_high の出来事の答え）
+#   gapvol     … 同じ日に gap_up と volume_surge の両方・その日はストップ高でもストップ安でもない（答えは gap_up の答え）
+# 仮説（HYPOTHESES）は集計の前に書いたものだけなので、ここの2つは向きを決めない（hypothesis_dir=0）
+DERIVED_TYPES = ("stop_high2", "gapvol")
+
+
+def derived_events(events, scores):
+    """events・scores（load_all）→ 足す分の (events, scores)。元の dict は変えない"""
+    by = defaultdict(dict)                      # (date, code) → {event_type: event_id}
+    for eid, e in events.items():
+        t = e.get("event_type")
+        if t in ("stop_high", "stop_low", "gap_up", "volume_surge") and e.get("code") not in (None, "", "MKT"):
+            by[(e["date"], e["code"])][t] = eid
+    ev2, sc2 = {}, {}
+    for (d, c), ts in by.items():
+        if "stop_high" in ts:
+            if "stop_high" not in by.get((L.prev_bizday(d), c), {}):
+                continue
+            kind, base = "stop_high2", ts["stop_high"]
+        elif "stop_low" in ts:
+            continue
+        elif "gap_up" in ts and "volume_surge" in ts:
+            kind, base = "gapvol", ts["gap_up"]
+        else:
+            continue
+        nid = f"{base}#{kind}"
+        ev2[nid] = {**events[base], "event_id": nid, "event_type": kind}
+        for h in H:
+            s = scores.get((base, h))
+            if s is not None:
+                sc2[(nid, h)] = s
+    return ev2, sc2
+
+
 def build_moves(events, scores, invalid, nm, am):
     """record.json の moves（全件・外れも消さない）と、種類ごとの件数"""
     kind_ja = {k: ja for k, ja, _ in MOVE_KINDS}
@@ -731,7 +773,10 @@ def main():
 
     events, scores = load_all(data_dir)
     stage_by_date = thermo_stage_by_date(a.docs)
-    recs = build_stats(events, scores, stage_by_date, load_baseline(data_dir))
+    # 5年の集計だけに、組み合わせの種類（ストップ高が2日続いた・窓＋出来高の急増）を足す。今日の予兆・記録には使わない
+    ev2, sc2 = derived_events(events, scores)
+    recs = build_stats({**events, **ev2}, {**scores, **sc2}, stage_by_date, load_baseline(data_dir))
+    print(f"組み合わせの種類: " + "・".join(f"{t} {sum(1 for e in ev2.values() if e['event_type'] == t)}件" for t in DERIVED_TYPES))
     idx = {(r["event_type"], r["band"], r["window"]): r for r in recs}
     bf_meta = L.jload(data_dir / "backfill" / "meta.json", {}) or {}
     cnt_st = Counter(r["status"] for r in recs if r["band"] == "all")
@@ -756,7 +801,9 @@ def main():
     keep = ("event_type", "label", "band", "window", "metric", "n", "days", "median", "mean", "pos_rate", "p_value",
             "status", "period", "live_n", "backfill_n", "live_ok", "hypothesis_dir", "hypothesis_match",
             "day_mean", "status_topix", "vs_all_day_mean", "vs_all_p", "vs_all_status", "median_vs_all",
-            "pos_rate_vs_all", "base_median", "signal_ok")
+            "pos_rate_vs_all", "base_median", "signal_ok",
+            # 2026-12-15 足した（前からの項目は同じ）: 回数。pos_n/neg_n は対TOPIX（n のうち）、vs_all_* は全銘柄との差（vs_all_n のうち）
+            "pos_n", "neg_n", "vs_all_n", "vs_all_up", "vs_all_down", "vs_all_even")
     by_type = defaultdict(list)
     for r in recs:
         by_type[r["event_type"]].append({k: r.get(k) for k in keep if k not in ("event_type", "label", "metric")})
@@ -767,10 +814,16 @@ def main():
                        "（signal_ok）・発生日数50日以上・20営業日の窓。市場全体は日経平均の検定だけ",
         "status_rule": {"confirmed": "日付単位の検定で p<0.05、かつ期間の前半・後半とも同じ向き", "weak": "p<0.10",
                         "rejected": "どちらにも当たらない", "insufficient": f"発生日数{MIN_DAYS}日未満"},
-        "summary": dict(Counter(r["status"] for r in recs)),
+        "summary": dict(Counter(r["status"] for r in recs if r["event_type"] not in DERIVED_TYPES)),
         "types": [{"type": t, "label": label_of(t), "metric": "日経平均の騰落" if t in MKT_TYPES else "対TOPIXの超過",
                    "hypothesis": HYPOTHESES.get(t, (0, ""))[1], "rows": rows} for t, rows in sorted(by_type.items())],
-        "note": note})
+        "note": note,
+        "count_rule": "回数（2026-12-15〜）: pos_n・neg_n＝対TOPIXでプラス・マイナスだった回数（n のうち。0 の回はどちらにも入らない）。"
+                      "vs_all_up・vs_all_down・vs_all_even＝同じ日の全銘柄より上・下・同じだった回数（vs_all_n のうち。"
+                      "pos_rate_vs_all＝vs_all_up÷vs_all_n）。vs_all_n は全銘柄の物差しがある起点の日の分だけなので n より少ないことがある",
+        "derived_rule": "stop_high2（ストップ高が2日続いた）・gapvol（窓を開けて高く寄り付き＋出来高の急増）は、予兆レーダーの"
+                        "「今日、大きく動いた銘柄」と同じ見つけ方を5年の出来事に当てた組み合わせ（1銘柄1日1つ・ストップ高→ストップ安→窓＋出来高の順に"
+                        "当てはめる）。答えは stop_high2＝その日のストップ高の答え、gapvol＝その日の窓の答え。向きの仮説は無い（集計の後に足した）"})
 
     # ── 今日
     live_dates = sorted({e["date"] for e in events.values() if e.get("origin") == "live" and not e.get("imported_from")})
