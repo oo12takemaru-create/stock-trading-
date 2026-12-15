@@ -1,0 +1,70 @@
+name: Event Score Monthly (kaburadar.jp)
+
+# 相場の暦＝イベントの答え合わせ。月1回で足りる。
+# 日程表（event_dates.json）は年1回しか変わらず、日経の日足も1か月で大きくは動かない。
+# ※BLSはbot対策で素のHTTPに403を返すため、米CPI・米雇用統計の日付は
+#   event_dates.py 内に出所つきで持っている（CIでは取りに行かない）。
+on:
+  schedule:
+    - cron: '0 20 1 * *'    # 毎月1日 20:00 UTC = 2日 05:00 JST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: event-score
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する★
+          #   bypass に入れられるのは Deploy key だけなので、GITHUB_TOKEN の
+          #   push（github-actions[bot]）は「PR 必須」に弾かれる（GH013）。
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: pip install -q yfinance pandas numpy scipy
+
+      - name: Refresh event dates (日銀・FOMC は公式サイトから取り直す)
+        run: python -X utf8 event_dates.py || echo "日程の更新に失敗。既存の event_dates.json を使う"
+
+      - name: Build event_score.json
+        run: python -X utf8 event_score.py
+
+      # 今後の日程（schedule）を公式日程の実物で答え合わせ（積上⑥）。外れたら公開しない
+      - name: Test schedule
+        run: python -X utf8 tests/test_event_schedule.py
+
+      # 指標の「結果別」（発表時点の数字＝ALFRED で切る）。指標の早見表の元（2026-10-09〜公開）。
+      # 落ちても相場の暦は出す（別の系統なので道連れにしない）
+      - name: Build event_result.json (指標の早見表)
+        id: evr
+        continue-on-error: true
+        run: python -X utf8 event_result.py
+
+      - name: Commit event_score.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/event_score.json event_dates.json
+          [ -f docs/event_result.json ] && git add -f docs/event_result.json
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "📅 相場の暦を更新 ($(TZ='Asia/Tokyo' date +%Y-%m))"
+          git pull --rebase origin main
+          git push

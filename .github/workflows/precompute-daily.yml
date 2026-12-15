@@ -1,0 +1,390 @@
+name: Precompute Metrics (日次差分)
+
+# ルールビルダーの前計算テーブルを毎営業日1回だけ更新する。
+# 既存の daily-signal.yml（JST 18:00 = UTC 09:00）の後ろに置く。
+#   JST 18:30 = UTC 09:30 → cron: '30 9 * * 1-5'
+#
+# 必要な Secrets（Settings → Secrets and variables → Actions）:
+#   SUPABASE_URL                … https://xxxx.supabase.co
+#   SUPABASE_SERVICE_ROLE_KEY   … service_role キー
+# テーブルは ruletrade-app/supabase/schema.sql を SQL Editor で先に流しておくこと。
+on:
+  schedule:
+    # ★3時間前倒し（2026-09-09 Fable 相談⑧）。狙いは JST 18:30
+    #   遅延が無い日は JST 15:30 に走る。大引け直後で yfinance に当日終値が
+    #   載っていないことがあるが、その場合は前営業日までが入るだけで壊れない
+    #   （乖離検査＝§19 相談⑥ が異常値の公開を止める）。
+    - cron: '30 6 * * 1-5'    # 予定 15:30 JST / 狙い 18:30 JST(月〜金)
+    - cron: '30 10 * * 1-5'  # 予備: 本命の60分後(JST 19:30)。本命が起動しなかった日の保険
+  # pipeline-*.yml から順序付きで呼べるようにする（2026-09-09・実行基盤）
+  # 既存の schedule / workflow_dispatch はそのまま残す
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: '直近何営業日ぶんを upsert するか'
+        required: false
+        default: '5'
+      allow_drift:
+        description: '前回公開値との乖離検査を通す（壊れた値から復旧するときだけ true）'
+        required: false
+        type: boolean
+        default: false
+      alert_test:
+        description: '失敗したときの本人宛メールが届くかを、テストメールを1通送って確かめる（計算・公開は走らせない）'
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precompute-metrics
+  cancel-in-progress: false
+
+jobs:
+  # ★メールのテストだけ★ alert_test を選んだ手動実行では、計算も公開も走らせない。
+  #   テストのために数字を動かさない（公開サイト側 sync-stats.yml の alert-test と同じ形）。
+  alert-test:
+    if: github.event_name == 'workflow_dispatch' && inputs.alert_test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Send a test mail to the owner
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          STEPS_JSON: '{}'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_TEST: 'true'
+        run: python precompute/notify_failure.py
+
+  update:
+    # pipeline-daily から workflow_call で呼ばれたときは inputs.alert_test が無い＝走る
+    if: github.event_name != 'workflow_dispatch' || !inputs.alert_test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する★
+          #   bypass に入れられるのは Deploy key だけなので、GITHUB_TOKEN の
+          #   push（github-actions[bot]）は「PR 必須」に弾かれる。
+          #   ★DEPLOY_KEY が未設定なら空文字＝無視され、今までどおり token で動く。★
+          #   （actions/checkout は ssh-key が空なら token 経路に落ちる）
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      # ★予備実行の冪等ガード（指示書 §14-2 / 引継ぎ.md §19「発見 2026-09-09」）
+      #   本命 cron は起動しないことがある（2026-09-05 に実際に起きた）。
+      #   その保険として予備 cron を置いているが、本命が動いた日に二重で走らせる
+      #   必要はない。**当日ぶんが既にあるならここで打ち切る**。
+      #   手動実行（workflow_dispatch）は意図的な再実行なのでスキップしない。
+      - name: Skip if already fresh (予備実行のみ)
+        id: guard
+        run: |
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "手動実行なのでスキップ判定をしません"
+            echo "skip=false" >> $GITHUB_OUTPUT
+            exit 0
+          fi
+          if python check_freshness.py --target portfolio_stats; then
+            echo "当日ぶんは取得済み。以降のステップを飛ばします"
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "未取得または古いので実行します"
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Update daily_metrics / market_condition
+        id: metrics
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          # 履歴が短くて新しい日を書けない銘柄が5営業日続いたら、ここに知らせの本文が出る
+          SKIP_ALERT_FILE: skip_alert.txt
+          # 見張りが止めた銘柄が分割の疑いなら、ここに見立てと調整の道具の打ち方が出る（2026-12-01）。
+          # 下の「Mail the owner on failure」が失敗のメールに載せる。自動では直さない
+          SPLIT_HINT_FILE: split_hint.txt
+        run: |
+          # ★ python ... | tee は tee の終了コードになるので、失敗が success になる。
+          #    pipefail を付けて Python の失敗をそのまま落とす（2026-09-06 に実際に踏んだ）。
+          set -o pipefail
+          python precompute/update_metrics.py \
+            --days "${{ github.event.inputs.days || '5' }}" \
+            | tee update.log
+
+      # 規定値ポートフォリオの成績（＝サイトの公開数字と同じ計算）を作り直す。
+      # 分割利確・サーキットブレーカー・同セクター上限を含むので Python が正本。
+      - name: Rebuild preset portfolio result
+        id: rebuild
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          # ★ python ... | tee は tee の終了コードになるので、失敗が success になる。
+          #    pipefail を付けて Python の失敗をそのまま落とす（2026-09-06 に実際に踏んだ）。
+          set -o pipefail
+          python precompute/build_portfolio.py | tee -a update.log
+
+      # 規定値の調整域（企画書v2 §4-2 の1,260通り）を先に計算しておく。
+      # 会員がスライダーを動かした瞬間に返るのはこの範囲（引継ぎ.md §19 相談④）。
+      # ★キャッシュのキーは TypeScript 側（params.ts）と一致している必要がある。
+      #   ズレるとエラーにならず「毎回遅い」だけなので、
+      #   precompute/tests/verify_cache_key.py で確かめること。
+      # ★allow_drift について★
+      # 乖離検査（前回公開値と比べて trades ±10% 等）は、壊れた値が一度
+      # 公開されると「正しい値に戻す」方向も止めてしまう。
+      # 復旧のときだけ手動実行で allow_drift=true を選ぶ。既定は false。
+      # ★順序（2026-09-06 Fable）★
+      # 公開数字の JSON は、調整域のキャッシュ温めに依存させない。
+      # 温めは 40〜50分かかるが、JSON に必要なのは Rebuild までなので
+      # 先に公開し、温めは最後に回す。温めが落ちても JSON は出る。
+      # 温めが90分を超えるようなら、別ワークフロー（夜間・単独）に切り出し、
+      # 日次の必須部分（metrics → rebuild → publish）は10分以内を保つ。
+      # 公開数字を1枚の JSON にして GitHub Pages で配る。
+      # 静的サイト（ruletrade.jp）と会員アプリ /dashboard がこの同じ値を見る
+      # ＝「一つの定義・一つの数字」（引継ぎ.md §19・起動文 2-4c）。
+      # ★カーブも同じステップで出す★（2026-09-21）
+      #   equity_curve.json は portfolio_stats.json と同じ画面に並ぶ。
+      #   別ステップにすると push が2回になり、片方だけ成功した瞬間に
+      #   **asof の違う2枚**が配られる。同じ行から作って1コミットで出す。
+      #   （export_equity_curve.py 側でも asof と合計の一致を確かめている）
+      - name: Publish portfolio_stats.json / equity_curve.json
+        id: publish
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch origin ${{ github.ref_name }}
+            git reset --hard origin/${{ github.ref_name }}
+            # ★検査で止めたら、ジョブも赤くする★（2026-10-11）
+            #   書き出しが検査で止まると JSON は前回のまま残る。そのあとの
+            #   git diff が「変更なし」で exit 0 になり、**ジョブは緑のまま**だった。
+            #   止めたこと自体が、翌朝の関門まで誰にも見えなかった。
+            #   検査で止まったのは取り直しても直らないので、再試行せず即座に落とす。
+            python precompute/export_portfolio_json.py ${{ inputs.allow_drift && '--allow-drift' || '' }} \
+              || { echo "::error::公開数字の検査で止めました（前回の JSON を残しています）。理由はジョブの要約に出ています"; exit 1; }
+            python precompute/export_equity_curve.py \
+              || { echo "::error::カーブの検査で止めました（前回の JSON を残しています）"; exit 1; }
+            git add -f docs/portfolio_stats.json docs/equity_curve.json
+            if git diff --staged --quiet; then
+              echo "変更なし → 完了"
+              exit 0
+            fi
+            git commit -m "📊 公開数字とカーブを更新（portfolio_stats.json / equity_curve.json）"
+            if git push; then
+              echo "✓ 公開成功（試行${i}回目）"
+              exit 0
+            fi
+            echo "push失敗（試行${i}/3）→ 再試行"
+            sleep 7
+          done
+          echo "::error::3回試行してもpushできませんでした"
+          exit 1
+
+      # 3軸スコアの縮約版（score3_lite）を当日ぶんだけ計算して入れる。
+      # ビルダーの地合いフィルタが使う唯一の相場指標なので、
+      # 公開数字（portfolio_stats.json）より後・キャッシュ温めより前に置く。
+      # ★先に supabase/patch_2026-09-09_score3_lite.sql を流しておくこと★
+      #   列が無いと upsert が 400 で落ちる。
+      # --years 2: 移動平均と52週高値のウォームアップに1.2年ぶん余分に取る設計なので
+      #            2年で直近の値は10年計算と一致する（毎日10年を回さない）
+      - name: Update score3_lite (3軸スコアの縮約版)
+        id: score3
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          python precompute/score3_hist.py --years 2 --days 5             --out score3_lite_recent.csv --upsert | tee -a update.log
+
+      # ── 調整域のキャッシュ温めは **止めてある**（2026-09-10・§23 相談⑪ 案A）──
+      #
+      # なぜ止めたか: Supabase の egress 5GB/月（無料枠）を単独で超えていた。
+      #   backtest_trades() は約定明細を返す設計で、実測 1回 487KB（3,011トレード）。
+      #   warm_cache は 1,260通り叩くので **1実行で 185〜600MB**、月20営業日で 3.6〜11.7GB。
+      #   会員ゼロの段階で数GB を使っていた正体がこれ。
+      #
+      # 止めて何が起きるか: /rules のスライダーを規定値から動かしたとき、
+      #   キャッシュに当たらず毎回ライブ計算（10〜20秒）になる。**正しさには影響しない。**
+      #   画面は「計算中」を出して前の数字を薄く残す作りなので、壊れはしない。
+      #
+      # いつ戻すか: 統計だけを返す backtest_stats() を SQL に足し（§23 相談⑪ 案B・9/20 まで）、
+      #   TS の集計と 1,260通りで一致を確認してから warm_cache を切り替えて戻す。
+      #   明細を返す backtest_trades() は画面が使うので残すが、**CI からは呼ばない**。
+      #
+      # 戻すときはこのブロックのコメントを外すだけでよい。
+      # - name: Warm preset adjustment cache
+      #   if: steps.guard.outputs.skip != 'true'
+      #   env:
+      #     SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      #     SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      #   run: |
+      #     set -o pipefail
+      #     python precompute/warm_cache.py | tee -a update.log
+
+      # ── 型3本だけは温める（2026-09-12・Fable）──
+      #
+      # なぜ戻したか: 「はじめての方はこちら」の3本は、初めての人が
+      #   最初に押すボタン。冷えていると 1.6〜6.5秒 待つ。温まっていれば一瞬。
+      #   ★1晩に3回しか叩かないので通信量は無視できる★（上の1,260通りとは桁が違う）。
+      #   事前計算の仕組み（追-6f）を作らずに済ませるための手当て。
+      #
+      # 鍵がズレると壊れずに「ただ遅い」だけになる。見張りが2本ある。
+      #   precompute/tests/verify_cache_key.py  … Python と TS の正規化が一致するか
+      #   ruletrade-app: npm run test:warm-hit  … 画面が送る形が実際に当たるか
+      # ★このステップに if を付けない（2026-09-16）★
+      #   もとは `if: steps.guard.outputs.skip != 'true'` が付いていて、
+      #   「データを更新したときだけ温める」作りだった。
+      #   ところが daily_metrics は別の経路で先に埋まるため、この関門は毎回
+      #   「もう新しい」と判定し、更新も温めもまとめて飛ばしていた。
+      #   ★結果、このステップは入ってから4回とも skipped で、一度も走っていない。★
+      #   壊れず、エラーも出ず、「初回表示がただ遅い」だけなので気づけなかった。
+      #   温めは冷えていなければ上書きするだけなので、毎回走ってよい。
+      #
+      # ★--types-only ではなく --no-adjust（2026-09-16）★
+      #   --types-only は型3本だけで、**規定値3本の手前で return する**。
+      #   /rules の初回表示を決めているのは規定値3本のほうで、
+      #   本番実測で 28.2秒（温まっていれば 2.4〜3.8秒）かかっていた。
+      #   --no-adjust は型＋規定値まで温めて、1,260通りの調整域は回さない。
+      - name: Warm starter types and preset cache
+        id: warm
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -o pipefail
+          python precompute/warm_cache.py --no-adjust | tee -a update.log
+
+      - name: Write summary
+        if: always()
+        run: |
+          echo "## 前計算テーブル 日次更新" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- 実行時刻: $(TZ='Asia/Tokyo' date +'%Y-%m-%d %H:%M') JST" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -20 update.log >> $GITHUB_STEP_SUMMARY 2>/dev/null || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      # ★書けない銘柄が続いたら本人に知らせる（失敗扱いにはしない）★（2026-10-17・Fable 案C）
+      #   取得した履歴が短い銘柄は、新しい日の行だけ飛ばして進める（update_metrics.py）。
+      #   同じ銘柄が5営業日続けて書けていなければ skip_alert.txt が出るので、
+      #   失敗通知と同じ経路（notify_failure.py・Gmail）で1日1通まで送る。
+      #   ★continue-on-error★ 知らせが送れなくても、ジョブを赤くしない
+      #   （赤くすると下の「失敗の知らせ」が「知らせの段が失敗」として飛んでしまう）。
+      - name: Today (JST) for the skip notice
+        id: skipday
+        if: always() && hashFiles('skip_alert.txt') != ''
+        continue-on-error: true
+        run: echo "day=$(TZ='Asia/Tokyo' date +%Y-%m-%d)" >> $GITHUB_OUTPUT
+
+      - name: Look up today's skip notice mark
+        id: skipmark
+        if: always() && hashFiles('skip_alert.txt') != ''
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: .skip-mail-mark
+          key: precompute-skip-mail-${{ steps.skipday.outputs.day }}
+          lookup-only: true
+
+      - name: Mail the owner about tickers skipped for days
+        id: skipmail
+        if: always() && hashFiles('skip_alert.txt') != '' && steps.skipmark.outputs.cache-hit != 'true'
+        continue-on-error: true
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          NOTICE_FILE: skip_alert.txt
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          python precompute/notify_failure.py
+          mkdir -p .skip-mail-mark
+          echo "${{ steps.skipday.outputs.day }}" > .skip-mail-mark/day
+
+      - name: Save today's skip notice mark
+        if: always() && steps.skipmail.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .skip-mail-mark
+          key: precompute-skip-mail-${{ steps.skipday.outputs.day }}
+
+      # ★失敗したら本人にメール★（2026-10-16）
+      #   10/13〜10/16 の4日間、このジョブは毎日失敗して公開数字が止まっていたのに、
+      #   誰も気づかなかった。公開サイト側（ruletrade-site の sync-stats.yml）と同じ形で、
+      #   本人の受信箱に直接1通。正常な日は送らない。
+      #   ★失敗した日だけ・1日1通★ このジョブは1日に最大4回走る（schedule 2本＋
+      #   pipeline-daily の本命と予備）。毎回送るとうるさくて読まれなくなるので、
+      #   送れたら「その日（JST）の印」を actions/cache に置き、印があれば送らない。
+      #   送るのに失敗したら印を置かない＝次の回でもう一度送ろうとする。
+      #   ★最後に置く★ failure() は「ここより前のどれかが失敗した」で真になる。
+      #   届くかのテストは、上の alert-test ジョブ（手動実行で alert_test を選ぶ）。
+      - name: Today (JST) for the mail mark
+        id: today
+        if: failure()
+        run: echo "day=$(TZ='Asia/Tokyo' date +%Y-%m-%d)" >> $GITHUB_OUTPUT
+
+      - name: Look up today's mail mark
+        id: mark
+        if: failure()
+        uses: actions/cache/restore@v4
+        with:
+          path: .fail-mail-mark
+          key: precompute-fail-mail-${{ steps.today.outputs.day }}
+          lookup-only: true
+
+      - name: Mail the owner on failure
+        id: mail
+        if: failure() && steps.mark.outputs.cache-hit != 'true'
+        env:
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO: ${{ secrets.NOTIFY_TO }}
+          STEPS_JSON: ${{ toJSON(steps) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          # 分割の疑い（update_metrics.py が書く。無ければ載せない）
+          SPLIT_HINT_FILE: split_hint.txt
+        run: |
+          python precompute/notify_failure.py
+          mkdir -p .fail-mail-mark
+          echo "${{ steps.today.outputs.day }}" > .fail-mail-mark/day
+
+      - name: Save today's mail mark
+        if: failure() && steps.mail.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: .fail-mail-mark
+          key: precompute-fail-mail-${{ steps.today.outputs.day }}
+
+      - name: Already mailed today
+        if: failure() && steps.mark.outputs.cache-hit == 'true'
+        run: echo "今日（${{ steps.today.outputs.day }}）は失敗のメールを送り済みなので、2通目は送りません"

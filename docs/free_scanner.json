@@ -1,0 +1,40 @@
+{
+ "target_date": "2026-12-14",
+ "generated_at": "2026-12-15T18:03:25+09:00",
+ "jiai": "弱気(75日線の下)",
+ "rows": [
+  {
+   "judge": "signal",
+   "code": "4478",
+   "name": "フリー",
+   "sector": "SaaS",
+   "kairi": -18.93
+  },
+  {
+   "judge": "watch",
+   "code": "5019",
+   "name": "出光興産",
+   "sector": "石油",
+   "kairi": -9.61
+  },
+  {
+   "judge": "watch",
+   "code": "8035",
+   "name": "東京エレクトロン",
+   "sector": "半導体製造装置",
+   "kairi": -8.78
+  }
+ ],
+ "asof": "2026-12-15",
+ "stale": false,
+ "signals_today_date": "2026-12-15",
+ "is_halt": false,
+ "signals_today_count": 0,
+ "signals_today_by_strategy": {
+  "MOMENTUM": 0,
+  "BNF-LITE": 0,
+  "MINERVINI": 0
+ },
+ "signal_of_day": null,
+ "note": "target_date は乖離率上位3件(rows)の対象日で、終値確定を待つため1営業日前になります。signals_today_date は当日シグナルの日付で、両者は別の日付になり得ます。signal_of_day.carried_over が true の銘柄は、前営業日以前にも条件を満たしていたものです。"
+}

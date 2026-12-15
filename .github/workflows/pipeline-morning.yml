@@ -1,0 +1,52 @@
+name: Pipeline Morning (朝の関門)
+
+# ■ これは何か（2026-09-09・実行基盤の統合）
+# 「前営業日ぶんのデータが揃っているか」を JST 7:00 に見る関門。
+# 揃っていなければ**ジョブを失敗させる**ので、GitHub の通知で気づける。
+# 起動は Cloudflare の Cron Trigger（cron-worker）から。
+#
+# 中身は data-healthcheck.yml の morning-gate をそのまま呼ぶだけ。
+# 判定の物差しは check_freshness.py に一本化してある（引継ぎ.md §19-6）。
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: pipeline-morning
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  morning-gate:
+    uses: ./.github/workflows/data-healthcheck.yml
+    with:
+      mode: morning
+    secrets: inherit
+
+  # 2026-12-01〜 AI朝刊の新しい形（試し）のニュース3つの拾い直し（朝の関門とは別の job・待ち合わせなし・失敗しても関門を赤くしない）。
+  #   ニュースの routine（6:25）の push で取り込み（ai-next-ingest.yml）が起動しなかった朝（12/1 に実際に起きた）でも、
+  #   7:00 に今日の ai-next/日付 があれば、取り込みを workflow_dispatch で起こす。無ければ何もしない。
+  #   取り込み済みの答えなら ai_next.py が書き直さない（answer_sha）ので、二重に起きても同じ結果。
+  #   いまの朝刊（ai-prompt・ai-morning・ai_analysis.json）には触らない。
+  ai-next-sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    continue-on-error: true
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: Dispatch ai-next-ingest if today's answer branch exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          BR="ai-next/$(TZ='Asia/Tokyo' date +%Y-%m-%d)"
+          if ! gh api "repos/$REPO/git/ref/heads/$BR" --silent 2>/dev/null; then
+            echo "$BR はまだ無い（routine が書いていない朝・休場日）。何もしない"; exit 0
+          fi
+          gh workflow run ai-next-ingest.yml --repo "$REPO" --ref main -f branch="$BR"
+          echo "ai-next-ingest.yml を起こした: $BR"
