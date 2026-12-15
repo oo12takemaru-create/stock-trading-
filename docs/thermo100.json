@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-15T13:44:35+09:00",
+ "updated": "2026-12-15T16:53:04+09:00",
  "trade_date": "2026-12-15",
- "value": 16,
+ "value": 17,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 6.2,
- "overall_position": 8.3,
+ "position_in_band": 7.0,
+ "overall_position": 8.7,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -1
+   "diff": 0
   },
   "week": {
    "d": "2026-12-08",
    "value": 25,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -9
+   "diff": -8
   },
   "month": {
    "d": "2026-11-16",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": -1
+   "diff": 0
   }
  },
  "year": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -7.33,
-   "pos": 3.8,
+   "raw": -7.02,
+   "pos": 4.2,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -6.63,
-   "pos": 4.0,
+   "raw": -6.32,
+   "pos": 4.2,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -5.13,
-   "pos": 10.8,
+   "raw": -4.82,
+   "pos": 11.9,
    "weight": 0.2
   },
   {
@@ -131,8 +131,8 @@
   "update": "温度は毎営業日の夜（大引け後）に暫定の値を出し、翌朝8時ごろに米国のその日の終値を入れて計算し直して確定する（夜の値は米国が前日の終値まで）。"
  },
  "celsius": {
-  "value": -7,
-  "label": "−7℃",
+  "value": -6,
+  "label": "−6℃",
   "scale": {
    "min": -20,
    "max": 60
@@ -147,21 +147,21 @@
     "value": -6,
     "label": "−6℃",
     "regime_jp": "弱気",
-    "diff": -1
+    "diff": 0
    },
    "week": {
     "d": "2026-12-08",
     "value": 0,
     "label": "0℃",
     "regime_jp": "弱気",
-    "diff": -7
+    "diff": -6
    },
    "month": {
     "d": "2026-11-16",
     "value": -6,
     "label": "−6℃",
     "regime_jp": "弱気",
-    "diff": -1
+    "diff": 0
    }
   },
   "year": {
@@ -348,7 +348,7 @@
      "episodes": 78,
      "r5": {
       "n": 757,
-      "avg": 0.5,
+      "avg": 0.51,
       "med": 0.69,
       "up_pct": 62.2
      },
@@ -367,13 +367,13 @@
       "n": 756,
       "avg": 0.47,
       "med": 0.59,
-      "up_pct": 62.3
+      "up_pct": 62.4
      },
      "r20": {
       "n": 742,
       "avg": 1.6,
       "med": 1.91,
-      "up_pct": 68.1
+      "up_pct": 68.2
      },
      "sankou": false
     }
@@ -412,7 +412,7 @@
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -445,7 +445,7 @@
       "n": 914,
       "avg": 0.03,
       "med": 0.02,
-      "up_pct": 50.7
+      "up_pct": 50.8
      },
      "r20": {
       "n": 914,
@@ -484,7 +484,7 @@
       "n": 2434,
       "avg": 0.19,
       "med": 0.25,
-      "up_pct": 55.3
+      "up_pct": 55.4
      },
      "r20": {
       "n": 2419,
