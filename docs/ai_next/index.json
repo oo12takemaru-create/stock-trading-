@@ -1,6 +1,12 @@
 {
  "items": [
   {
+   "date": "2026-12-16",
+   "sample": false,
+   "kind": "machine",
+   "made_at": "2026-12-16 05:36"
+  },
+  {
    "date": "2026-12-15",
    "sample": false,
    "kind": "routine+machine",
