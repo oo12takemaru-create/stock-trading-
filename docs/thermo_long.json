@@ -1,15 +1,25 @@
 {
  "name": "相場の温度計（1990年から）",
- "updated": "2026-12-16T01:39:26+09:00",
+ "updated": "2026-12-16T07:49:06+09:00",
  "trade_date": "2026-12-15",
  "today": {
-  "value": 17,
-  "tc": -6,
-  "label_c": "−6℃",
+  "value": 16,
+  "tc": -7,
+  "label_c": "−7℃",
   "regime": "BEARISH",
   "regime_jp": "弱気"
  },
- "records": [],
+ "records": [
+  {
+   "type": "year_cold",
+   "value": -7,
+   "n": 3,
+   "ties": 6,
+   "days": 231,
+   "prev": null,
+   "text": "今年3番目の寒さ（−7℃・同じ温度の日あり）"
+  }
+ ],
  "records_recent": [
   {
    "d": "2026-12-09",
@@ -21,6 +31,21 @@
      "n": 2,
      "prev": "2026-12-07",
      "text": "2営業日ぶりの氷点下（−2℃）。前回は2026-12-07"
+    }
+   ]
+  },
+  {
+   "d": "2026-12-15",
+   "tc": -7,
+   "records": [
+    {
+     "type": "year_cold",
+     "value": -7,
+     "n": 3,
+     "ties": 6,
+     "days": 231,
+     "prev": null,
+     "text": "今年3番目の寒さ（−7℃・同じ温度の日あり）"
     }
    ]
   }
@@ -1650,7 +1675,7 @@
   "max_abs_c": 9,
   "today": {
    "d": "2026-12-15",
-   "now_c": -6,
+   "now_c": -7,
    "expanding_c": -6
   },
   "by_year_mean_c": {
