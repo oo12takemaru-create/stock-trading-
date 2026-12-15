@@ -12,6 +12,8 @@ facts.json（routine に渡した入力そのもの）と照らして検査し�
   - 文中の数字がすべて、その銘柄の入力（facts）にある（全角は半角に、1.20 と 1.2 は同じとみなす）
   - 120字以内・1〜2文
   - 禁止語なし（判断の言葉・将来の値動き。「買い」「売り」は語の一部でも不可。売買代金・空売り・買い越し・売り越し・買い残・売り残 は可）
+  - 「翌営業日」の取り違えなし（2026-12-15）: 文に「翌営業日」があり、その銘柄の直近の決算が場中・寄り前の発表なら捨てる
+    （ひとこと・今日の発見も同じ。件数はログの最後に出す）
 ■ 回答そのものが壊れている（JSON でない・batch が入力と違う）ときは exit 2（ブランチは調査用に残る）
 ■ 2026-11-11〜（起動文_実務_アーサーのひとことと今日の発見_2026-11-11.md）
   - items の "o"（アーサーのひとこと）: t とは別に検査（20〜80字・1〜2文・禁止語・数字は事実か共通の日付にあるもの・
@@ -175,6 +177,37 @@ def check_hakken(h, t, material, common):
     return common_check(t, material + "\n" + (common or ""), HK_T_MAX, 40, 4, 2)
 
 
+# 「翌営業日」の取り違え（2026-12-15）: 場中・寄り前に決算を出した会社の、発表の日の値動きを「翌営業日」と書いた文を止める
+YOKU = "翌営業日"
+SAME_DAY_TIMING = ("場中", "寄り前")
+
+
+def kessan_timing(F, docs):
+    """銘柄コード → 直近の決算の時間帯。facts.json の kessan_timing（prep が入れる）を使い、
+    無い（古い prep の facts.json）ときは docs/kessan_react_hist/all.json の直近の回から"""
+    if isinstance(F.get("kessan_timing"), dict):
+        return F["kessan_timing"]
+    out = {}
+    try:
+        kr = json.loads((Path(docs) / "kessan_react_hist" / "all.json").read_text(encoding="utf-8"))
+        cols = kr.get("cols") or []
+        i_d, i_t = cols.index("date"), cols.index("timing")
+        for c, rows in (kr.get("items") or {}).items():
+            rows = [r for r in rows if r and r[i_d] and r[i_t]]
+            if rows:
+                out[c] = max(rows, key=lambda r: r[i_d])[i_t]
+    except Exception:
+        pass
+    return out
+
+
+def yoku_mixup(text, timing):
+    """文に「翌営業日」があり、直近の決算が場中・寄り前の発表なら理由を返す"""
+    if isinstance(text, str) and YOKU in text and timing in SAME_DAY_TIMING:
+        return f"翌営業日の取り違え（直近の決算は{timing}の発表）"
+    return None
+
+
 ONE_KEEP_DAYS = 10      # one.json に残す日数（サイト・メールは7日以内だけ出す）
 
 
@@ -210,6 +243,7 @@ def main():
     bid = F["batch"].split(":")[0]
     n = bid.rsplit("-", 1)[1]
     codes = F["codes"]
+    KT = kessan_timing(F, a.docs)
     ok, drops, seen = {}, [], set()
     for it in ans["items"]:
         c = str((it or {}).get("c") or "")
@@ -222,7 +256,7 @@ def main():
             ok.pop(c, None)
             continue
         seen.add(c)
-        why = check_one(c, t, F["facts"][c])
+        why = check_one(c, t, F["facts"][c]) or yoku_mixup(t, KT.get(c))
         if why:
             drops.append({"c": c, "why": why, "t": t})
         else:
@@ -240,7 +274,7 @@ def main():
         if c not in F["facts"] or c in oseen or o is None or (isinstance(o, str) and not o.strip()):
             continue
         oseen.add(c)
-        why = check_o(o, F["facts"][c], common)
+        why = check_o(o, F["facts"][c], common) or yoku_mixup(o, KT.get(c))
         if why:
             one_drops.append({"c": c, "why": why, "o": o})
         else:
@@ -257,7 +291,8 @@ def main():
             if not g:
                 hk_drops.append({"c": c, "why": "回答に無い"})
                 continue
-            why = check_hakken(g.get("h"), g.get("t"), (H.get("material") or {}).get(c, ""), common)
+            why = (check_hakken(g.get("h"), g.get("t"), (H.get("material") or {}).get(c, ""), common)
+                   or yoku_mixup(g.get("t"), KT.get(c)))
             if why:
                 hk_drops.append({"c": c, "why": why, "h": g.get("h"), "t": g.get("t")})
             else:
@@ -338,6 +373,8 @@ def main():
         print(f"   - ひとことの差し戻し {d['c']}: {d['why']}｜{d.get('o')}")
     if hk_line:
         print(hk_line)
+    n_yoku = sum(1 for d in drops + one_drops + hk_drops if str(d.get("why", "")).startswith("翌営業日の取り違え"))
+    print(f"翌営業日の取り違えで止めた文: {n_yoku}件（読み上げ・ひとこと・今日の発見の合計）")
     for d in hk_drops:
         print(f"   - 今日の発見の差し戻し {d['c']}: {d['why']}" + (f"｜{d.get('h')}｜{d.get('t')}" if d.get("t") else ""))
 
