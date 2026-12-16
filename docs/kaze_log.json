@@ -875,7 +875,15 @@
      "p": 0.301,
      "stage_i": 2,
      "t_lo": -6,
-     "t_hi": 6
+     "t_hi": 6,
+     "act": {
+      "rng": 1.188,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -7,
+     "t_in": false
     }
    ],
    "this": {
@@ -963,7 +971,15 @@
      "p": 0.32,
      "stage_i": 2,
      "t_lo": -8,
-     "t_hi": 3
+     "t_hi": 3,
+     "act": {
+      "rng": 1.188,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -7,
+     "t_in": true
     },
     {
      "d": "2026-12-17",
@@ -1042,7 +1058,15 @@
      "p": 0.289,
      "stage_i": 2,
      "t_lo": -9,
-     "t_hi": -1
+     "t_hi": -1,
+     "act": {
+      "rng": 1.188,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -7,
+     "t_in": true
     },
     {
      "d": "2026-12-17",
@@ -1115,7 +1139,15 @@
      "p": 0.245,
      "stage_i": 1,
      "t_lo": -9,
-     "t_hi": -2
+     "t_hi": -2,
+     "act": {
+      "rng": 1.188,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -7,
+     "t_in": true
     },
     {
      "d": "2026-12-17",
@@ -1179,7 +1211,15 @@
      "p": 0.206,
      "stage_i": 1,
      "t_lo": -8,
-     "t_hi": -4
+     "t_hi": -4,
+     "act": {
+      "rng": 1.188,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": -7,
+     "t_in": true
     },
     {
      "d": "2026-12-17",
@@ -1232,9 +1272,10 @@
     "d": "2026-12-25",
     "t_lo": -11,
     "t_hi": 6
-   }
+   },
+   "graded_any": true
   }
  ],
- "graded_at": "2026-12-16 08:06",
+ "graded_at": "2026-12-16 10:49",
  "note": "相場の風予報の控え。毎朝の見込みを残し、引けのあとに答えを付ける（外れも消さない）。sample=true は手元で作った見本で、成績には入れない"
 }
