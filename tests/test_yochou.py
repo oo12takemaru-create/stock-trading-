@@ -169,5 +169,40 @@ eq(summ["stop_high2"]["n"], 2, "2日続いた")
 for k, ja, _ in Y.MOVE_KINDS:
     eq(Y.banned_in(ja), [], f"種類名に禁止語なし: {ja}")
 
+# ── 5年の集計の回数（2026-12-15）: 上・下・同じの和が件数と合い、割合と回数が合う
+vals = [1.0, -2.0, 0.0, 3.0, -1.0, 2.5, -0.5]
+obs6 = [(d, v, "backfill") for d, v in zip(days, vals)]
+r6 = Y.stat_record("stop_high", "all", 1, obs6, ordd)
+eq((r6["pos_n"], r6["neg_n"]), (3, 3), "対TOPIX のプラス・マイナスの回数")
+eq(r6["pos_n"] + r6["neg_n"] + sum(1 for v in vals if v == 0), r6["n"], "プラス＋マイナス＋0 ＝ n")
+eq(round(r6["pos_n"] / r6["n"] * 100, 1), r6["pos_rate"], "pos_rate と pos_n が合う")
+eq(round(r6["neg_n"] / r6["n"] * 100, 1), r6["neg_rate"], "neg_rate と neg_n が合う")
+base6 = {d: (0.5, None) for d in days[:6]}                       # 最後の日は物差しなし → vs_all_n は n より少ない
+va6 = Y.vs_all([(d, v, "backfill", d) for d, v in zip(days, vals)], base6, ordd, 1)
+eq((va6["vs_all_up"], va6["vs_all_down"], va6["vs_all_even"], va6["vs_all_n"]), (3, 3, 0, 6), "全銘柄より上・下・同じの回数")
+eq(va6["vs_all_up"] + va6["vs_all_down"] + va6["vs_all_even"], va6["vs_all_n"], "上＋下＋同じ ＝ vs_all_n")
+eq(round(va6["vs_all_up"] / va6["vs_all_n"] * 100, 1), va6["pos_rate_vs_all"], "pos_rate_vs_all と vs_all_up が合う")
+eq(round(va6["vs_all_down"] / va6["vs_all_n"] * 100, 1), va6["neg_rate_vs_all"], "neg_rate_vs_all と vs_all_down が合う")
+va7 = Y.vs_all([(days[0], 0.5, "backfill", days[0]), (days[1], 0.6, "backfill", days[1])], base6, ordd, 1)
+eq(va7["vs_all_even"], 1, "全銘柄と同じだった回は even に数える")
+
+# ── 5年の集計に足す組み合わせの種類（stop_high2・gapvol）: moves と同じ見つけ方を、遡及も含めた全部の出来事に当てる
+ev2, sc2 = Y.derived_events(evd, sc)
+eq(sorted(ev2), ["2026-11-19_1111_stop_high#stop_high2", "2026-11-19_4444_gap_up#gapvol",
+                 "2026-11-20_2222_stop_high#stop_high2"], "組み合わせの出来事（ストップ高が先・窓だけ/出来高だけは入らない）")
+eq(ev2["2026-11-19_4444_gap_up#gapvol"]["event_type"], "gapvol", "種類")
+eq(ev2["2026-11-19_4444_gap_up#gapvol"]["base_date"], evd["2026-11-19_4444_gap_up"]["base_date"], "起点は元の出来事と同じ")
+eq(sc2, {("2026-11-19_4444_gap_up#gapvol", 20): sc[("2026-11-19_4444_gap_up", 20)]}, "答えは元の出来事の答え")
+eq("2026-11-19_4444_gap_up#gapvol" in evd, False, "元の dict は変えない")
+bf = [mev("2026-11-18", "9999", "stop_high", origin="backfill"), mev("2026-11-19", "9999", "stop_high", origin="backfill"),
+      mev("2026-11-19", "9998", "gap_up", origin="backfill"), mev("2026-11-19", "9998", "volume_surge", origin="backfill")]
+ev3, _ = Y.derived_events({e["event_id"]: e for e in bf}, {})
+eq(sorted(e["event_type"] for e in ev3.values()), ["gapvol", "stop_high2"], "遡及の出来事も数える（当日記録の moves とちがう）")
+recs = Y.build_stats({**evd, **ev2}, {**sc, **sc2}, {}, {20: {"2026-11-20": (0.5, None)}})
+rg = [r for r in recs if r["event_type"] == "gapvol" and r["band"] == "all" and r["window"] == 20][0]
+eq((rg["n"], rg["vs_all_n"], rg["vs_all_up"], rg["label"]), (1, 1, 1, "窓を開けて高く寄り付き＋出来高の急増"), "組み合わせの統計の行")
+for t in Y.DERIVED_TYPES:
+    eq(Y.banned_in(Y.label_of(t)), [], f"組み合わせの名前に禁止語なし: {t}")
+
 print("NG", NG) if NG else print("OK")
 sys.exit(1 if NG else 0)
