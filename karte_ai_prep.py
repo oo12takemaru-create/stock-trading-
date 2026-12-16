@@ -47,6 +47,7 @@ BATCH = 50
 ROW_MAX = 600
 RATIO_CAP = 100       # これを超える信用倍率は数字を出さない（売り残がごく少ない・Fable 判断 2026-11-04）
 MODEL = "claude-sonnet-5-5"
+ATO_C1 = "前の終値→翌営業日の終値"   # 決算またぎ帳（docs/kessan_ato/all.json）の列名。中身は「発表前の終値→発表後の最初の終値」
 STOP_JP = {"close_high": "終値ストップ高", "touch_high": "一時ストップ高",
            "close_low": "終値ストップ安", "touch_low": "一時ストップ安"}
 
@@ -64,8 +65,10 @@ ROLE = """あなたは株レーダー（kaburadar.jp）の銘柄カルテに載�
 4. 判断の言葉を使わない: 良い・悪い・割安・割高・強い・弱い・注目・推奨・おすすめ・予想・有望・危険・警戒・チャンス・シグナル。
    「買い」「売り」は語の一部としても使わない（円買い・戻り売り・売りが先行・買い持ち も不可）。
    使ってよいのは 売買代金・空売り・買い越し・売り越し・買い残・売り残 だけ。上げ下げは「上がった／下がった」「増えた／減った」と数字で言う。
-5. 「いつもと違う点」の例: 信用倍率が週次の幅の端にある／出来高が20日平均の何倍か／決算の翌営業日の出来高倍率の過去の並び／
+5. 「いつもと違う点」の例: 信用倍率が週次の幅の端にある／出来高が20日平均の何倍か／決算発表後の最初の終値や決算の日の出来高倍率の過去の並び／
    大口の空売りの新規報告／ストップ高・安の直近の日付／PER が過去の幅の外にある。目立つ点が無ければ、事実の中から2つを短く並べる。
+   決算の値がどの日の値かは、事実の行の言葉のまま書く（「決算発表後の最初の終値」「発表の日」「翌営業日」を入れ替えない）。
+   行に「翌営業日」と書いていない値を「翌営業日」と書かない（場中・寄り前の発表の値は発表の日の値です）。
 6. 銘柄名と証券コードは本文に書かない（ページの見出しにある）。
 
 ■ もう1つ: 各銘柄の「アーサーのひとこと」（o）（2026-11-11〜）
@@ -169,6 +172,17 @@ class Src:
         kr = jload("kessan_react_hist/all.json") or {}
         cols = kr.get("cols") or []
         self.krh = {c: [dict(zip(cols, r)) for r in rows] for c, rows in (kr.get("items") or {}).items()}
+        # 決算またぎ帳（kessan_ato.py・週1回）。銘柄ページの「決算発表後の株価」と同じ物差し（2026-12-15）
+        #   「前の終値→翌営業日の終値」＝発表前の終値 → 発表後の最初の取引日（引け後・場中は翌営業日、寄り前は発表の日）の終値
+        ka_ = jload("kessan_ato/all.json") or {}
+        acols = ka_.get("cols_row") or []
+        self.ato = {}
+        if all(k in acols for k in ("発表日", "時刻", ATO_C1)):
+            i_d, i_t, i_c = acols.index("発表日"), acols.index("時刻"), acols.index(ATO_C1)
+            for c, v in (ka_.get("items") or {}).items():
+                rows = v[1] if isinstance(v, list) and len(v) > 1 else []
+                self.ato[c] = sorted(({"date": r[i_d], "time": r[i_t], "c1": r[i_c]} for r in rows
+                                      if r and r[i_d]), key=lambda e: e["date"])
         st = jload("stophigh.json") or {}
         self.stop = st.get("by_code") or {}
         self.stop_today = {it["c"]: it for it in (st.get("recent") or {}).get(today, [])}
@@ -244,6 +258,82 @@ def per_line(S, c):
     return f"PER {now}過去{len(ok)}期の幅 {lo:.1f}〜{hi:.1f}倍"
 
 
+KESSAN_N = 6          # 決算の過去の並びは直近6回まで
+
+
+def react_day(e):
+    """kessan_react_hist の1件の「反応の日」の言い方。場中・寄り前の発表は発表の日、引け後は翌営業日（2026-12-15）"""
+    rd, d = e.get("react_date"), e.get("date")
+    if rd and d:
+        return "発表の日" if rd == d else "翌営業日"
+    return "翌営業日" if (e.get("timing") or "引け後") == "引け後" else "発表の日"
+
+
+DAY_HEAD = {"発表の日": "発表の日", "翌営業日": "発表の翌営業日"}
+
+
+def _tagged(es, key, fmt):
+    """値の並び。反応の日の言い方がそろっていれば見出しに1回、混ざっていれば値ごとに付ける"""
+    days = {react_day(e) for e in es}
+    if len(days) == 1:
+        return days.pop(), ",".join(fmt(e[key]) for e in es)
+    return None, ",".join(f"{fmt(e[key])}（{react_day(e)}）" for e in es)
+
+
+def kessan_lines(S, c):
+    """決算のあとの値動きの過去の並び（2026-12-15 直し）。
+    以前は kessan_react_hist の chg を「決算の翌営業日の騰落」と書いていたが、場中・寄り前の発表では chg は発表の日の値で、
+    AI が発表の日の値動きを「翌営業日」と書いていた。
+      1. 騰落の本命は決算またぎ帳（銘柄ページの「決算発表後の株価」の1日目と同じ物差し）
+      2. 帳にまだ入っていない回（帳は週1回の更新）だけ kessan_react_hist の chg を、反応の日の言い方つきで足す
+      3. 出来高倍率は kessan_react_hist の vr（反応の日の出来高 ÷ 直前20営業日の平均）を、反応の日の言い方つきで"""
+    out = []
+    ato = [e for e in (S.ato.get(c) or []) if e.get("c1") is not None]
+    a = ato[-KESSAN_N:]
+    if a:
+        out.append(f"決算発表後の最初の終値（発表前の終値から・記録{len(a)}回・古い順）: "
+                   + ",".join(f"{e['c1']:+.1f}%" for e in a))
+    known = {e["date"] for e in (S.ato.get(c) or [])}
+    kr = [e for e in (S.krh.get(c) or []) if e.get("date")]
+    rest = [e for e in kr if e["date"] not in known and e.get("chg") is not None][-KESSAN_N:]
+    if rest:
+        day, vals = _tagged(rest, "chg", lambda x: f"{x:+.1f}%")
+        out.append(f"決算{DAY_HEAD.get(day, 'に反応した日')}の騰落（その前の営業日の終値から・"
+                   + ("決算発表後の最初の終値に無い" if a else "") + f"直近{len(rest)}回・古い順）: " + vals)
+    v = [e for e in kr if e.get("vr") is not None][-KESSAN_N:]
+    if v:
+        day, vals = _tagged(v, "vr", lambda x: f"{x:.1f}")
+        out.append(f"決算{DAY_HEAD.get(day, 'に反応した日')}の出来高倍率（20日平均比・記録{len(v)}回・古い順）: " + vals)
+    return out
+
+
+def latest_timing(S, c):
+    """その銘柄の直近の決算発表の時間帯（場中・寄り前・引け後）。分からなければ None。
+    ingest が「翌営業日」の取り違えを止めるのに使う（facts.json の kessan_timing）"""
+    best = None
+    for e in S.krh.get(c) or []:
+        if e.get("date") and e.get("timing"):
+            if not best or e["date"] > best[0]:
+                best = (e["date"], e["timing"])
+    for e in S.ato.get(c) or []:
+        t = ato_timing(e["date"], e.get("time"))
+        if t and (not best or e["date"] > best[0]):
+            best = (e["date"], t)
+    return best[1] if best else None
+
+
+def ato_timing(d, t):
+    """決算またぎ帳の時刻 → 時間帯（kessan_ato.timing_of と同じ線。引けは 2024-11-05 から 15:30、それより前は 15:00）"""
+    if not t:
+        return None
+    t = t[:5]
+    if t < "09:00":
+        return "寄り前"
+    if t < ("15:00" if d < "2024-11-05" else "15:30"):
+        return "場中"
+    return "引け後"
+
+
 def facts_row(S, c, ev):
     """1銘柄の事実（数字と出所の日付だけ）。ROW_MAX 字を超えたら後ろの項目から落とす"""
     nm = S.names.get(c) or c
@@ -264,11 +354,7 @@ def facts_row(S, c, ev):
         if fl.get("progress_op") is not None and fl["progress_op"] >= 0:
             part.append(f"営業利益の進捗率 {fl['progress_op']:.1f}%")
         lines.append("・".join(part))
-    h = [e for e in (S.krh.get(c) or []) if e.get("vr") is not None or e.get("chg") is not None][-6:]
-    if h:
-        lines.append(f"決算の翌営業日（記録{len(h)}回・古い順）: 騰落 "
-                     + ",".join(f"{e['chg']:+.1f}%" if e.get("chg") is not None else "—" for e in h)
-                     + "／出来高倍率 " + ",".join(f"{e['vr']:.1f}" if e.get("vr") is not None else "—" for e in h))
+    lines.extend(kessan_lines(S, c))
     m = margin_line(S, c)
     if m:
         lines.append(m)
@@ -427,7 +513,9 @@ def main():
         (d / "PROMPT.txt").write_text(prompt, encoding="utf-8")
         F = {"batch": batch, "date": a.date, "mode": a.mode, "model": MODEL,
              "codes": [c for c, _ in part], "events": {c: ev for c, ev in part if ev},
-             "facts": rows, "common": common}
+             "facts": rows, "common": common,
+             # 直近の決算の時間帯（ingest が「翌営業日」の取り違えを止めるのに使う・2026-12-15）
+             "kessan_timing": {c: t for c, t in ((c, latest_timing(S, c)) for c, _ in part) if t}}
         if H:
             F["hakken"] = H
         (d / "facts.json").write_text(json.dumps(F, ensure_ascii=False, indent=1), encoding="utf-8")
