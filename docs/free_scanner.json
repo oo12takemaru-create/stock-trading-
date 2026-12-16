@@ -1,6 +1,6 @@
 {
  "target_date": "2026-12-14",
- "generated_at": "2026-12-15T18:03:25+09:00",
+ "generated_at": "2026-12-16T18:03:30+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
   {
@@ -25,9 +25,9 @@
    "kairi": -8.78
   }
  ],
- "asof": "2026-12-15",
+ "asof": "2026-12-16",
  "stale": false,
- "signals_today_date": "2026-12-15",
+ "signals_today_date": "2026-12-16",
  "is_halt": false,
  "signals_today_count": 0,
  "signals_today_by_strategy": {
