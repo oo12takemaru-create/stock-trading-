@@ -43,6 +43,15 @@
   連絡先・区分・Broadcasts の API は「Full access」の鍵が要る。今の RESEND_API_KEY は「Sending access」（通常メールだけ）なので、
   一斉配信は別の secret RESEND_FULL_KEY を使う（無ければ RESEND_API_KEY に落ちる）。通常メールは RESEND_API_KEY のまま。
   鍵が無い・権限が足りない（401/403）ときは作る前に止まる＝誰にも届いていない扱いで通常メールに落とす。鍵の値はログに出さない
+
+■ 区分の数（2026-12-17）
+  Resend の無料は区分（segment）が3つまで（https://resend.com/pricing）。12/16・12/17 の朝、試しの区分 kr-morning-test は
+  ある状態で本番の区分 kr-morning を作る口（POST /segments）が 400 で断られ、一斉配信に入れなかった（理由の本文はログに出していなかった）。
+  - 失敗のときは Resend が返した理由（name・message）をログに出す（err_text: メールアドレス・鍵らしい文字は伏せて SEG_WHY_MAX 字まで）
+  - 区分は「あれば使い回す・無ければ作る」。本番（on・all）で kr-morning が無いときは、作る前に試しの区分 kr-morning-test を消して
+    1つ空ける（区分を消しても連絡先は消えない＝公式の資料 https://resend.com/docs/dashboard/segments/introduction ）。
+    試しの区分を本番と同じにしないのは、me の朝に区分の全員へ一斉配信が出てしまうため。
+    試しの一斉配信が送信中（queued・scheduled・sending）のあいだは消さない
 """
 import hashlib
 import json
@@ -67,6 +76,27 @@ LIVE = ("on", "all")
 FULL_KEY = "RESEND_FULL_KEY"
 SEND_KEY = "RESEND_API_KEY"
 AUTH_MSG = "一斉配信用の鍵（RESEND_FULL_KEY）が無いか、権限が足りません"
+SEG_WHY_MAX = 200        # ログに出す Resend の理由の長さ
+SEG_HINT = "Resend の無料は区分3つまで。Resend の画面の Audience → Segments で、使っていない区分を消すと作れる"
+BUSY = ("queued", "scheduled", "sending")
+MAIL_RE = re.compile(r"[^\s\"'<>@]+@[^\s\"'<>@]+")
+KEY_RE = re.compile(r"\bre_[A-Za-z0-9_]{6,}|Bearer\s+\S+")
+
+
+def err_text(t):
+    """Resend の失敗の本文 → ログに出してよい短い理由（"name: message"）。JSON でなければ本文そのもの。
+    メールアドレス・鍵らしい文字列は伏せ、改行をつぶして SEG_WHY_MAX 字まで（公開リポジトリの Actions のログに出るため）"""
+    t = t if isinstance(t, str) else ""
+    try:
+        d = json.loads(t) if t.strip() else None
+    except ValueError:
+        d = None
+    if isinstance(d, dict):
+        e = d.get("error") if isinstance(d.get("error"), dict) else d
+        t = ": ".join(str(e.get(k)) for k in ("name", "message") if e.get(k))
+    t = KEY_RE.sub("<key>", MAIL_RE.sub("<email>", t))
+    t = re.sub(r"\s+", " ", t).strip()
+    return t if len(t) <= SEG_WHY_MAX else t[:SEG_WHY_MAX - 1] + "…"
 
 
 def broadcast_key(env=None):
@@ -188,6 +218,7 @@ class Api:
 
     def __init__(self, key, http=None, sleep=time.sleep, gap=GAP):
         self.key, self.http, self.sleep, self.gap = key, http or self._http, sleep, gap
+        self.last_why = ""          # 直近の失敗で Resend が返した理由（err_text 済み）。成功したら空
 
     def _http(self, method, path, body):
         h = {"Authorization": "Bearer " + self.key, "Content-Type": "application/json", "User-Agent": "kaburadar-notify"}
@@ -219,7 +250,12 @@ class Api:
             data = json.loads(t) if t and t.strip() else None
         except ValueError:
             data = None
+        self.last_why = "" if ok(st) else err_text(t)
         return st, data
+
+    def why(self):
+        """ログに足す「・理由 …」（理由が無ければ空）"""
+        return f"・理由 {self.last_why}" if getattr(self, "last_why", "") else ""
 
 
 def q(email):
@@ -247,7 +283,7 @@ def list_all(api, path):
     for _ in range(1000):
         st, d = api.call("GET", path + ("&" if "?" in path else "?") + "limit=100" + (f"&after={after}" if after else ""))
         if not ok(st) or not isinstance(d, dict):
-            raise Stop(f"GET {path.split('?')[0]} {st}", auth_ng(st))
+            raise Stop(f"GET {path.split('?')[0]} {st}{api.why()}", auth_ng(st))
         data = d.get("data") or []
         out += data
         if not d.get("has_more") or not data:
@@ -256,18 +292,44 @@ def list_all(api, path):
     raise Stop("読み込みが終わらない")
 
 
-def ensure_setup(api, seg_name):
-    """項目 kr_mine と区分を用意して区分の id を返す。権限が無い（401/403）・通信できないときは Stop"""
+def free_test_segment(api, segs, log=print):
+    """本番の区分を作る前に、試しの区分（SEG_TEST）を消して1つ空ける。消したら True。
+    試しの一斉配信が送信中なら消さない。区分を消しても連絡先は消えない（公式の資料）"""
+    t = next((s for s in segs if s.get("name") == SEG_TEST and s.get("id")), None)
+    if not t:
+        return False
+    st, d = api.call("GET", "/broadcasts?limit=100")
+    if not ok(st) or not isinstance(d, dict):
+        log(f"::warning::一斉配信の一覧を読めないので、試しの区分 {SEG_TEST} は消さない（{st}{api.why()}）")
+        return False
+    if any(str(b.get("name") or "").startswith(SEG_TEST + "-") and b.get("status") in BUSY for b in d.get("data") or []):
+        log(f"::warning::試しの一斉配信が送信中なので、試しの区分 {SEG_TEST} は消さない")
+        return False
+    st, _ = api.call("DELETE", f"/segments/{t['id']}")
+    if not ok(st):
+        log(f"::warning::試しの区分 {SEG_TEST} を消せない（{st}{api.why()}）")
+        return False
+    log(f"区分 {SEG_ALL} を作る前に、試しの区分 {SEG_TEST} を消した（連絡先は消えない・無料は区分3つまで）")
+    return True
+
+
+def ensure_setup(api, seg_name, log=print):
+    """項目 kr_mine と区分を用意して区分の id を返す（あれば使い回す・無ければ作る）。権限が無い（401/403）・通信できない・作れないときは Stop
+    本番の区分（SEG_ALL）を作るときは、先に試しの区分を消して1つ空ける（free_test_segment）"""
     st, _ = api.call("POST", "/contact-properties", {"key": PROP, "type": "string", "fallback_value": NO_CODES_LINE})
     if st in (0, 401, 403) or st >= 500:
-        raise Stop(f"項目 {PROP} を用意できない（{st}）。Resend の鍵が「Sending access」だと連絡先・一斉配信は使えない", auth_ng(st))
+        raise Stop(f"項目 {PROP} を用意できない（{st}{api.why()}）。Resend の鍵が「Sending access」だと連絡先・一斉配信は使えない", auth_ng(st))
     # 2xx＝作った／4xx＝もうある（その他の 4xx は次の連絡先の更新で分かる）
-    for s in list_all(api, "/segments"):
+    segs = list_all(api, "/segments")
+    for s in segs:
         if s.get("name") == seg_name:
             return s["id"]
+    if seg_name == SEG_ALL:
+        free_test_segment(api, segs, log)
     st, d = api.call("POST", "/segments", {"name": seg_name})
     if not ok(st) or not isinstance(d, dict) or not d.get("id"):
-        raise Stop(f"区分 {seg_name} を作れない（{st}）", auth_ng(st))
+        hint = f"。{SEG_HINT}" if 400 <= st < 500 and not auth_ng(st) else ""
+        raise Stop(f"区分 {seg_name} を作れない（{st}{api.why()}・今ある区分 {len(segs)}個）{hint}", auth_ng(st))
     return d["id"]
 
 
@@ -303,7 +365,7 @@ def find_today(api, name):
     """今日の名前の一斉配信（無ければ None）。一覧を読めなければ Stop（二重送信を防げないので作らない）"""
     st, d = api.call("GET", "/broadcasts?limit=100")
     if not ok(st) or not isinstance(d, dict):
-        raise Stop(f"一斉配信の一覧を読めない（{st}）", auth_ng(st))
+        raise Stop(f"一斉配信の一覧を読めない（{st}{api.why()}）", auth_ng(st))
     for b in d.get("data") or []:
         if b.get("name") == name:
             return b
@@ -337,7 +399,7 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print,
     seg_name = SEG_ALL if live else SEG_TEST
     name = ("kr-morning-" if live else "kr-morning-test-") + tstr
     try:
-        seg = ensure_setup(api, seg_name)
+        seg = ensure_setup(api, seg_name, log)
         b = find_today(api, name)
         if b and b.get("status") in ("draft",):
             api.call("DELETE", f"/broadcasts/{b['id']}")          # 前の走りの下書き（送られていない）は消して作り直す
@@ -351,9 +413,10 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print,
             return {"state": "already", "n": 0}
         contacts = list_all(api, f"/contacts?segment_id={seg}")
     except Stop as e:
-        log(f"::error::一斉配信の用意で止まった: {e}")
+        # 2026-12-17 ここでは ::warning::。通常メールで全員に送れたかは呼び出し側（notify_morning.run_live）が決める
+        log(f"::warning::一斉配信の用意で止まった: {e}")
         if e.auth:
-            log(f"::error::{AUTH_MSG}（{key_line(env)}）。誰にも届いていないので、今までどおりの通常メールに落とす")
+            log(f"::warning::{AUTH_MSG}（{key_line(env)}）。誰にも届いていないので、今までどおりの通常メールに落とす")
         return {"state": "fallback", "n": 0}
 
     P = plan_sync(rows, contacts, tstr, sent_ids)
@@ -392,7 +455,7 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print,
             log(f"::warning::{N.who(r)} は Resend で解除済みの連絡先なので一斉配信には足さない")
             continue
         fail += 1
-        log(f"::warning::{N.who(r)} を連絡先に足せない（{st}）")
+        log(f"::warning::{N.who(r)} を連絡先に足せない（{st}{api.why()}）")
     n_try = len(P["update"]) + len(P["create"])
     if fail and fail > max(3, FAIL_RATE * n_try):
         log(f"::error::連絡先の更新の失敗が多い（{fail}/{n_try}）。一斉配信は作らない")
@@ -403,19 +466,20 @@ def run(mode, F, rows, api, tstr, mark=None, drop=None, notify_to="", log=print,
     st, d = api.call("POST", "/broadcasts", {"segment_id": seg, "from": N.FROM, "subject": m["subject"],
                                               "html": m["html"], "text": m["text"], "name": name})
     if not ok(st) or not isinstance(d, dict) or not d.get("id"):
-        log(f"::error::一斉配信を作れない（{st}）")
+        log(f"::warning::一斉配信を作れない（{st}{api.why()}）")
         return {"state": "fallback", "n": 0}
     bid = d["id"]
     st, _ = api.call("POST", f"/broadcasts/{bid}/send", {})
     if not ok(st):
+        why = api.why()
         s2, d2 = api.call("GET", f"/broadcasts/{bid}")
         status = d2.get("status") if ok(s2) and isinstance(d2, dict) else None
         if status == "draft" or (st and 400 <= st < 500 and st != 429 and status is None):
             api.call("DELETE", f"/broadcasts/{bid}")
-            log(f"::error::一斉配信を送れない（{st}）。下書きを消した（誰にも届いていない）")
+            log(f"::warning::一斉配信を送れない（{st}{why}）。下書きを消した（誰にも届いていない）")
             return {"state": "fallback", "n": 0}
         if status not in ("queued", "sent", "scheduled"):
-            log(f"::error::一斉配信の送信の結果が分からない（{st}・{status}）。走り直せば今日の名前の印で二重にならない")
+            log(f"::error::一斉配信の送信の結果が分からない（{st}・{status}{why}）。走り直せば今日の名前の印で二重にならない")
             return {"state": "unknown", "n": 0}
     if live and mark:
         for k in range(0, len(got), 200):

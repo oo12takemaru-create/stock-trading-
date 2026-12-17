@@ -83,13 +83,19 @@ class Fake:
         self.calls.append((method, path, body))
         for (mm, pp), st in self.fail.items():
             if mm == method and path.startswith(pp):
-                return st, "{}", 0
+                return (st[0], st[1], 0) if isinstance(st, tuple) else (st, "{}", 0)   # (番号, 本文) なら本文も返す
         p = path.split("?")[0]
         js = lambda o: (200, json.dumps(o), 0)  # noqa: E731
         if p == "/contact-properties":
             return 422, '{"message":"already exists"}', 0
         if p == "/segments" and method == "GET":
             return js({"data": self.segs, "has_more": False})
+        ms = re.match(r"/segments/([^/]+)$", p)
+        if ms and method == "DELETE":
+            self.segs = [x for x in self.segs if x["id"] != ms.group(1)]
+            for x in self.c.values():
+                x.get("segs", set()).discard(ms.group(1))       # 区分を消しても連絡先は残る（公式の資料）
+            return js({"object": "segment", "id": ms.group(1), "deleted": True})
         if p == "/segments" and method == "POST":
             self.segs.append({"id": "seg-" + body["name"], "name": body["name"]})
             return js({"id": "seg-" + body["name"]})
@@ -278,6 +284,58 @@ fk, logs = Fake(contacts, segs=[{"id": SEG, "name": "kr-morning"}], fail={("GET"
 B.run("on", F, rows, api(fk), T, mark=lambda x: None, drop=lambda r: None, log=logs.append)
 ok(not any(B.AUTH_MSG in x for x in logs), "5xx では権限の1行を出さない")
 
+# ─── 2026-12-17 区分を作れない（400）: 理由をログに出す・試しの区分を空ける・通常メールで全員に届いたら失敗にしない
+# 理由の本文: name と message だけ。メールアドレス・鍵らしい文字は伏せ、長さを切る
+why = B.err_text(json.dumps({"statusCode": 400, "name": "validation_error",
+                             "message": "Segment limit reached for owner@example.com (key re_ABCdef123456)"}))
+ok(why.startswith("validation_error: Segment limit reached"), "理由は name: message")
+ok("@" not in why and "re_ABCdef" not in why and "<email>" in why and "<key>" in why, "理由のメールアドレス・鍵は伏せる")
+eq(len(B.err_text("x" * 2000)), B.SEG_WHY_MAX, "理由は長さを切る")
+eq(B.err_text("bad\ngateway"), "bad gateway", "JSON でない本文は改行をつぶしてそのまま")
+eq(B.err_text(None), "", "本文が無ければ空")
+a_ = api(Fake(fail={("GET", "/x"): (400, '{"name":"validation_error","message":"m"}')}))
+a_.call("GET", "/x")
+eq(a_.why(), "・理由 validation_error: m", "失敗の理由を覚える")
+a_.http = Fake()
+a_.call("GET", "/segments")
+eq(a_.why(), "", "成功したら理由を消す")
+
+# 本番の区分を作る口が 400 → 理由と区分の数・ヒントをログに出して落とす（誰にも届いていない）
+body400 = json.dumps({"statusCode": 400, "name": "validation_error", "message": "You have reached the maximum number of segments"})
+others = [{"id": "s1", "name": "General"}, {"id": "s2", "name": "rt-login"}, {"id": "s3", "name": "news"}]
+fk, logs = Fake(contacts, segs=list(others), fail={("POST", "/segments"): (400, body400)}), []
+res = B.run("on", F, rows, api(fk), T, mark=lambda x: None, drop=lambda r: None, log=logs.append)
+eq(res["state"], "fallback", "区分を作れなければ落とす")
+ln = next((x for x in logs if "区分 kr-morning を作れない（400" in x), "")
+ok("validation_error: You have reached the maximum number of segments" in ln and "今ある区分 3個" in ln and B.SEG_HINT in ln,
+   "400 の理由・区分の数・ヒントがログに出る")
+ok(ln.startswith("::warning::") and not any(x.startswith("::error::") for x in logs), "ここでは警告（失敗の表示は呼び出し側が決める）")
+ok(not any("@" in x for x in logs), "ログにメールアドレスを出さない")
+eq([x["id"] for x in fk.segs], ["s1", "s2", "s3"], "よその区分は消さない")
+
+# 本番（on）で kr-morning が無く、試しの区分がある → 試しの区分を消して1つ空けてから作る
+TEST = {"id": "seg-kr-morning-test", "name": "kr-morning-test"}
+fk, logs = Fake(contacts, segs=others[:2] + [dict(TEST)],
+                broadcasts=[{"id": "t1", "name": "kr-morning-test-2026-12-15", "status": "sent"}]), []
+res = B.run("on", F, rows, api(fk), T, mark=lambda x: None, drop=lambda r: None, log=logs.append)
+eq(res["state"], "sent", "試しの区分を空けて本番の区分で送った")
+eq(sorted(x["name"] for x in fk.segs), ["General", "kr-morning", "rt-login"], "試しの区分だけ消えて、本番の区分ができた")
+ok(any("試しの区分 kr-morning-test を消した" in x for x in logs), "消したことをログに1行")
+ok(not any(c[0] == "DELETE" and re.match(r"/contacts/[^/]+$", c[1]) for c in fk.calls), "区分を消しても連絡先は消さない")
+# 2日目: もう kr-morning がある → 作らない・消さない（使い回す）
+fk.calls.clear()
+B.run("on", F, rows, api(fk), "2026-11-12", mark=lambda x: None, drop=lambda r: None, log=lambda s: None)
+ok(not any(c[1].startswith("/segments") and c[0] in ("POST", "DELETE") for c in fk.calls), "区分があれば使い回す（作らない・消さない）")
+# 試しの一斉配信が送信中 → 試しの区分は消さない
+fk, logs = Fake(contacts, segs=[dict(TEST)], broadcasts=[{"id": "t1", "name": "kr-morning-test-2026-11-11", "status": "queued"}]), []
+B.run("on", F, rows, api(fk), T, mark=lambda x: None, drop=lambda r: None, log=logs.append)
+ok(any(x["name"] == "kr-morning-test" for x in fk.segs), "送信中の試しの区分は消さない")
+# me（試し）は本番の区分に触らない・試しの区分は消さない
+fk = Fake(contacts, segs=[{"id": SEG, "name": "kr-morning"}, dict(TEST)])
+eq(B.run("me", F, rows, api(fk), T, notify_to="a@example.com", log=lambda s: None)["state"], "sent", "me は試しの区分を使い回す")
+ok(not any(c[0] in ("POST", "DELETE") and c[1].startswith("/segments") for c in fk.calls), "me は区分を作らない・消さない")
+ok(fk.b[-1]["body"]["segment_id"] == "seg-kr-morning-test", "me は本番の区分に送らない")
+
 # ─── フラグ
 eq([B.mode_of(x) for x in ("", "off", "ON", " dry-run ", "me", "all", "yes")], ["", "", "on", "dry-run", "me", "all", ""], "フラグの読み方（知らない値は今までどおり）")
 
@@ -354,6 +412,15 @@ st, to, inseg, marked = live("on", 3, fk, po)
 eq(st, "fallback", "落とした")
 eq(len(to), 3, "上限3なら通常メールは合わせて3人")
 ok({"a@example.com", "b@example.com"} <= set(to) and len(set(to)) == 3, "落としても二重に送らない")
+
+# 2026-12-17 落としたあと、通常メールで残りの全員に送れた → fallback_sent（ワークフローは失敗にしない）
+fk, po = Fake(fail={("POST", "/segments"): (400, body400)}), Post()
+st, to, inseg, marked = live("on", 60, fk, po)
+eq((st, len(to), marked), ("fallback_sent", 4, [1, 2, 3, 4]), "通常メールで全員に届いたら fallback_sent")
+# 通常メールにも失敗した人がいる → fallback（失敗の表示）
+fk, po = Fake(fail={("POST", "/segments"): (400, body400)}), PostNG()
+st, to, inseg, marked = live("on", 60, fk, po)
+eq(st, "fallback", "通常メールでも送れなかった人がいれば失敗のまま")
 
 # run_live: 一斉配信は bkey（RESEND_FULL_KEY）、通常メールは api_key（RESEND_API_KEY）
 seen_keys = []
