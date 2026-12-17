@@ -191,5 +191,99 @@ v = extract_div("<html>" + D.format(w="Prior", s="Annual", t="Result", v="0.00")
 eq((v["dps_prior"], v["dps_fc"], v.get("dps_fc_null")), (0.0, None, "予想未定"), "配当: 無配は0・未定は null と理由")
 eq(extract_div("<html></html>", "qcrejpsm", "本決算"), None, "配当: REITは記録しない")
 
+# ---- 売上の欄の名前が違う会社（2026-12-18 に直した）
+#   銀行の「経常収益」・保険の「経常収益」・証券の「営業収益」・広告の「収益」などの要素名を足し、
+#   数値タグの無い「事業収益」（130A VIS）は表の列の位置から読む
+from kessan_flash import SALES_ALT, SALES_NG  # noqa: E402
+
+eq([n for names in SALES_ALT.values() for n in names if SALES_NG.search(n)], [],
+   "売上の候補に利益（Income/Profit/Loss）や1株当たりの要素を入れない")
+
+r = extract(summary_zip("qcedjpsm", [
+    q2, ("OrdinaryRevenuesBK", CUR, "149,783"), ("ChangeInOrdinaryRevenuesBK", CUR, "13.8"),
+    ("OrdinaryIncome", CUR, "51,570"), ("ProfitAttributableToOwnersOfParent", CUR, "34,933")]))
+eq((r["sales"], r["sales_yoy"], r.get("sales_label"), r["ord"]), (149783.0, 13.8, "経常収益", 51570.0),
+   "銀行の経常収益を売上の欄に（群馬銀 8334）")
+
+r = extract(summary_zip("qcedjpsm", [
+    q2, ("NetSales", CUR, "1,000"), ("OperatingIncome", CUR, "50")]))
+eq((r["sales"], r.get("sales_label")), (1000.0, None), "売上高のときは sales_label を出さない")
+
+r = extract(summary_zip("qcedjpsm", [
+    q2, ("Revenue2", CUR, "986"), ("ChangeInRevenue2", CUR, "10.2"), ("OperatingIncome", CUR, "-119")]))
+eq((r["sales"], r["sales_yoy"], r.get("sales_label")), (986.0, 10.2, "収益"), "広告の「収益」（セーラー広告 2156）")
+
+# 検査: 日本基準で営業利益が売上より大きければ、売上を読み違えたとみなして空にする
+r = extract(summary_zip("qcedjpsm", [
+    q2, ("OperatingRevenuesSpecific", CUR, "100"), ("OperatingIncome", CUR, "5,000")]))
+eq((r["sales"], r["sales_yoy"], r.get("sales_ng")), (None, None, "営業利益が売上より大きい"),
+   "営業利益より小さい売上は入れない")
+
+
+def table(heads, units, rows):
+    """経営成績の表（見出し・単位・データ行）。セルの中身は文字列か (要素名, 文脈, 値, 符号) のタグ"""
+    def cell(c):
+        if isinstance(c, tuple):
+            n, ctx, v, sign = c
+            s = ' sign="-"' if sign else ""
+            return (f'<td>△<ix:nonFraction contextRef="{ctx}" decimals="-6" scale="6" name="tse-ed-t:{n}"{s}>'
+                    f'{v}</ix:nonFraction></td>' if sign else
+                    f'<td><ix:nonFraction contextRef="{ctx}" decimals="-6" scale="6" name="tse-ed-t:{n}">'
+                    f'{v}</ix:nonFraction></td>')
+        return f"<td><p>{c}</p></td>"
+    trs = [heads, units, *rows]
+    return "<table>" + "".join("<tr>" + "".join(cell(c) for c in r) + "</tr>" for r in trs) + "</table>"
+
+
+Q3N = "CurrentAccumulatedQ3Duration_NonConsolidatedMember_ResultMember"
+FCN = "CurrentYearDuration_NonConsolidatedMember_ForecastMember"
+UNITS = ["", "百万円", "％", "百万円", "％", "百万円", "％", "百万円", "％", ""]
+vis = (VAL.format(n="QuarterlyPeriod", c="CurrentAccumulatedQ3Instant", s="", v="3")
+       + table(["", "事業収益", "営業利益", "経常利益", "四半期純利益", ""], UNITS,
+               [["2026年12月期第３四半期", "55", "△15.7", ("OperatingIncome", Q3N, "369", True), "―",
+                 ("OrdinaryIncome", Q3N, "364", True), "―", ("NetIncome", Q3N, "513", True), "―", ""]])
+       + table(["", "事業収益", "営業利益", "経常利益", "当期純利益", ""], UNITS,
+               [["通期", "80", "0.0", ("OperatingIncome", FCN, "515", True), "―",
+                 ("OrdinaryIncome", FCN, "510", True), "―", ("NetIncome", FCN, "700", True), "―", ""]]))
+r = extract(raw_zip("qnedjpsm", vis))
+eq((r["sales"], r["sales_yoy"], r.get("sales_label"), r.get("sales_src"), r["op"], r["fc_sales"], r["fc_op"]),
+   (55.0, -15.7, "事業収益", "text", -369.0, 80.0, -515.0),
+   "数値タグの無い「事業収益」を表の列から読む（130A VIS）")
+
+# 売上が「－」（売上の無いバイオ）は空のまま
+bio = (VAL.format(n="QuarterlyPeriod", c="CurrentAccumulatedQ3Instant", s="", v="3")
+       + table(["", "事業収益", "営業利益", "経常利益", "四半期純利益", ""], UNITS,
+               [["2026年12月期第３四半期", "－", "－", ("OperatingIncome", Q3N, "612", True), "－",
+                 ("OrdinaryIncome", Q3N, "557", True), "－", ("NetIncome", Q3N, "559", True), "－", ""]]))
+r = extract(raw_zip("qnedjpsm", bio))
+eq((r["sales"], r.get("sales_src"), r["op"]), (None, None, -612.0), "売上が「－」なら空のまま")
+
+# 先頭の列が売上に当たらない言葉（保有契約年換算保険料）なら読まない（ライフネット生命 7157）
+U2 = ["", "百万円", "％", "百万円", "％", "百万円", "％", ""]
+ln = (VAL.format(n="QuarterlyPeriod", c="CurrentAccumulatedQ2Instant", s="", v="2")
+      + table(["", "保有契約年換算保険料", "保険収益", "税引前利益", ""], U2,
+              [["2027年3月期中間期", "38,283", "6.9", "18,295", "9.1",
+                ("ProfitBeforeTaxIFRS", CUR, "5,289", False), "△16.1", ""]]))
+r = extract(raw_zip("qcedifsm", ln))
+eq((r["sales"], r["ord"]), (None, 5289.0), "売上に当たらない見出しの列は読まない")
+
+# 先頭の列の見出しが利益なら読まない（売上の列が無い表で、営業利益を売上に入れない）
+op_first = (VAL.format(n="QuarterlyPeriod", c="CurrentAccumulatedQ2Instant", s="", v="2")
+            + table(["", "営業利益", "経常利益", ""], ["", "百万円", "％", "百万円", "％", ""],
+                    [["2027年3月期中間期", "700", "1.0", ("OrdinaryIncome", CUR, "750", False), "2.0", ""]]))
+r = extract(raw_zip("qcedjpsm", op_first))
+eq((r["sales"], r["ord"]), (None, 750.0), "見出しが利益の列は売上にしない")
+
+# 実績と違う欄（総売上高）を予想として読まない（セーラー広告 2156）
+FCC = "CurrentYearDuration_ConsolidatedMember_ForecastMember"
+sailor = (VAL.format(n="QuarterlyPeriod", c="CurrentAccumulatedQ2Instant", s="", v="2")
+          + VAL.format(n="Revenue2", c=CUR, s="", v="986")
+          + VAL.format(n="OperatingIncome", c=CUR, s=' sign="-"', v="119")
+          + table(["", "総売上高", "営業利益", ""], ["", "百万円", "％", "百万円", "％", ""],
+                  [["通期", "8,200", "1.0", ("OperatingIncome", FCC, "180", False), "―", ""]]))
+r = extract(raw_zip("qcedjpsm", sailor))
+eq((r["sales"], r.get("sales_label"), r["fc_sales"], r["fc_op"]), (986.0, "収益", None, 180.0),
+   "実績（収益）と違う見出しの予想（総売上高）は読まない")
+
 print(f"{'NG ' + str(NG) + '件' if NG else '全て一致 ✓'}")
 sys.exit(1 if NG else 0)
