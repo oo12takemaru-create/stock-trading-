@@ -32,6 +32,10 @@ on:
         description: '業績修正の向き（fc_revision.py）を直近N営業日さかのぼって読む（空なら当日ぶんだけ）。TDnet は約1か月で消える'
         required: false
         default: ''
+      reread_blank_sales:
+        description: '売上が空の行だけ履歴を読み直す（kessan_flash_reread.py --blank-sales・2026-12-18 に売上の要素名を足したとき用）。読み直すなら 1'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -116,6 +120,14 @@ jobs:
           DATES: ${{ github.event.inputs.dates }}
         run: python -X utf8 kessan_flash.py $DATES
 
+      # 売上の欄の名前を足したあと（2026-12-18）、すでに取った行のうち売上が空の行だけ読み直す。手動のときだけ。
+      # TDnet に残っている短信（約1か月）だけが対象。失敗しても決算速報は公開する
+      - name: Reread rows with blank sales (manual only)
+        if: steps.done.outputs.skip != '1' && github.event.inputs.reread_blank_sales == '1'
+        run: |
+          python -X utf8 kessan_flash_reread.py --blank-sales || echo "::warning::kessan_flash_reread.py が失敗（決算速報は公開する）"
+          python -X utf8 kessan_flash.py   # 読み直した履歴から直近60日の kessan_flash.json を組み直す（新しい取得はしない）
+
       - name: Read forecast revisions (XBRL / PDF)
         if: steps.done.outputs.skip != '1'
         env:
@@ -141,6 +153,7 @@ jobs:
           git add -f docs/fc_revision/ 2>/dev/null || true  # 業績・配当予想の修正前→修正後（2026-11-12・無い回は飛ばす）
           git add -A -f docs/warui/ 2>/dev/null || true     # 会社の公表の札（2026-12-03・消えたファイルも反映）
           git add -f docs/morning_marks.json 2>/dev/null || true  # 朝の地図の印（2026-12-14・朝の回だけ作る）
+          git add -f docs/kessan_react_hist/ 2>/dev/null || true  # 売上が空の行の読み直し（手動の回だけ変わる）
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0

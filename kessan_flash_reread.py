@@ -17,8 +17,10 @@
   変わった行は --report に JSON で書き出す（何が・なぜ変わったかを確かめるため）
 
 使い方:
-  python -X utf8 kessan_flash_reread.py [--cache DIR] [--report out.json]
+  python -X utf8 kessan_flash_reread.py [--cache DIR] [--report out.json] [--blank-sales]
     --cache  落とした zip の置き場（{文書ID}.zip）。無ければ TDnet から1秒間隔で取る
+    --blank-sales  売上が空の行だけ読み直す（2026-12-18 に売上の要素名を足したとき用。
+                   銀行・保険・証券など約130件だけなので数分で終わる）。ほかの行は値をそのまま残す
 """
 import json
 import sys
@@ -34,7 +36,8 @@ HERE = Path(__file__).parent
 KARTE = HERE / "docs" / "kessan_react_hist"
 BASE = "https://www.release.tdnet.info/inbs/"
 EXTRACT_KEYS = ("q", "cons", "std", "sales", "op", "ord", "np", "sales_yoy", "op_yoy", "np_yoy",
-                "fc_sales", "fc_op", "fc_np", "fy", "fc_rev_flag", "fc_src", "fc_range", "fc_eps")
+                "fc_sales", "fc_op", "fc_np", "fy", "fc_rev_flag", "fc_src", "fc_range", "fc_eps",
+                "sales_label", "sales_src", "fc_sales_src", "sales_ng")
 KARTE_KEYS = ("q", "fy", "sales_yoy", "op_yoy", "np_yoy", "progress_op", "fc_rev", "fc_rev_flag",
               "fc_range", "verdict")
 
@@ -59,20 +62,24 @@ def main():
     a = sys.argv[1:]
     cache = a[a.index("--cache") + 1] if "--cache" in a else None
     report = a[a.index("--report") + 1] if "--report" in a else None
+    blank_only = "--blank-sales" in a
 
     months = {p.stem: json.loads(p.read_text(encoding="utf-8")) for p in sorted(HIST.glob("*.json"))}
     rows = [(day["d"], it) for m in months.values() for day in m["days"] for it in day["items"]]
     rows.sort(key=lambda x: (x[0], x[1].get("t") or "", x[1]["c"]))
 
-    stat = {"行": len(rows), "読み直し": 0, "取り直せない": 0, "REIT等で読まない": 0, "値が変わった行": 0}
+    stat = {"行": len(rows), "読み直し": 0, "取り直せない": 0, "REIT等で読まない": 0, "値が変わった行": 0,
+            "対象外（売上あり）": 0}
     changed, gone, div_rows = [], [], []
     prev_fc = {}
     for d, it in rows:
         fixed = it.get("flag") == "訂正" and it.get("fix_pdf")
         doc = it["fix_pdf"].rsplit("/", 1)[1][:-4] if fixed else it.get("id")
-        zb = zip_of(doc, cache) if doc else None
+        zb = zip_of(doc, cache) if doc and not (blank_only and it.get("sales") is not None) else None
         before = {k: it.get(k) for k in (*EXTRACT_KEYS, "verdict", "progress_op", "fc_rev")}
-        if zb is None:
+        if blank_only and it.get("sales") is not None:
+            stat["対象外（売上あり）"] += 1
+        elif zb is None:
             stat["取り直せない"] += 1
             gone.append((d, it["c"]))
         else:

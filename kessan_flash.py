@@ -204,11 +204,39 @@ SALES = {"": "NetSales", "IFRS": "SalesIFRS", "US": "NetSalesUS"}
 #   小売・電鉄などは「営業収益」で OperatingRevenues（2026-09-25 ハローズ 2742）。
 #   IFRS は SalesIFRS と NetSalesIFRS の2通りがある（2026-09-30 ニデック 6594 は後者）。
 #   決め打ちしていた頃は、292件中10件で売上高が丸ごと空になり、判定も出せなかった。
+#   2026-12-18: 銀行・保険・証券・広告・建設などでまだ空だった（直近60日 3,333件中134件）。
+#   実物の短信で要素名を確かめて足した（数字は見出しの名前を sales_label に残す）:
+#     OrdinaryRevenuesBK 経常収益（銀行）/ OrdinaryRevenuesIN 経常収益（保険）
+#     OperatingRevenuesSE 営業収益・NetOperatingRevenuesSE 純営業収益（証券。営業収益を先に使う）
+#     Revenue 売上収益（丸井G・紙パル商）/ Revenue2 収益（博報堂DY・セーラー広告）
+#     GrossOperatingRevenues 営業総収入（ワークマン）/ OperatingRevenuesSpecific 営業収入（大運・アミューズ）
+#     NetSalesOfCompletedConstructionContracts 完成工事高（熊谷組）
+#   数値タグが無く、表に文字で書いているだけの会社もある（130A VIS の「事業収益」・SOMPO の「保険収益」）。
+#   それは sales_from_table() で表の列の位置から読む（sales_src="text"）。
+#   ★利益の要素（Income / Profit / Loss）は売上の候補に入れない（tests で固定）
 SALES_ALT = {
-    "": ["NetSales", "OperatingRevenues"],
+    "": ["NetSales", "OperatingRevenues", "Revenue", "Revenue2", "GrossOperatingRevenues",
+         "OperatingRevenuesSpecific", "NetSalesOfCompletedConstructionContracts",
+         "OrdinaryRevenuesBK", "OrdinaryRevenuesIN", "OperatingRevenuesSE", "NetOperatingRevenuesSE"],
     "IFRS": ["SalesIFRS", "NetSalesIFRS", "RevenueIFRS", "OperatingRevenuesIFRS"],
     "US": ["NetSalesUS", "OperatingRevenuesUS", "RevenuesUS"],
 }
+# 売上に当たる欄の名前（短信の見出しと同じ言葉）。「売上高」のときは sales_label を出さない
+SALES_LABEL = {
+    "NetSales": "売上高", "OperatingRevenues": "営業収益", "Revenue": "売上収益", "Revenue2": "収益",
+    "GrossOperatingRevenues": "営業総収入", "OperatingRevenuesSpecific": "営業収入",
+    "NetSalesOfCompletedConstructionContracts": "完成工事高",
+    "OrdinaryRevenuesBK": "経常収益", "OrdinaryRevenuesIN": "経常収益",
+    "OperatingRevenuesSE": "営業収益", "NetOperatingRevenuesSE": "純営業収益",
+    "SalesIFRS": "売上収益", "NetSalesIFRS": "売上高", "RevenueIFRS": "売上収益",
+    "OperatingRevenuesIFRS": "営業収益",
+    "NetSalesUS": "売上高", "OperatingRevenuesUS": "営業収益", "RevenuesUS": "収益",
+}
+# 売上の候補に入れてはいけない名前（利益・1株あたり）
+SALES_NG = re.compile(r"Income|Profit|Loss|PerShare")
+# 表の見出しで「売上に当たる欄」とみなす言葉（利益・損益・損失を含むものは除く）
+SALES_HEAD = re.compile(r"売上|収益|営業収入|営業総収入|完成工事高")
+PROFIT_HEAD = re.compile(r"利益|損益|損失")
 OP = {"": "OperatingIncome", "IFRS": "OperatingIncomeIFRS", "US": "OperatingIncomeUS"}
 ORD = {"": "OrdinaryIncome", "IFRS": "ProfitBeforeTaxIFRS", "US": "IncomeBeforeIncomeTaxesUS"}
 NP_CONS = {"": "ProfitAttributableToOwnersOfParent",
@@ -287,6 +315,66 @@ def forecast_from_text(html):
     return out
 
 
+def _clean(cell):
+    return re.sub(r"<[^>]+>|&#160;|\s+", "", cell)
+
+
+def sales_from_table(html, ctx, profit_names):
+    """売上の数値タグが無い短信で、経営成績（または予想）の表から売上に当たる列を読む（2026-12-18）。
+
+    130A VIS は「事業収益 55 △15.7」を文字で書き、営業利益から右だけに数値タグを付けている。
+    読み方（どれか1つでも合わなければ None＝推測で埋めない）:
+      1. 文脈 ctx の利益のタグ（profit_names）を探し、その行（データ行）と表を決める
+      2. データ行より上の「百万円 ％ …」の単位行と、そのすぐ上の見出し行を取る
+      3. 単位行とデータ行のセル数が同じ・見出しの数と金額列の数が同じ
+      4. 最初の金額列の見出しが売上に当たる言葉（売上・収益・営業収入・完成工事高）で、
+         利益・損益・損失を含まない。利益のタグはそれより右の列にある
+      5. その列のセルに利益の数値タグが入っていない
+    返す値: {"v": 百万円, "yoy": %, "label": 見出し} / None"""
+    for m in NF_OPEN.finditer(html):
+        if m.group(2):
+            continue
+        a = dict(ATTR.findall(m.group(1)))
+        if a.get("contextRef") != ctx or a.get("name", "").split(":")[-1] not in profit_names:
+            continue
+        tb_s = html.rfind("<table", 0, m.start())
+        tb_e = html.find("</table>", m.start())
+        if tb_s < 0 or tb_e < 0:
+            return None
+        rows = [re.split(r"</t[dh]>", r) for r in re.split(r"</tr>", html[tb_s:tb_e])]
+        di = next((i for i, r in enumerate(rows) if m.group(0) in "".join(r)), None)
+        if di is None:
+            return None
+        ui = next((i for i in range(di - 1, -1, -1)
+                   if any(_clean(c) in ("百万円", "千円") for c in rows[i])
+                   and "％" in [_clean(c) for c in rows[i]]), None)
+        if not ui:                      # None または 0（見出し行が無い）
+            return None
+        units = [_clean(c) for c in rows[ui]]
+        data_raw = rows[di]
+        data = [_clean(c) for c in data_raw]
+        heads = [h for h in (_clean(c) for c in rows[ui - 1]) if h]
+        amt = [i for i, u in enumerate(units) if u in ("百万円", "千円")]
+        if len(units) != len(data) or not amt or len(heads) != len(amt):
+            return None
+        i0, h0 = amt[0], heads[0]
+        if not SALES_HEAD.search(h0) or PROFIT_HEAD.search(h0):
+            return None
+        ti = next((i for i, c in enumerate(data_raw) if m.group(0) in c), None)
+        if ti is None or ti <= i0:
+            return None
+        if any(SALES_NG.search(n) for n in re.findall(r'name="[\w-]+:(\w+)"', data_raw[i0])):
+            return None
+        v = _num(data[i0])
+        if v is None:
+            return None
+        if units[i0] == "千円":
+            v = round(v / 1000, 1)
+        yoy_v = _num(data[i0 + 1]) if i0 + 1 < len(units) and units[i0 + 1] == "％" else None
+        return {"v": v, "yoy": yoy_v, "label": h0}
+    return None
+
+
 FY_IN_TITLE = re.compile(r"(\d{4})年\s*(\d{1,2})月期")
 
 
@@ -349,6 +437,39 @@ def extract(zip_bytes):
         "fc_op": mil(f(OP[std], fcc)),
         "fc_np": mil(f(np_key, fcc)),
     }
+    if mil(f(sales_key, cur)) is not None or mil(f(sales_key, fcc)) is not None:
+        lab = SALES_LABEL.get(sales_key)
+        if lab and lab != "売上高":
+            rec["sales_label"] = lab
+    # 売上の数値タグが無い短信は、表の文字から読む（2026-12-18・130A VIS「事業収益」など）
+    profits = {OP[std], ORD[std], np_key, NP_CONS[std], NP_SOLO[std]}
+    if rec["sales"] is None:
+        t = sales_from_table(html, cur, profits)
+        if t:
+            rec["sales"], rec["sales_yoy"], rec["sales_src"] = t["v"], t["yoy"], "text"
+            if t["label"] != "売上高":
+                rec["sales_label"] = t["label"]
+    if rec["fc_sales"] is None:
+        t = sales_from_table(html, fcc, profits)
+        # 実績と違う欄を予想として読まない（セーラー広告 2156: 実績は「収益」、予想の表の先頭は「総売上高」）
+        if t and rec["sales"] is not None and t["label"] != rec.get("sales_label", "売上高"):
+            t = None
+        if t:
+            rec["fc_sales"] = t["v"]
+            rec["fc_sales_src"] = "text"
+    # 検査: 日本基準では営業利益は売上から費用を引いた残りなので、売上より大きくならない。
+    #       大きければ別の数字を売上として読んだ疑いがあるので、売上を空にする（IFRS は
+    #       その他の収益で営業利益が売上を超える会社があり得るので見ない）
+    if std == "":
+        for sk, ok in (("sales", "op"), ("fc_sales", "fc_op")):
+            s, o = rec.get(sk), rec.get(ok)
+            if s is not None and o is not None and o > 0 and o > s:
+                print(f"  ::warning::売上 {s} < 営業利益 {o}（{sales_key}）→ {sk} を空にした", file=sys.stderr)
+                rec[sk] = None
+                if sk == "sales":
+                    rec["sales_yoy"] = None
+                    rec.pop("sales_src", None)
+                rec["sales_ng"] = "営業利益が売上より大きい"
     # 通期予想の1株当たり当期純利益（円）。銘柄カルテの「予想PER」の元（2026-10-29 第2波F）。
     # 日本基準 NetIncomePerShare、IFRS・米国基準は接尾辞つき。希薄化後・配当・純資産は除く。無ければ None
     rec["fc_eps"] = None
