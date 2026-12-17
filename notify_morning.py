@@ -937,7 +937,9 @@ def run_live(bmode, F, rows, todo, tstr, api_key, api=None, post=None, mark=None
     on（併用・統括 2026-12-12）: 銘柄に出来事がある人は先に通常メール（中身の濃い1通・DAILY_CAP まで・あふれる人は rot_key の順）。
       送れた人は今日の区分から外し、残り（銘柄なし・出来事なし・あふれた人・送れなかった人）は一斉配信
     all: 全員を一斉配信
-    一斉配信を作る前に止まったら（fallback）、まだ送っていない人を通常メールで DAILY_CAP の残りまで（出来事のある人から）
+    一斉配信を作る前に止まったら（fallback）、まだ送っていない人を通常メールで DAILY_CAP の残りまで（出来事のある人から）。
+      2026-12-17 そこで残りの全員に送れたら "fallback_sent"（届いている＝ワークフローは失敗にしない・警告だけ）。
+      上限で送らなかった人・送れなかった人がいれば "fallback"（失敗の表示）
     api_key＝通常メールの鍵（RESEND_API_KEY）。bkey＝一斉配信の鍵（RESEND_FULL_KEY・無ければ api_key）
     api / post / mark / drop / sleep はテストで偽物に差し替える"""
     import notify_broadcast as NB
@@ -957,12 +959,16 @@ def run_live(bmode, F, rows, todo, tstr, api_key, api=None, post=None, mark=None
             print(f"通常メール（銘柄に出来事のある人）: 送った {sent} 通・失敗 {failed} 通・一斉配信に回す {len(todo) - sent} 人")
     res = NB.run(bmode, F, rows, api, tstr, mark=mark, drop=drop, sent_ids=set(sent_ids))
     if res["state"] == "fallback":
-        print("::error::一斉配信を作る前に止まったので、まだ送っていない人を通常メール（DAILY_CAP の残り）で送る")
+        print("一斉配信を作る前に止まったので、まだ送っていない人を通常メール（DAILY_CAP の残り）で送る")
         rest = [x for x in todo if x[0]["id"] not in set(sent_ids)]
         first, other = NB.split_rich(rest, tstr, len(rest))
-        rest = (first + other)[:max(DAILY_CAP - sent, 0)]
+        left = max(DAILY_CAP - sent, 0)
+        over = max(len(first + other) - left, 0)
+        rest = (first + other)[:left]
         s2, f2 = send_all(api_key, rest, tstr, post=post, mark=mk, sleep=sleep)
-        print(f"通常メール（落とした分）: 送った {s2} 通・失敗 {f2} 通")
+        print(f"通常メール（落とした分）: 送った {s2} 通・失敗 {f2} 通・上限で送らない {over} 人")
+        if not f2 and not over:
+            return "fallback_sent"
     return res["state"]
 
 
@@ -1066,6 +1072,13 @@ def main():
     if bmode in NB.LIVE and not a.dry_run and api_key:
         state = run_live(bmode, F, rows, todo, tstr, api_key, bkey=bkey)
         cleanup()
+        if state == "fallback_sent":
+            # 2026-12-17 一斉配信には入れなかったが、通常メールで今日の全員に届いた → 失敗の表示にしない（警告と1行）
+            print("::warning::一斉配信には入れなかった（理由は上の行）。通常メールで今日の全員に送れたので、ワークフローは失敗にしない")
+            print("朝の1通: 通常メールで全員に送った（一斉配信は使えなかった）")
+            return 0
+        if state == "fallback":
+            print("::error::一斉配信に入れず、通常メールでも送れなかった人・上限で送らなかった人がいる")
         return 1 if state in ("unknown", "fallback") else 0
 
     if len(todo) > WARN_AT:
@@ -1093,16 +1106,17 @@ def main():
     t0 = time.time()
     sent, failed = send_all(api_key, todo, tstr)
     print(f"送った {sent} 通・失敗 {failed} 通（{time.time() - t0:.1f} 秒）")
-    bad = False
     if bmode == "me":
         # 試しの段: 本人だけを入れた区分（kr-morning-test）に一斉配信を1通。kr_notify は書かない
         res = NB.run("me", F, rows, NB.Api(bkey or api_key), tstr, notify_to=os.environ.get("NOTIFY_TO") or "")
-        bad = res["state"] in ("fallback", "unknown")
+        if res["state"] in ("fallback", "unknown"):
+            # 2026-12-17 試しの一斉配信の失敗は、全員に通常メールが届いたあとなので警告だけ（失敗の表示は本当に送れなかったときだけ）
+            print(f"::warning::一斉配信の試し（me）は {res['state']}（理由は上の行）。通常メールは全員に送った")
 
     # 確認されない申込みを消す（順番待ちの行は残す）
     if not a.only:
         cleanup()
-    return 1 if (failed and not sent) or bad else 0
+    return 1 if (failed and not sent) else 0
 
 
 if __name__ == "__main__":
