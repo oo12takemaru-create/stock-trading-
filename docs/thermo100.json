@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-18T03:34:14+09:00",
+ "updated": "2026-12-18T08:04:09+09:00",
  "trade_date": "2026-12-17",
  "value": 24,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 38.5,
- "overall_position": 23.3,
+ "position_in_band": 38.8,
+ "overall_position": 23.5,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -80,8 +80,8 @@
    "label": "S&P500と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -2.6,
-   "pos": 11.1,
+   "raw": -2.45,
+   "pos": 11.6,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 20.51,
-   "pos": 29.7,
+   "raw": 20.38,
+   "pos": 30.0,
    "weight": 0.2
   }
  ],
@@ -247,16 +247,16 @@
      "n_days": 310,
      "episodes": 39,
      "r5": {
-      "n": 304,
+      "n": 305,
       "avg": 0.54,
       "med": 0.81,
-      "up_pct": 65.1
+      "up_pct": 65.2
      },
      "r20": {
-      "n": 293,
-      "avg": 2.5,
+      "n": 294,
+      "avg": 2.49,
       "med": 3.12,
-      "up_pct": 75.1
+      "up_pct": 75.2
      },
      "sankou": false
     }
@@ -364,15 +364,15 @@
      "n_days": 764,
      "episodes": 78,
      "r5": {
-      "n": 757,
+      "n": 758,
       "avg": 0.47,
-      "med": 0.59,
-      "up_pct": 62.5
+      "med": 0.58,
+      "up_pct": 62.4
      },
      "r20": {
-      "n": 743,
+      "n": 744,
       "avg": 1.59,
-      "med": 1.91,
+      "med": 1.88,
       "up_pct": 68.0
      },
      "sankou": false
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.3
+      "up_pct": 53.4
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -445,7 +445,7 @@
       "n": 912,
       "avg": 0.03,
       "med": 0.03,
-      "up_pct": 50.4
+      "up_pct": 50.7
      },
      "r20": {
       "n": 912,
@@ -481,13 +481,13 @@
      "n_days": 2441,
      "episodes": 1,
      "r5": {
-      "n": 2433,
+      "n": 2434,
       "avg": 0.19,
       "med": 0.25,
-      "up_pct": 55.2
+      "up_pct": 55.3
      },
      "r20": {
-      "n": 2418,
+      "n": 2419,
       "avg": 0.99,
       "med": 1.19,
       "up_pct": 63.6
