@@ -1,0 +1,70 @@
+{
+ "updated": "2026-12-18T01:12:39+09:00",
+ "note": "内部確認用。サイトには出さない。r20＝判定日の翌営業日始値→20営業日後終値（%）",
+ "total": 24871,
+ "sources": {
+  "ai": {
+   "count": 58,
+   "scored_r20": 36,
+   "r20_mean": -6.49,
+   "r20_up_rate": 5.6
+  },
+  "crash": {
+   "count": 4,
+   "scored_r20": 0,
+   "r20_mean": null,
+   "r20_up_rate": null
+  },
+  "karauri_new": {
+   "count": 1175,
+   "scored_r20": 1007,
+   "r20_mean": -4.27,
+   "r20_up_rate": 37.9
+  },
+  "movers": {
+   "count": 8816,
+   "scored_r20": 5707,
+   "r20_mean": -6.63,
+   "r20_up_rate": 32.8
+  },
+  "regime": {
+   "count": 11,
+   "scored_r20": 11,
+   "r20_mean": -0.32,
+   "r20_up_rate": 36.4
+  },
+  "score3": {
+   "count": 51,
+   "scored_r20": 30,
+   "r20_mean": -6.19,
+   "r20_up_rate": 6.7
+  },
+  "tenbagger": {
+   "count": 281,
+   "scored_r20": 224,
+   "r20_mean": -6.0,
+   "r20_up_rate": 29.9
+  },
+  "treasure_card": {
+   "count": 48,
+   "scored_r20": 27,
+   "r20_mean": -4.83,
+   "r20_up_rate": 18.5
+  },
+  "treasure_contra": {
+   "count": 4942,
+   "scored_r20": 2682,
+   "r20_mean": -10.39,
+   "r20_up_rate": 17.1
+  },
+  "treasure_quiet": {
+   "count": 9485,
+   "scored_r20": 4821,
+   "r20_mean": -3.11,
+   "r20_up_rate": 28.5
+  }
+ },
+ "excluded": {
+  "rule_change_2026-10-24": 1
+ }
+}

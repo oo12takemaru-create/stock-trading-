@@ -1,0 +1,78 @@
+name: EDINET 有報の10期（遡及・手動）
+
+# 有報の「主要な経営指標等の推移」を5期から10期へ（2021年ごろ提出の有報を1社1本足す）→ docs/yuho/y10.json・y10_summary.json
+#   edinet_yuho10.py。事前調査: kaburadar\_調査_有料級4機能_確認事項_2026-12-10.md §2
+#
+# ■ 起動は手動だけ（新しい定時実行は足さない）。毎晩の続きは edinet-eps.yml に5分だけ相乗りしている
+#   1回目: 書類一覧（2020年夏〜2022年春ごろ・約680日・1日1回の呼び出し・0.5秒あける）→ 約15〜25分。残りの時間で古い有報を読む
+#   2回目から: 古い有報を続きから（1本 約3秒・1.5秒あける）。約3,700本＋分割をまたぐ銘柄の単体の値 約660本
+#   → 60分で約1,100本。4〜5回で揃う見込み。進みは docs/yuho/y10_summary.json の backfill と、この実行の Summary
+#   途中で止まっても・失敗しても、読んだぶんは残り、次は続きから
+#
+# ■ 同じ API キーを使う edinet-eps.yml と同じ concurrency にして、同時には走らせない（毎朝 08:37 JST の前後は避けて起動する）
+on:
+  workflow_dispatch:
+    inputs:
+      max_minutes:
+        description: '書類一覧と有報の読み込みに使う分数'
+        required: false
+        default: '60'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edinet-eps
+  cancel-in-progress: false
+
+jobs:
+  yuho10:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する（heatmap.yml の注記参照）★
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Pull latest
+        run: git pull --rebase origin main
+
+      - name: Test
+        run: |
+          python -X utf8 tests/test_edinet_yuho.py
+          python -X utf8 tests/test_edinet_yuho10.py
+
+      - name: Ingest 有報の10期（続きから）
+        env:
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
+        run: |
+          M="${{ github.event.inputs.max_minutes }}"
+          python -X utf8 edinet_yuho10.py --lists --read --build --max-minutes "${M:-60}"
+
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          [ -d docs/yuho10 ] && git add -f docs/yuho10
+          [ -f docs/yuho/y10.json ] && git add -f docs/yuho/y10.json docs/yuho/y10_summary.json
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "📐 有報の業績・配当の10期を遡及（続き）"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && { echo "✓ push 成功（試行${i}回目）"; exit 0; }
+            echo "push 失敗。${i}回目のリトライ待ち"
+            sleep $((i * 10))
+          done
+          echo "::error::push に5回失敗しました"
+          exit 1

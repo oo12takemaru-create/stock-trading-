@@ -1,0 +1,73 @@
+{
+ "updated": "2026-12-12T21:12:36+09:00",
+ "report_date": "2026-12-08",
+ "source": "CFTC Commitments of Traders (legacy, futures only, non-commercial)",
+ "items": [
+  {
+   "key": "jpy",
+   "label": "日本円",
+   "date": "2026-12-08",
+   "long": 170962,
+   "short": 130405,
+   "net": 40557,
+   "net_prev": 90615,
+   "change": -50058,
+   "open_interest": 459519
+  },
+  {
+   "key": "sp500",
+   "label": "S&P500 (E-mini)",
+   "date": "2026-12-08",
+   "long": 286083,
+   "short": 354578,
+   "net": -68495,
+   "net_prev": -41410,
+   "change": -27085,
+   "open_interest": 2156509
+  },
+  {
+   "key": "nasdaq",
+   "label": "ナスダック100 (mini)",
+   "date": "2026-12-08",
+   "long": 72744,
+   "short": 44817,
+   "net": 27927,
+   "net_prev": 15761,
+   "change": 12166,
+   "open_interest": 293296
+  },
+  {
+   "key": "nikkei",
+   "label": "日経平均先物(円建て)",
+   "date": "2026-12-08",
+   "long": 5383,
+   "short": 6010,
+   "net": -627,
+   "net_prev": 214,
+   "change": -841,
+   "open_interest": 32418
+  },
+  {
+   "key": "gold",
+   "label": "金",
+   "date": "2026-12-08",
+   "long": 210058,
+   "short": 49798,
+   "net": 160260,
+   "net_prev": 151238,
+   "change": 9022,
+   "open_interest": 352525
+  },
+  {
+   "key": "wti",
+   "label": "WTI原油",
+   "date": "2026-12-08",
+   "long": 59262,
+   "short": 84165,
+   "net": -24903,
+   "net_prev": -12838,
+   "change": -12065,
+   "open_interest": 720091
+  }
+ ]
+}
