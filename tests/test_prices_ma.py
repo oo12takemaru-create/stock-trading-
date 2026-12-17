@@ -42,13 +42,32 @@ class TestMetricsMa(unittest.TestCase):
         self.assertIsNone(m["r60"])
         self.assertEqual(m["b20"], 0)
 
-    def test_g200_out_of_range_is_null(self):
-        # ゆっくり3倍以上に上がる（1日の飛びは無い）→ g200 が +90% の外
+    def test_big_rise_is_kept(self):
+        # ゆっくり大きく上がる急騰株（1日の飛びは無い）→ g200 が +100%超でも本物の値として残す
         closes = [100.0 * (1.01 ** i) for i in range(220)]
+        m, why = M.metrics_ma(bars(closes))
+        self.assertIsNone(why)
+        self.assertGreater(m["g200"], 90)
+        self.assertIsNotNone(m["g50"])
+
+    def test_g200_below_minus90_is_null(self):
+        # ゆっくり大きく下がる（1日の飛びは無い）→ g200 が −90% 未満は null
+        closes = [10000.0 * (0.975 ** i) for i in range(220)]
         m, why = M.metrics_ma(bars(closes))
         self.assertIsNone(m["g200"])
         self.assertEqual(why, "g200")
-        self.assertIsNotNone(m["g50"])
+
+    def test_over_2000_is_null(self):
+        # +2000% 超は壊れ値として null（上限の定数を小さくして確かめる）
+        closes = [100.0 * (1.01 ** i) for i in range(220)]
+        orig = M.MA_GAP_HI
+        M.MA_GAP_HI = 20.0
+        try:
+            m, why = M.metrics_ma(bars(closes))
+        finally:
+            M.MA_GAP_HI = orig
+        self.assertIsNone(m["g200"])
+        self.assertIsNone(m["g50"])
 
     def test_jump_in_series_drops_long_values(self):
         # 分割の取り込み漏れのような 1/3 の崖 → g50・g200・r60 を出さない
