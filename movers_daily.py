@@ -5,6 +5,8 @@
 
 ■ 出力
   docs/prices.json                 全銘柄の終値・騰落・52週・25日線・出来高倍率・売買代金
+  docs/prices_ma.json              全銘柄の50日線・200日線からの離れ・60日騰落・20日高値・平均出来高・業種内の位置
+                                   （2026-12-17。sh5＝直近5営業日のストップ高は同じジョブの stophigh.py が後から書き足す）
   docs/movers.json                 当日 ±5% 以上（売買代金1億円未満は除外）
   docs/movers_hist/YYYY-MM-DD.json 同じものを日付別に。**消さない**（銘柄ページの「大きく動いた日」用）
   docs/movers_hist/index.json      日付の一覧（静的サイトはディレクトリを列挙できないため）
@@ -254,6 +256,105 @@ def metrics(sub):
 
 
 # ─────────────────────────────────────────────
+#  移動平均線まわり（2026-12-17・docs/prices_ma.json）
+#  銘柄ページの「注文の前の点検表」と「見つける」用。prices.json の既存キーは変えない。
+#  prices.json に足すと +30% を超えるので別ファイルにした（大きさは PR に記録）。
+# ─────────────────────────────────────────────
+PRICES_MA = DOCS / "prices_ma.json"
+MA_GAP_LO = -90.0      # g50・g200 がこれより下は Yahoo の分割の取り込み漏れ等とみなして出さない
+MA_GAP_HI = 2000.0     # 上側は急騰株の本物の値を消さないよう、明らかな壊れ値（+2000%超）だけ落とす（2026-12-17 統括の判断）
+RK_MIN = 10            # rk25: 同じ業種（東証33業種）の新しい値がこれ未満なら出さない
+
+
+def metrics_ma(sub):
+    """1銘柄の日足 → 移動平均線まわりの値（キーの定義は PR と prices_ma.json の def に書く）。
+    値の検査に通らないものは None。終値が 0 以下・数でないときは空（全部 None 扱い）"""
+    import px_sanity as S
+    close = sub["Close"].astype(float)
+    vol = sub["Volume"].astype(float).fillna(0)
+    high = sub["High"].astype(float) if "High" in sub else close
+    p = float(close.iloc[-1])
+    if not (p > 0):
+        return {}, "nonpos"
+    # 終値の並びの検査（px_sanity と同じ規則: 0以下・1日2.5倍の飛び・桁違い）。
+    # 引っかかった銘柄は長い期間の値（g50・g200・r60）を出さない（分割の取り込み漏れで 200日線が壊れるため）
+    pts = [(ts.date(), float(c)) for ts, c in close.iloc[-250:].items()]
+    bad = bool(S.problems(pts))
+
+    def gap(n):
+        if len(close) < n:
+            return None
+        m = float(close.iloc[-n:].mean())
+        return (p / m - 1) * 100 if m > 0 else None
+
+    g50 = None if bad else gap(50)
+    g200 = None if bad else gap(200)
+    why = "sanity" if bad else None
+    if g50 is not None and not (MA_GAP_LO <= g50 <= MA_GAP_HI):
+        g50, why = None, "g50"
+    if g200 is not None and not (MA_GAP_LO <= g200 <= MA_GAP_HI):
+        g200, why = None, "g200"
+    r60 = None
+    if not bad and len(close) > 60:
+        b = float(close.iloc[-61])
+        r60 = (p / b - 1) * 100 if b > 0 else None
+    # 直近20営業日の高値は「今日を含まない」（今日の終値が抜いたかを見るため。hi52 は今日を含む）
+    hi20 = b20 = None
+    if len(high) >= 21:
+        h20 = float(high.iloc[-21:-1].max())
+        if h20 > 0:
+            hi20 = (p / h20 - 1) * 100
+            b20 = 1 if p > h20 else 0
+    # 20営業日の平均出来高（株数）。vr の分母と同じ（今日を含まない直近20本・出来高0の日を除く・5本以上）
+    v20 = vol.iloc[-21:-1]
+    v20 = v20[v20 > 0]
+    av20 = float(v20.mean()) if len(v20) >= 5 else None
+    return {
+        "g50": rd(g50, 1), "g200": rd(g200, 1), "r60": rd(r60, 1),
+        "hi20": rd(hi20, 1), "b20": b20, "av20": None if av20 is None else int(round(av20)),
+    }, why
+
+
+def add_rank25(ma, items, meta):
+    """rk25: 同じ東証33業種の中での g25 の位置（下から何%・0〜100の整数）。
+    新しい値（stale でない）で g25 がある銘柄だけで比べる。業種が空・10銘柄未満の業種は None"""
+    by_sec = defaultdict(list)
+    for c, it in items.items():
+        if it.get("stale") or it.get("g25") is None or c not in ma:
+            continue
+        s = (meta.get(c) or {}).get("s") or ""
+        if s and s != "-":
+            by_sec[s].append((it["g25"], c))
+    for s, rows in by_sec.items():
+        if len(rows) < RK_MIN:
+            continue
+        vals = sorted(v for v, _ in rows)
+        n = len(vals)
+        import bisect
+        for v, c in rows:
+            lo = bisect.bisect_left(vals, v)
+            hi = bisect.bisect_right(vals, v)
+            # 同じ値は真ん中の順位。いちばん下=0・いちばん上=100
+            ma[c]["rk25"] = int(round(((lo + hi - 1) / 2) / (n - 1) * 100))
+    for c in ma:
+        ma[c].setdefault("rk25", None)
+
+
+MA_DEF = {
+    "g50": "終値の50日移動平均線からの離れ（%）。今日を含む直近50営業日の終値の単純平均。日数が足りない・−90%未満・+2000%超は null",
+    "g200": "終値の200日移動平均線からの離れ（%）。今日を含む直近200営業日。日数が足りない・−90%未満・+2000%超は null",
+    "r60": "60営業日前の終値からの騰落（%）。20営業日は prices.json の c20",
+    "hi20": "今日を含まない直近20営業日の高値（日中の高値）からの離れ（%）。プラスなら今日の終値がその高値を抜いた",
+    "b20": "今日の終値が、今日を含まない直近20営業日の高値を抜いたら 1、抜いていなければ 0",
+    "av20": "今日を含まない直近20営業日の平均出来高（株数・出来高0の日を除く・5日以上）。prices.json の vr の分母と同じ",
+    "rk25": "同じ東証33業種の中での g25（25日線からの離れ）の位置。下から何%（0〜100）。10銘柄未満の業種は null",
+    "sh5": "直近5営業日（今日を含む）のストップ高。2=終値ストップ高あり・1=一時ストップ高だけ。無い銘柄はキーなし（stophigh.py が書く。sh5_asof が無ければ未判定）",
+    "stale": "その日に取れず前回の値を残した銘柄",
+    "null": "値の検査（終値の並びの飛び・g50・g200 が −90%未満か +2000%超）に通らなかった・日数が足りない",
+}
+
+
+# ─────────────────────────────────────────────
 #  3. facts の材料
 # ─────────────────────────────────────────────
 def load_tdnet():
@@ -470,15 +571,32 @@ def main():
         sys.exit(0)
 
     old = (load_json(PRICES, {}) or {}).get("items") or {}
+    old_ma = (load_json(PRICES_MA, {}) or {}).get("items") or {}
     items, stale, missing = {}, 0, 0
+    ma, ma_null = {}, Counter()
     for u in uni:
         sub = data.get(u["t"])
         if sub is not None and sub.index[-1].date() == trade_date:
             try:
                 items[u["c"]] = metrics(sub)
-                continue
             except Exception as e:
                 log(f"  {u['c']} 計算失敗: {e}")
+            else:
+                # 移動平均線まわり（失敗しても prices.json は止めない）
+                try:
+                    m_, why = metrics_ma(sub)
+                    ma[u["c"]] = m_
+                    if why:
+                        ma_null[why] += 1
+                except Exception as e:
+                    ma_null["error"] += 1
+                    log(f"  {u['c']} 移動平均の計算失敗: {e}")
+                continue
+        if u["c"] in old_ma:
+            o = dict(old_ma[u["c"]])
+            o["stale"] = True
+            o.pop("sh5", None)
+            ma[u["c"]] = o
         if u["c"] in old:
             o = dict(old[u["c"]])
             o["stale"] = True
@@ -497,6 +615,16 @@ def main():
     write_json(PRICES, {"updated": now, "trade_date": d_today, "count": len(items),
                         "fresh": fresh, "stale": stale, "missing": missing,
                         "items": items})
+
+    # ── 移動平均線まわり（docs/prices_ma.json）。失敗しても prices / movers は止めない ──
+    try:
+        add_rank25(ma, items, {u["c"]: u for u in uni})
+        write_json(PRICES_MA, {"updated": now, "trade_date": d_today, "count": len(ma),
+                               "src": "prices.json と同じ日足（yfinance・分割調整済みの Close）",
+                               "null": dict(ma_null), "def": MA_DEF, "items": ma})
+        log(f"prices_ma: {len(ma)}件（値の検査で外した {dict(ma_null)}）")
+    except Exception as e:
+        log(f"::warning::prices_ma.json を書けなかった（prices / movers は公開する）: {e}")
 
     # ── movers ──
     meta = {u["c"]: u for u in uni}

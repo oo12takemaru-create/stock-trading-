@@ -274,6 +274,7 @@ CHECKS = [
     #   前々日までしか無く trade_date が古いままだった（10/7 深夜の回）。鮮度（updated）では
     #   捕まらないので、着火判定と同じくヒートマップの取引日と突き合わせる
     ("docs/prices.json",       "全銘柄の値動き",         ck_crash_tradedate),
+    ("docs/prices_ma.json",    "全銘柄の移動平均線",     ck_crash_tradedate),   # 2026-12-17 追加
     ("docs/score3.json",       "3軸スコア",              ck_score3),
     ("docs/free_scanner.json", "無料スキャナー",         ck_stale_flag),
     ("docs/market_jiai.json",  "地合い",                 ck_stale_flag),

@@ -495,6 +495,30 @@ def pct(a, b):
     return round((a / b - 1) * 100, 2) if b else None
 
 
+def add_sh5(ev, cal):
+    """docs/prices_ma.json（movers_daily.py が同じジョブで先に書く）に sh5 を書き足す（2026-12-17）。
+    sh5 = 直近5営業日（今日を含む）に 2=終値ストップ高あり / 1=一時ストップ高だけ。無い銘柄はキーを書かない。
+    prices_ma.json の trade_date が判定の最終日と同じときだけ書く（日がずれた回は書かない）"""
+    p = DOCS / "prices_ma.json"
+    ma = load_json(p, {}) or {}
+    items = ma.get("items")
+    if not items or ma.get("trade_date") != cal[-1]:
+        log(f"prices_ma.json の日付 {ma.get('trade_date')} が {cal[-1]} でないので sh5 は書かない")
+        return
+    days5 = set(cal[-5:])
+    sh5 = {}
+    for (d, code), e in ev.items():
+        if d in days5 and e.get("k") in ("close_high", "touch_high"):
+            sh5[code] = max(sh5.get(code, 0), 2 if e["k"] == "close_high" else 1)
+    for code, it in items.items():
+        it.pop("sh5", None)
+        if code in sh5:
+            it["sh5"] = sh5[code]
+    ma["sh5_asof"] = cal[-1]
+    write_json(p, ma)
+    log(f"prices_ma.json: sh5 {len(sh5)}銘柄（{days5 and min(days5)}〜{cal[-1]}）")
+
+
 def main():
     backfill = "--backfill" in sys.argv
     t0 = time.time()
@@ -754,6 +778,10 @@ def main():
     # 過去分を作ったとき（--backfill）の「判定しない」の件数は残す。skipped はその回の分だけ
     out["skipped_backfill"] = dict(skipped) if backfill else prev.get("skipped_backfill")
     write_json(OUT, out)
+    try:
+        add_sh5(ev, cal)
+    except Exception as e:      # 書けなくても stophigh.json は止めない
+        log(f"::warning::prices_ma.json に sh5 を書けなかった: {e}")
     c = Counter(e["k"] for (d, _), e in ev.items() if d == latest)
     log(f"stophigh.json: {latest} 終値ストップ高 {c['close_high']}・一時 {c['touch_high']}"
         f"／終値ストップ安 {c['close_low']}・一時 {c['touch_low']}（累計 {len(ev)}件・{time.time() - t0:.0f}秒）")
