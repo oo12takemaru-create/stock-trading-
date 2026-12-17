@@ -100,5 +100,55 @@ class TestRank25(unittest.TestCase):
         self.assertIsNone(ma["0100"]["rk25"])
 
 
+class TestShares(unittest.TestCase):
+    """発行済株式数 sh（2026-12-18）。古い株数（分割の前）を出さない"""
+
+    YUHO = {"1111": {"sub": "2026-06-20", "fy": [{"ni": 1_000_000_000, "eps": 100.0,      # 1,000万株
+                                                   "na": 20_000_000_000, "bps": 2000.0}]}}
+
+    def test_match_yuho(self):
+        refs = M.shares_refs("1111", self.YUHO, {}, {}, "2026-12-17")
+        self.assertEqual(M.check_shares(9_800_000.0, refs), (9_800_000, None))
+
+    def test_split_after_yuho_makes_csv_stale(self):
+        # 有報の後に 1:3 の分割。分割前の株数（csv）は外す
+        splits = {"1111": [("2026-09-29", 3.0)]}
+        refs = M.shares_refs("1111", self.YUHO, splits, {}, "2026-12-17")
+        self.assertEqual(M.check_shares(10_000_000.0, refs), (None, "開示と食い違い"))
+        self.assertEqual(M.check_shares(30_000_000.0, refs), (30_000_000, None))
+
+    def test_split_not_yet_effective(self):
+        splits = {"1111": [("2027-01-01", 2.0)]}               # まだ権利落ちしていない
+        refs = M.shares_refs("1111", self.YUHO, splits, {}, "2026-12-17")
+        self.assertEqual(M.check_shares(10_000_000.0, refs)[0], 10_000_000)
+
+    def test_karauri_rescues_new_issue(self):
+        # 有報の後に大きな増資（有報とは合わない）が、空売りの報告の分母とは合う
+        refs = M.shares_refs("1111", self.YUHO, {}, {"1111": 41_000_000.0}, "2026-12-17")
+        self.assertEqual(M.check_shares(40_000_000.0, refs), (40_000_000, None))
+
+    def test_no_reference_is_null(self):
+        self.assertEqual(M.check_shares(5_000_000.0, M.shares_refs("2222", {}, {}, {}, "2026-12-17")),
+                         (None, "照らす相手なし"))
+        self.assertEqual(M.check_shares(float("nan"), [1.0]), (None, "csvに無い"))
+
+    def test_load_from_files(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / "docs" / "yuho").mkdir(parents=True)
+            (root / "tenbagger_shares.csv").write_text(
+                "ticker,shares\n1111.T,10000000\n3333.T,5000000\n4444.T,nan\n", encoding="utf-8")
+            (root / "docs" / "yuho" / "latest.json").write_text(json.dumps({"codes": self.YUHO}), encoding="utf-8")
+            (root / "docs" / "splits.json").write_text(json.dumps({"by_code": {}}), encoding="utf-8")
+            (root / "docs" / "karauri_state.json").write_text(json.dumps({"positions": {
+                "3333||A": {"c": "3333", "sh": 26000, "r": 0.0052},           # 500万株
+                "3333||B": {"c": "3333", "sh": 100, "r": 0.0}}}), encoding="utf-8")
+            sh, why = M.load_shares_checked(["1111", "3333", "4444", "5555"], "2026-12-17", root=root)
+        self.assertEqual(sh, {"1111": 10_000_000, "3333": 5_000_000, "4444": None, "5555": None})
+        self.assertEqual(dict(why), {"csvに無い": 2})
+
+
 if __name__ == "__main__":
     unittest.main()

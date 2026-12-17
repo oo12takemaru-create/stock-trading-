@@ -340,6 +340,95 @@ def add_rank25(ma, items, meta):
         ma[c].setdefault("rk25", None)
 
 
+# ─────────────────────────────────────────────
+#  発行済株式数 sh（2026-12-18・docs/prices_ma.json）
+#  「AIに聞く」で大口の空売り残高が平均出来高の何日分かを出すための材料。
+#  出どころ: tenbagger_shares.csv（yfinance の sharesOutstanding＝発行済から自己株を除いた数）。
+#    2026-08-03 に全銘柄ぶんを一度取り、その後は新しく上場した銘柄だけ追記（tenbagger_universe_refresh.py）。
+#    **取り直していないので、それより後の株式分割・増資・自社株買いは入っていない**。
+#  そこで会社の開示から出した2つの値と照らし、どちらとも 30% より離れていたら null にする:
+#    ① 有報（docs/yuho/latest.json）の 親会社株主に帰属する当期純利益 ÷ 1株当たり当期純利益（＝期中平均の発行済−自己株）
+#       または 純資産 ÷ 1株当たり純資産。有報の提出日より後の分割は docs/splits.json の比率を掛ける（cost_dist.py と同じ）
+#    ② 大口の空売りの報告（docs/karauri_state.json）の 残高株数 ÷ 割合（＝JPX が割合の分母にした発行済株式総数）
+#  照らす相手がどちらも無い銘柄も null（確かめていない値は出さない）。
+# ─────────────────────────────────────────────
+SHARES_CSV = ROOT / "tenbagger_shares.csv"
+SH_TOL = 0.30          # 照らした値とこれより離れていたら null（分割は 1:2 以上なので必ず外れる）
+
+
+def shares_refs(code, yuho, splits, karauri_imp, asof):
+    """照らす相手の株数の並び（有報から最大2つ・空売りの報告から1つ）"""
+    import math
+    refs = []
+    y = yuho.get(code) or {}
+    fy = (y.get("fy") or [{}])[-1]
+    try:
+        if fy.get("eps") and abs(fy["eps"]) >= 0.01 and fy.get("ni") and fy["ni"] / fy["eps"] > 0:
+            refs.append(fy["ni"] / fy["eps"])
+        if fy.get("bps") and fy["bps"] > 0 and fy.get("na") and fy["na"] > 0:
+            refs.append(fy["na"] / fy["bps"])
+    except (TypeError, ZeroDivisionError):
+        pass
+    if refs:
+        sub = y.get("sub") or "0000"
+        mul = math.prod(r for ex, r in splits.get(code, []) if sub < ex <= asof)
+        refs = [x * mul for x in refs]
+    if karauri_imp.get(code):
+        refs.append(karauri_imp[code])
+    return refs
+
+
+def check_shares(v, refs, tol=SH_TOL):
+    """(sh か None, 外した理由か None)。refs のどれか1つと tol 以内なら採る"""
+    if not v or v != v or v <= 0:
+        return None, "csvに無い"
+    if not refs:
+        return None, "照らす相手なし"
+    if any(abs(v / r - 1) <= tol for r in refs if r and r > 0):
+        return int(round(v)), None
+    return None, "開示と食い違い"
+
+
+def load_shares_checked(codes, asof, root=ROOT):
+    """{code: sh か None} と外した理由の件数"""
+    import statistics
+    csv_sh = {}
+    try:
+        with open(root / "tenbagger_shares.csv", encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                try:
+                    csv_sh[(r.get("ticker") or "").replace(".T", "")] = float(r.get("shares") or "nan")
+                except ValueError:
+                    continue
+    except OSError:
+        pass
+    yuho = (load_json(root / "docs" / "yuho" / "latest.json", {}) or {}).get("codes") or {}
+    splits = defaultdict(list)
+    for c, lst in ((load_json(root / "docs" / "splits.json", {}) or {}).get("by_code") or {}).items():
+        for s in lst or []:
+            try:
+                r = float(s.get("ratio") or 0)
+            except (TypeError, ValueError):
+                continue
+            if s.get("ex") and r > 0:
+                splits[c].append((s["ex"], r))
+    imp = defaultdict(list)
+    for p in ((load_json(root / "docs" / "karauri_state.json", {}) or {}).get("positions") or {}).values():
+        try:
+            if p.get("c") and p.get("sh") and (p.get("r") or 0) >= 0.005:   # 0.5%未満（解消）は割合が粗いので使わない
+                imp[p["c"]].append(p["sh"] / p["r"])
+        except (TypeError, ZeroDivisionError):
+            continue
+    karauri_imp = {c: statistics.median(v) for c, v in imp.items()}
+    out, why = {}, Counter()
+    for c in codes:
+        sh, w = check_shares(csv_sh.get(c), shares_refs(c, yuho, splits, karauri_imp, asof))
+        out[c] = sh
+        if w:
+            why[w] += 1
+    return out, why
+
+
 MA_DEF = {
     "g50": "終値の50日移動平均線からの離れ（%）。今日を含む直近50営業日の終値の単純平均。日数が足りない・−90%未満・+2000%超は null",
     "g200": "終値の200日移動平均線からの離れ（%）。今日を含む直近200営業日。日数が足りない・−90%未満・+2000%超は null",
@@ -349,6 +438,10 @@ MA_DEF = {
     "av20": "今日を含まない直近20営業日の平均出来高（株数・出来高0の日を除く・5日以上）。prices.json の vr の分母と同じ",
     "rk25": "同じ東証33業種の中での g25（25日線からの離れ）の位置。下から何%（0〜100）。10銘柄未満の業種は null",
     "sh5": "直近5営業日（今日を含む）のストップ高。2=終値ストップ高あり・1=一時ストップ高だけ。無い銘柄はキーなし（stophigh.py が書く。sh5_asof が無ければ未判定）",
+    "sh": "発行済株式数（株）。自己株式を含まない（発行済株式総数−自己株式）。出どころは yfinance の sharesOutstanding を"
+          "2026-08-03（以後に上場した銘柄はユニバースに入った週）に取った tenbagger_shares.csv で、取得後の分割・増資・自社株買いは"
+          "入っていない。有報の 純利益÷EPS・純資産÷BPS（有報より後の分割は splits.json で調整）か、大口空売りの報告の"
+          "残高株数÷割合のどれとも30%より離れていたら null。照らす相手が無い銘柄も null（理由の件数は sh_null）",
     "stale": "その日に取れず前回の値を残した銘柄",
     "null": "値の検査（終値の並びの飛び・g50・g200 が −90%未満か +2000%超）に通らなかった・日数が足りない",
 }
@@ -619,9 +712,19 @@ def main():
     # ── 移動平均線まわり（docs/prices_ma.json）。失敗しても prices / movers は止めない ──
     try:
         add_rank25(ma, items, {u["c"]: u for u in uni})
+        # 発行済株式数 sh（2026-12-18）。読めなくても他のキーは書く
+        sh_null = {}
+        try:
+            shm, sh_why = load_shares_checked(list(ma), d_today)
+            for c in ma:
+                ma[c]["sh"] = shm.get(c)
+            sh_null = dict(sh_why)
+            log(f"prices_ma sh: {sum(v is not None for v in shm.values())}件（null の理由 {sh_null}）")
+        except Exception as e:
+            log(f"::warning::発行済株式数 sh を付けられなかった（他のキーは書く）: {e}")
         write_json(PRICES_MA, {"updated": now, "trade_date": d_today, "count": len(ma),
                                "src": "prices.json と同じ日足（yfinance・分割調整済みの Close）",
-                               "null": dict(ma_null), "def": MA_DEF, "items": ma})
+                               "null": dict(ma_null), "sh_null": sh_null, "def": MA_DEF, "items": ma})
         log(f"prices_ma: {len(ma)}件（値の検査で外した {dict(ma_null)}）")
     except Exception as e:
         log(f"::warning::prices_ma.json を書けなかった（prices / movers は公開する）: {e}")
