@@ -1,6 +1,6 @@
 name: Movers Daily (kaburadar.jp)
 
-# 東証全銘柄の日足 → docs/prices.json（全銘柄の値動き）
+# 東証全銘柄の日足 → docs/prices.json（全銘柄の値動き）・docs/prices_ma.json（50日線・200日線ほか。2026-12-17）
 #                 → docs/movers.json / docs/movers_hist/（±5%動いた銘柄と「その日あったこと」）
 #                 → docs/stophigh.json / docs/stophigh_hist/（ストップ高・ストップ安と翌日の値動き・stophigh.py）
 # 企画書: kaburadar\企画書_100万PV_銘柄エンジン3本_2026-10-03.md §2エンジン③・§4
@@ -135,7 +135,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f docs/prices.json docs/movers.json docs/movers_hist docs/stophigh.json docs/stophigh_kakudai.json docs/stophigh_hist docs/heatmap_days docs/heatmap_sector.json docs/x/heatmap_*.png
+          git add -f docs/prices.json docs/prices_ma.json docs/movers.json docs/movers_hist docs/stophigh.json docs/stophigh_kakudai.json docs/stophigh_hist docs/heatmap_days docs/heatmap_sector.json docs/x/heatmap_*.png
           git add -f docs/kaiji_after 2>/dev/null || true   # 日付つき一覧の材料（2026-11-11・無い回は飛ばす）
           git add -f data/bars 2>/dev/null || true          # 全銘柄の当日の日足（2026-11-18・無い回は飛ばす）
           git add -f -A docs/px1y 2>/dev/null || true       # マイボードの1年の終値（2026-11-18・消した本体も拾う・無い回は飛ばす）
