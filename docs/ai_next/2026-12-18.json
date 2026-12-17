@@ -2,7 +2,7 @@
  "date": "2026-12-18",
  "made_at": "2026-12-18 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-17",
  "missing": [],
@@ -12,46 +12,59 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "銅",
-     "move": "銅 +5.1%",
-     "ratio": "ふだんの4.0倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "非鉄金属（市場平均より高く始まった朝が81回のうち61回）",
-      "医薬品（市場平均より安く始まった朝が81回のうち54回）"
-     ]
-    },
-    {
      "name": "S&P500",
      "move": "S&P500 +3.2%",
      "ratio": "ふだんの3.5倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "エヌビディアなどの大型ハイテクが引っ張り、米株が広く上げたと報じられている",
+     "url": "https://finance.yahoo.com/markets/live/stock-market-today-thursday-december-17-dow-sp-500-nasdaq-lutnick-hearing-micron-earnings-on-deck-091548221.html",
+     "urls": [
+      "https://finance.yahoo.com/markets/live/stock-market-today-thursday-december-17-dow-sp-500-nasdaq-lutnick-hearing-micron-earnings-on-deck-091548221.html"
+     ],
      "related": [
       "食料品（市場平均より安く始まった朝が83回のうち72回）",
       "水産・農林業（市場平均より安く始まった朝が83回のうち71回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 2
     },
     {
-     "name": "ナスダック",
-     "move": "ナスダック +4.1%",
-     "ratio": "ふだんの3.2倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "SOX",
+     "move": "SOX +8.7%",
+     "ratio": "ふだんの2.7倍",
+     "what": "オラクルとブロードコムの決算を受け、半導体株が持ち直したと報じられている",
+     "url": "https://www.oanda.jp/lab-education/market_news/report_us100_20261217/",
+     "urls": [
+      "https://www.oanda.jp/lab-education/market_news/report_us100_20261217/",
+      "https://www.benzinga.com/markets/equities/26/12/64234710/micron-technology-amd-coreweave-lennar-and-broadcom-why-these-5-stocks-are-on-investors-radar-today"
+     ],
      "related": [
-      "水産・農林業（市場平均より安く始まった朝が67回のうち62回）",
-      "食料品（市場平均より安く始まった朝が67回のうち60回）"
-     ]
+      "電気機器（市場平均より高く始まった朝が85回のうち76回）",
+      "水産・農林業（市場平均より安く始まった朝が85回のうち74回）"
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 6
+    },
+    {
+     "name": null,
+     "move": null,
+     "ratio": null,
+     "related": [],
+     "trace": "値段の跡は小さい（夜の動きの一覧に、はっきり結び付く大きな動きはありません）",
+     "what": "日銀の金融政策決定会合の結果が12月18日に発表される予定",
+     "urls": [
+      "https://www.boj.or.jp/announcements/calendar/"
+     ],
+     "url": "https://www.boj.or.jp/announcements/calendar/",
+     "kind": "today",
+     "kind_label": "今日の予定",
+     "ref": null
     }
    ],
-   "mode": "machine",
-   "more": "ほかにも、ふだんの2倍以上動いたものが7個ありました（倍率の大きい3つまで）。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 銅 +5.1%（4.0倍）・S&P500 +3.2%（3.5倍）・ナスダック +4.1%（3.2倍）・米ハイテクXLK +5.7%（3.0倍）・ダウ +2.2%（2.8倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
   },
   {
    "key": "open",
@@ -133,7 +146,9 @@
  "checks": {
   "dropped_answer": [],
   "dropped_lines": [],
-  "warn": []
+  "warn": [
+   "今日の予定: URL を1本落とした（開けない URL（404））"
+  ]
  },
  "news_hints": {
   "tried": true,
@@ -160,5 +175,8 @@
   "query": "(\"copper prices\" OR \"Wall Street stocks\" OR \"Nasdaq\") sourcelang:english",
   "note": ""
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-18 06:27",
+ "answer_searched": 7,
+ "answer_sha": "6ca32025cb4142d1"
 }
