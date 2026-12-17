@@ -1,33 +1,33 @@
 {
- "target_date": "2026-12-14",
- "generated_at": "2026-12-16T18:03:30+09:00",
+ "target_date": "2026-12-16",
+ "generated_at": "2026-12-17T18:03:34+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
-  {
-   "judge": "signal",
-   "code": "4478",
-   "name": "フリー",
-   "sector": "SaaS",
-   "kairi": -18.93
-  },
   {
    "judge": "watch",
    "code": "5019",
    "name": "出光興産",
    "sector": "石油",
-   "kairi": -9.61
+   "kairi": -11.7
   },
   {
    "judge": "watch",
-   "code": "8035",
-   "name": "東京エレクトロン",
-   "sector": "半導体製造装置",
-   "kairi": -8.78
+   "code": "4478",
+   "name": "フリー",
+   "sector": "SaaS",
+   "kairi": -11.39
+  },
+  {
+   "judge": "watch",
+   "code": "8411",
+   "name": "みずほFG",
+   "sector": "銀行",
+   "kairi": -10.15
   }
  ],
- "asof": "2026-12-16",
+ "asof": "2026-12-17",
  "stale": false,
- "signals_today_date": "2026-12-16",
+ "signals_today_date": "2026-12-17",
  "is_halt": false,
  "signals_today_count": 0,
  "signals_today_by_strategy": {
