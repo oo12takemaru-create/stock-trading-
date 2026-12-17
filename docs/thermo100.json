@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-17T12:10:25+09:00",
+ "updated": "2026-12-17T18:20:27+09:00",
  "trade_date": "2026-12-17",
- "value": 22,
+ "value": 23,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 28.3,
- "overall_position": 18.8,
+ "position_in_band": 32.9,
+ "overall_position": 21.0,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 18,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 4
+   "diff": 5
   },
   "week": {
    "d": "2026-12-10",
    "value": 19,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 3
+   "diff": 4
   },
   "month": {
    "d": "2026-11-18",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 5
+   "diff": 6
   }
  },
  "year": {
@@ -53,8 +53,8 @@
    "label": "日経平均と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -4.93,
-   "pos": 7.8,
+   "raw": -4.54,
+   "pos": 8.9,
    "weight": 0.2
   },
   {
@@ -62,8 +62,8 @@
    "label": "日経平均と50日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -3.54,
-   "pos": 12.4,
+   "raw": -3.16,
+   "pos": 14.5,
    "weight": 0.2
   },
   {
@@ -71,8 +71,8 @@
    "label": "日経平均の22営業日前比",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": 1.13,
-   "pos": 48.8,
+   "raw": 1.54,
+   "pos": 52.3,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 23.77,
-   "pos": 17.8,
+   "raw": 22.35,
+   "pos": 22.0,
    "weight": 0.2
   }
  ],
@@ -231,7 +231,7 @@
      "episodes": 39,
      "r5": {
       "n": 306,
-      "avg": 0.5,
+      "avg": 0.51,
       "med": 0.78,
       "up_pct": 62.4
      },
@@ -248,15 +248,15 @@
      "episodes": 39,
      "r5": {
       "n": 305,
-      "avg": 0.53,
+      "avg": 0.54,
       "med": 0.81,
-      "up_pct": 65.2
+      "up_pct": 65.9
      },
      "r20": {
       "n": 294,
       "avg": 2.49,
       "med": 3.12,
-      "up_pct": 74.8
+      "up_pct": 75.2
      },
      "sankou": false
     }
@@ -289,13 +289,13 @@
       "n": 454,
       "avg": 0.15,
       "med": 0.09,
-      "up_pct": 52.2
+      "up_pct": 52.0
      },
      "r20": {
       "n": 454,
       "avg": 0.74,
       "med": 1.27,
-      "up_pct": 67.6
+      "up_pct": 68.1
      },
      "sankou": false
     }
@@ -354,7 +354,7 @@
      },
      "r20": {
       "n": 745,
-      "avg": 1.86,
+      "avg": 1.87,
       "med": 2.07,
       "up_pct": 67.5
      },
@@ -367,13 +367,13 @@
       "n": 758,
       "avg": 0.47,
       "med": 0.58,
-      "up_pct": 62.8
+      "up_pct": 62.5
      },
      "r20": {
       "n": 744,
       "avg": 1.59,
       "med": 1.88,
-      "up_pct": 67.9
+      "up_pct": 68.0
      },
      "sankou": false
     }
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.3
+      "up_pct": 53.5
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -445,13 +445,13 @@
       "n": 912,
       "avg": 0.03,
       "med": 0.03,
-      "up_pct": 50.5
+      "up_pct": 50.8
      },
      "r20": {
       "n": 912,
       "avg": 0.52,
       "med": 0.92,
-      "up_pct": 60.2
+      "up_pct": 60.4
      },
      "sankou": false
     }
@@ -472,7 +472,7 @@
      "r20": {
       "n": 2421,
       "avg": 1.03,
-      "med": 1.07,
+      "med": 1.08,
       "up_pct": 59.5
      },
      "sankou": false
@@ -484,13 +484,13 @@
       "n": 2434,
       "avg": 0.19,
       "med": 0.25,
-      "up_pct": 55.3
+      "up_pct": 55.4
      },
      "r20": {
       "n": 2419,
       "avg": 0.99,
       "med": 1.19,
-      "up_pct": 63.5
+      "up_pct": 63.6
      },
      "sankou": false
     }
@@ -606,7 +606,7 @@
      },
      "r20": {
       "n": 4307,
-      "avg": 0.07,
+      "avg": 0.08,
       "med": 0.27,
       "up_pct": 51.9
      },
@@ -739,7 +739,7 @@
       "episodes": 39,
       "r5": {
        "n": 39,
-       "avg": -0.04,
+       "avg": -0.02,
        "med": 0.47,
        "up_pct": 59.0
       },
@@ -796,7 +796,7 @@
       },
       "r20": {
        "n": 139,
-       "avg": 1.51,
+       "avg": 1.52,
        "med": 2.6,
        "up_pct": 66.9
       },
