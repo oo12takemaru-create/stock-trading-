@@ -1,0 +1,2102 @@
+{
+ "v": 1,
+ "updated": "2026-12-18T00:02:09+09:00",
+ "what": "月次売上（既存店の前年比）の開示のあと、株価が同じ日の全銘柄の平均より上だったか（30社）",
+ "how": "起点＝開示日の翌営業日の始値、終点＝5・20・60・120営業日後の終値。差＝銘柄の騰落−同じ起点・終点の全銘柄の平均（等ウエイト・ETF の帯を外した普通株・1日2.5倍超の飛びがある銘柄は外す）。1回あたりの平均と中央値。でたらめ＝同じ起点の日に全銘柄のうち平均を上回った銘柄の割合（出来事の日ごとに出して平均）。重ならない＝同じ会社で h 営業日以内に続いた出来事を外した回数。重ならない回数30未満は「まだ判断できない」。etf＝TOPIX の代わりの ETF 1306 との差。",
+ "fixed_before": "定義は数える前に文書（_検証_月次売上と株価_2026-12-17.md の0章）に書いて固定した。結果を見て線は動かしていない",
+ "period": [
+  "2023-10-03",
+  "2026-12-16"
+ ],
+ "events_total": 1143,
+ "companies": 30,
+ "price_source": "yfinance の日足（実行日時点の分割調整済み・配当は未調整）。上場廃止の会社は入らない",
+ "limits": "30社は今も上場している会社から選んだ（生き残りの偏り）。月次は会社ごとに既存店の定義が違う。期間は約3年で、相場の局面が限られる",
+ "kinds": {
+  "all": {
+   "what": "読めた月次の開示すべて（比べる土台）",
+   "by_h": {
+    "5": {
+     "all": {
+      "n": 1138,
+      "beat_pct": 46.3,
+      "rand_pct": 46.0,
+      "mean_ex": -0.12,
+      "median_ex": -0.24,
+      "companies": 30,
+      "beat_etf_pct": 46.6,
+      "rand_etf_pct": 46.7,
+      "mean_etf": -0.17,
+      "median_etf": -0.32,
+      "worst_etf": {
+       "code": "7554",
+       "month": "2024-11",
+       "start": "2024-12-09",
+       "etf": -22.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -22.5
+      }
+     },
+     "no_overlap": {
+      "n": 1138,
+      "beat_pct": 46.3,
+      "rand_pct": 46.0,
+      "mean_ex": -0.12,
+      "median_ex": -0.24,
+      "companies": 30,
+      "beat_etf_pct": 46.6,
+      "rand_etf_pct": 46.7,
+      "mean_etf": -0.17,
+      "median_etf": -0.32,
+      "worst_etf": {
+       "code": "7554",
+       "month": "2024-11",
+       "start": "2024-12-09",
+       "etf": -22.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -22.5
+      }
+     },
+     "verdict": "差は小さい（上回った 46.3% 対 でたらめ 46.0%・1138 回）",
+     "halves": {
+      "前半": {
+       "n": 564,
+       "beat_pct": 45.4,
+       "rand_pct": 46.2,
+       "mean_ex": -0.2,
+       "median_ex": -0.27,
+       "companies": 30,
+       "beat_etf_pct": 45.9,
+       "rand_etf_pct": 46.7,
+       "mean_etf": -0.22,
+       "median_etf": -0.46,
+       "worst_etf": {
+        "code": "7554",
+        "month": "2024-11",
+        "start": "2024-12-09",
+        "etf": -22.5
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 35.2
+       }
+      },
+      "後半": {
+       "n": 574,
+       "beat_pct": 47.2,
+       "rand_pct": 45.7,
+       "mean_ex": -0.04,
+       "median_ex": -0.19,
+       "companies": 30,
+       "beat_etf_pct": 47.2,
+       "rand_etf_pct": 46.7,
+       "mean_etf": -0.11,
+       "median_etf": -0.26,
+       "worst_etf": {
+        "code": "7134",
+        "month": "2026-01",
+        "start": "2026-02-06",
+        "etf": -15.9
+       },
+       "best_etf": {
+        "code": "3046",
+        "etf": 18.4
+       }
+      }
+     }
+    },
+    "20": {
+     "all": {
+      "n": 1113,
+      "beat_pct": 44.5,
+      "rand_pct": 44.5,
+      "mean_ex": -0.1,
+      "median_ex": -0.84,
+      "companies": 30,
+      "beat_etf_pct": 43.1,
+      "rand_etf_pct": 42.0,
+      "mean_etf": -0.62,
+      "median_etf": -1.18,
+      "worst_etf": {
+       "code": "3399",
+       "month": "2025-08",
+       "start": "2025-09-11",
+       "etf": -29.6
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 67.6
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -25.3
+      }
+     },
+     "no_overlap": {
+      "n": 853,
+      "beat_pct": 42.2,
+      "rand_pct": 44.1,
+      "mean_ex": -0.54,
+      "median_ex": -1.09,
+      "companies": 30,
+      "beat_etf_pct": 41.1,
+      "rand_etf_pct": 41.8,
+      "mean_etf": -1.03,
+      "median_etf": -1.45,
+      "worst_etf": {
+       "code": "3399",
+       "month": "2025-08",
+       "start": "2025-09-11",
+       "etf": -29.6
+      },
+      "best_etf": {
+       "code": "9278",
+       "etf": 44.7
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -25.3
+      }
+     },
+     "verdict": "差は小さい（上回った 42.2% 対 でたらめ 44.1%・853 回）",
+     "halves": {
+      "前半": {
+       "n": 432,
+       "beat_pct": 43.1,
+       "rand_pct": 44.6,
+       "mean_ex": -0.32,
+       "median_ex": -0.85,
+       "companies": 30,
+       "beat_etf_pct": 43.5,
+       "rand_etf_pct": 43.0,
+       "mean_etf": -0.62,
+       "median_etf": -1.09,
+       "worst_etf": {
+        "code": "3181",
+        "month": "2023-09",
+        "start": "2023-10-10",
+        "etf": -27.3
+       },
+       "best_etf": {
+        "code": "6571",
+        "etf": 32.0
+       }
+      },
+      "後半": {
+       "n": 421,
+       "beat_pct": 41.3,
+       "rand_pct": 43.5,
+       "mean_ex": -0.76,
+       "median_ex": -1.21,
+       "companies": 30,
+       "beat_etf_pct": 38.6,
+       "rand_etf_pct": 40.7,
+       "mean_etf": -1.46,
+       "median_etf": -1.82,
+       "worst_etf": {
+        "code": "3399",
+        "month": "2025-08",
+        "start": "2025-09-11",
+        "etf": -29.6
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 44.7
+       }
+      }
+     }
+    },
+    "60": {
+     "all": {
+      "n": 1053,
+      "beat_pct": 43.8,
+      "rand_pct": 42.1,
+      "mean_ex": 0.28,
+      "median_ex": -1.75,
+      "companies": 30,
+      "beat_etf_pct": 38.8,
+      "rand_etf_pct": 39.1,
+      "mean_etf": -1.29,
+      "median_etf": -3.06,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-09",
+       "start": "2025-10-06",
+       "etf": -44.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 115.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2026-05",
+       "ex": -42.0
+      }
+     },
+     "no_overlap": {
+      "n": 336,
+      "beat_pct": 44.0,
+      "rand_pct": 42.1,
+      "mean_ex": 0.03,
+      "median_ex": -1.4,
+      "companies": 30,
+      "beat_etf_pct": 39.3,
+      "rand_etf_pct": 39.0,
+      "mean_etf": -1.56,
+      "median_etf": -3.21,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-10",
+       "start": "2025-11-07",
+       "etf": -40.9
+      },
+      "best_etf": {
+       "code": "3547",
+       "etf": 78.9
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2026-05",
+       "ex": -42.0
+      }
+     },
+     "verdict": "差は小さい（上回った 44.0% 対 でたらめ 42.1%・336 回）",
+     "halves": {
+      "前半": {
+       "n": 173,
+       "beat_pct": 48.0,
+       "rand_pct": 43.1,
+       "mean_ex": 1.52,
+       "median_ex": -0.49,
+       "companies": 30,
+       "beat_etf_pct": 45.7,
+       "rand_etf_pct": 40.8,
+       "mean_etf": 0.28,
+       "median_etf": -1.13,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-12",
+        "start": "2024-01-09",
+        "etf": -35.9
+       },
+       "best_etf": {
+        "code": "7678",
+        "etf": 63.2
+       }
+      },
+      "後半": {
+       "n": 163,
+       "beat_pct": 39.9,
+       "rand_pct": 41.0,
+       "mean_ex": -1.55,
+       "median_ex": -3.75,
+       "companies": 30,
+       "beat_etf_pct": 32.5,
+       "rand_etf_pct": 37.2,
+       "mean_etf": -3.52,
+       "median_etf": -5.17,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-10",
+        "start": "2025-11-07",
+        "etf": -40.9
+       },
+       "best_etf": {
+        "code": "3547",
+        "etf": 78.9
+       }
+      }
+     }
+    },
+    "120": {
+     "all": {
+      "n": 964,
+      "beat_pct": 43.3,
+      "rand_pct": 40.0,
+      "mean_ex": -0.06,
+      "median_ex": -3.0,
+      "companies": 30,
+      "beat_etf_pct": 38.3,
+      "rand_etf_pct": 35.6,
+      "mean_etf": -3.3,
+      "median_etf": -5.53,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 101.2
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-05",
+       "ex": -47.4
+      }
+     },
+     "no_overlap": {
+      "n": 175,
+      "beat_pct": 44.6,
+      "rand_pct": 40.8,
+      "mean_ex": 0.05,
+      "median_ex": -2.92,
+      "companies": 30,
+      "beat_etf_pct": 40.0,
+      "rand_etf_pct": 36.2,
+      "mean_etf": -3.1,
+      "median_etf": -5.41,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-09",
+       "start": "2025-10-06",
+       "etf": -53.2
+      },
+      "best_etf": {
+       "code": "7678",
+       "etf": 71.7
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-09",
+       "ex": -45.8
+      }
+     },
+     "verdict": "差は小さい（上回った 44.6% 対 でたらめ 40.8%・175 回）",
+     "halves": {
+      "前半": {
+       "n": 87,
+       "beat_pct": 50.6,
+       "rand_pct": 43.2,
+       "mean_ex": 2.19,
+       "median_ex": 0.19,
+       "companies": 30,
+       "beat_etf_pct": 43.7,
+       "rand_etf_pct": 39.9,
+       "mean_etf": -0.4,
+       "median_etf": -3.02,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-09",
+        "start": "2023-10-04",
+        "etf": -45.1
+       },
+       "best_etf": {
+        "code": "7678",
+        "etf": 71.7
+       }
+      },
+      "後半": {
+       "n": 88,
+       "beat_pct": 38.6,
+       "rand_pct": 38.5,
+       "mean_ex": -2.07,
+       "median_ex": -5.2,
+       "companies": 30,
+       "beat_etf_pct": 36.4,
+       "rand_etf_pct": 32.6,
+       "mean_etf": -5.78,
+       "median_etf": -12.06,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-09",
+        "start": "2025-10-06",
+        "etf": -53.2
+       },
+       "best_etf": {
+        "code": "3547",
+        "etf": 63.9
+       }
+      }
+     }
+    }
+   }
+  },
+  "A": {
+   "what": "既存店前年比が3か月続けて100%超、かつ開示日までの63営業日の騰落が ETF 1306 より下（ギャップ）",
+   "by_h": {
+    "5": {
+     "all": {
+      "n": 473,
+      "beat_pct": 48.6,
+      "rand_pct": 45.9,
+      "mean_ex": 0.26,
+      "median_ex": -0.1,
+      "companies": 29,
+      "beat_etf_pct": 47.1,
+      "rand_etf_pct": 45.9,
+      "mean_etf": 0.14,
+      "median_etf": -0.18,
+      "worst_etf": {
+       "code": "7134",
+       "month": "2026-01",
+       "start": "2026-02-06",
+       "etf": -15.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "3181",
+       "month": "2025-09",
+       "ex": -15.0
+      }
+     },
+     "no_overlap": {
+      "n": 473,
+      "beat_pct": 48.6,
+      "rand_pct": 45.9,
+      "mean_ex": 0.26,
+      "median_ex": -0.1,
+      "companies": 29,
+      "beat_etf_pct": 47.1,
+      "rand_etf_pct": 45.9,
+      "mean_etf": 0.14,
+      "median_etf": -0.18,
+      "worst_etf": {
+       "code": "7134",
+       "month": "2026-01",
+       "start": "2026-02-06",
+       "etf": -15.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "3181",
+       "month": "2025-09",
+       "ex": -15.0
+      }
+     },
+     "verdict": "差は小さい（上回った 48.6% 対 でたらめ 45.9%・473 回）",
+     "halves": {
+      "前半": {
+       "n": 234,
+       "beat_pct": 44.4,
+       "rand_pct": 45.8,
+       "mean_ex": 0.11,
+       "median_ex": -0.25,
+       "companies": 29,
+       "beat_etf_pct": 47.9,
+       "rand_etf_pct": 49.3,
+       "mean_etf": 0.25,
+       "median_etf": -0.09,
+       "worst_etf": {
+        "code": "3093",
+        "month": "2024-09",
+        "start": "2024-10-09",
+        "etf": -12.1
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 35.2
+       }
+      },
+      "後半": {
+       "n": 239,
+       "beat_pct": 52.7,
+       "rand_pct": 45.9,
+       "mean_ex": 0.42,
+       "median_ex": 0.2,
+       "companies": 28,
+       "beat_etf_pct": 46.4,
+       "rand_etf_pct": 42.6,
+       "mean_etf": 0.03,
+       "median_etf": -0.33,
+       "worst_etf": {
+        "code": "7134",
+        "month": "2026-01",
+        "start": "2026-02-06",
+        "etf": -15.9
+       },
+       "best_etf": {
+        "code": "2674",
+        "etf": 15.8
+       }
+      }
+     }
+    },
+    "20": {
+     "all": {
+      "n": 468,
+      "beat_pct": 48.7,
+      "rand_pct": 44.6,
+      "mean_ex": 0.48,
+      "median_ex": -0.2,
+      "companies": 29,
+      "beat_etf_pct": 46.9,
+      "rand_etf_pct": 41.6,
+      "mean_etf": -0.12,
+      "median_etf": -0.42,
+      "worst_etf": {
+       "code": "6571",
+       "month": "2024-01",
+       "start": "2024-02-05",
+       "etf": -24.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 67.6
+      },
+      "worst": {
+       "code": "6571",
+       "month": "2024-01",
+       "ex": -21.1
+      }
+     },
+     "no_overlap": {
+      "n": 372,
+      "beat_pct": 48.7,
+      "rand_pct": 44.4,
+      "mean_ex": 0.64,
+      "median_ex": -0.35,
+      "companies": 29,
+      "beat_etf_pct": 47.2,
+      "rand_etf_pct": 42.0,
+      "mean_etf": 0.12,
+      "median_etf": -0.42,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-10",
+       "start": "2025-11-07",
+       "etf": -21.2
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 67.6
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-10",
+       "ex": -20.4
+      }
+     },
+     "verdict": "差は小さい（上回った 48.7% 対 でたらめ 44.4%・372 回）",
+     "halves": {
+      "前半": {
+       "n": 186,
+       "beat_pct": 49.5,
+       "rand_pct": 44.4,
+       "mean_ex": 1.05,
+       "median_ex": -0.34,
+       "companies": 29,
+       "beat_etf_pct": 51.6,
+       "rand_etf_pct": 44.0,
+       "mean_etf": 0.94,
+       "median_etf": 0.14,
+       "worst_etf": {
+        "code": "7611",
+        "month": "2024-01",
+        "start": "2024-02-06",
+        "etf": -19.6
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 67.6
+       }
+      },
+      "後半": {
+       "n": 186,
+       "beat_pct": 47.8,
+       "rand_pct": 44.4,
+       "mean_ex": 0.23,
+       "median_ex": -0.35,
+       "companies": 28,
+       "beat_etf_pct": 42.7,
+       "rand_etf_pct": 39.9,
+       "mean_etf": -0.7,
+       "median_etf": -1.18,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-10",
+        "start": "2025-11-07",
+        "etf": -21.2
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 44.7
+       }
+      }
+     }
+    },
+    "60": {
+     "all": {
+      "n": 451,
+      "beat_pct": 47.5,
+      "rand_pct": 41.9,
+      "mean_ex": 1.89,
+      "median_ex": -0.84,
+      "companies": 29,
+      "beat_etf_pct": 43.2,
+      "rand_etf_pct": 39.1,
+      "mean_etf": 0.26,
+      "median_etf": -1.94,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-09",
+       "start": "2025-10-06",
+       "etf": -44.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 115.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-09",
+       "ex": -39.5
+      }
+     },
+     "no_overlap": {
+      "n": 183,
+      "beat_pct": 45.9,
+      "rand_pct": 41.8,
+      "mean_ex": 2.62,
+      "median_ex": -1.07,
+      "companies": 29,
+      "beat_etf_pct": 43.7,
+      "rand_etf_pct": 38.7,
+      "mean_etf": 0.95,
+      "median_etf": -2.28,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-10",
+       "start": "2025-11-07",
+       "etf": -40.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 115.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-10",
+       "ex": -39.4
+      }
+     },
+     "verdict": "差は小さい（上回った 45.9% 対 でたらめ 41.8%・183 回）",
+     "halves": {
+      "前半": {
+       "n": 97,
+       "beat_pct": 49.5,
+       "rand_pct": 42.1,
+       "mean_ex": 3.31,
+       "median_ex": -0.0,
+       "companies": 29,
+       "beat_etf_pct": 46.4,
+       "rand_etf_pct": 40.8,
+       "mean_etf": 2.26,
+       "median_etf": -1.14,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-11",
+        "start": "2023-12-05",
+        "etf": -35.4
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 115.4
+       }
+      },
+      "後半": {
+       "n": 86,
+       "beat_pct": 41.9,
+       "rand_pct": 41.4,
+       "mean_ex": 1.84,
+       "median_ex": -2.14,
+       "companies": 28,
+       "beat_etf_pct": 40.7,
+       "rand_etf_pct": 36.4,
+       "mean_etf": -0.53,
+       "median_etf": -4.64,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-10",
+        "start": "2025-11-07",
+        "etf": -40.9
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 58.6
+       }
+      }
+     }
+    },
+    "120": {
+     "all": {
+      "n": 436,
+      "beat_pct": 49.1,
+      "rand_pct": 39.8,
+      "mean_ex": 2.99,
+      "median_ex": -0.34,
+      "companies": 29,
+      "beat_etf_pct": 45.0,
+      "rand_etf_pct": 36.0,
+      "mean_etf": -0.14,
+      "median_etf": -2.44,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 101.2
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-07",
+       "ex": -47.1
+      }
+     },
+     "no_overlap": {
+      "n": 112,
+      "beat_pct": 46.4,
+      "rand_pct": 40.0,
+      "mean_ex": 4.63,
+      "median_ex": -1.17,
+      "companies": 29,
+      "beat_etf_pct": 46.4,
+      "rand_etf_pct": 34.7,
+      "mean_etf": 0.62,
+      "median_etf": -2.14,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 101.2
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-07",
+       "ex": -47.1
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 46.4% 対 でたらめ 40.0%・112 回）",
+     "halves": {
+      "前半": {
+       "n": 58,
+       "beat_pct": 44.8,
+       "rand_pct": 40.8,
+       "mean_ex": 5.05,
+       "median_ex": -1.17,
+       "companies": 29,
+       "beat_etf_pct": 50.0,
+       "rand_etf_pct": 38.3,
+       "mean_etf": 2.87,
+       "median_etf": 0.3,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-11",
+        "start": "2023-12-05",
+        "etf": -47.3
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 101.2
+       }
+      },
+      "後半": {
+       "n": 54,
+       "beat_pct": 48.1,
+       "rand_pct": 39.1,
+       "mean_ex": 4.17,
+       "median_ex": -0.82,
+       "companies": 28,
+       "beat_etf_pct": 42.6,
+       "rand_etf_pct": 30.7,
+       "mean_etf": -1.78,
+       "median_etf": -5.14,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-07",
+        "start": "2025-08-06",
+        "etf": -59.9
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 74.7
+       }
+      }
+     }
+    }
+   }
+  },
+  "D": {
+   "what": "A のうち、3か月の既存店前年比の平均が105%以上",
+   "by_h": {
+    "5": {
+     "all": {
+      "n": 329,
+      "beat_pct": 50.8,
+      "rand_pct": 46.0,
+      "mean_ex": 0.49,
+      "median_ex": 0.06,
+      "companies": 28,
+      "beat_etf_pct": 49.5,
+      "rand_etf_pct": 45.7,
+      "mean_etf": 0.34,
+      "median_etf": -0.04,
+      "worst_etf": {
+       "code": "7134",
+       "month": "2026-01",
+       "start": "2026-02-06",
+       "etf": -15.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "7134",
+       "month": "2026-01",
+       "ex": -12.6
+      }
+     },
+     "no_overlap": {
+      "n": 329,
+      "beat_pct": 50.8,
+      "rand_pct": 46.0,
+      "mean_ex": 0.49,
+      "median_ex": 0.06,
+      "companies": 28,
+      "beat_etf_pct": 49.5,
+      "rand_etf_pct": 45.7,
+      "mean_etf": 0.34,
+      "median_etf": -0.04,
+      "worst_etf": {
+       "code": "7134",
+       "month": "2026-01",
+       "start": "2026-02-06",
+       "etf": -15.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "7134",
+       "month": "2026-01",
+       "ex": -12.6
+      }
+     },
+     "verdict": "差は小さい（上回った 50.8% 対 でたらめ 46.0%・329 回）",
+     "halves": {
+      "前半": {
+       "n": 163,
+       "beat_pct": 46.0,
+       "rand_pct": 46.1,
+       "mean_ex": 0.26,
+       "median_ex": -0.18,
+       "companies": 27,
+       "beat_etf_pct": 47.9,
+       "rand_etf_pct": 49.2,
+       "mean_etf": 0.37,
+       "median_etf": -0.09,
+       "worst_etf": {
+        "code": "3093",
+        "month": "2024-09",
+        "start": "2024-10-09",
+        "etf": -12.1
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 35.2
+       }
+      },
+      "後半": {
+       "n": 166,
+       "beat_pct": 55.4,
+       "rand_pct": 45.8,
+       "mean_ex": 0.71,
+       "median_ex": 0.43,
+       "companies": 24,
+       "beat_etf_pct": 51.2,
+       "rand_etf_pct": 42.3,
+       "mean_etf": 0.31,
+       "median_etf": 0.1,
+       "worst_etf": {
+        "code": "7134",
+        "month": "2026-01",
+        "start": "2026-02-06",
+        "etf": -15.9
+       },
+       "best_etf": {
+        "code": "2674",
+        "etf": 15.8
+       }
+      }
+     }
+    },
+    "20": {
+     "all": {
+      "n": 328,
+      "beat_pct": 48.2,
+      "rand_pct": 44.5,
+      "mean_ex": 0.66,
+      "median_ex": -0.35,
+      "companies": 28,
+      "beat_etf_pct": 46.3,
+      "rand_etf_pct": 41.1,
+      "mean_etf": -0.0,
+      "median_etf": -0.72,
+      "worst_etf": {
+       "code": "6571",
+       "month": "2024-01",
+       "start": "2024-02-05",
+       "etf": -24.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 67.6
+      },
+      "worst": {
+       "code": "6571",
+       "month": "2024-01",
+       "ex": -21.1
+      }
+     },
+     "no_overlap": {
+      "n": 265,
+      "beat_pct": 48.3,
+      "rand_pct": 44.3,
+      "mean_ex": 0.83,
+      "median_ex": -0.42,
+      "companies": 28,
+      "beat_etf_pct": 47.2,
+      "rand_etf_pct": 41.3,
+      "mean_etf": 0.25,
+      "median_etf": -0.6,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-10",
+       "start": "2025-11-07",
+       "etf": -21.2
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 67.6
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-10",
+       "ex": -20.4
+      }
+     },
+     "verdict": "差は小さい（上回った 48.3% 対 でたらめ 44.3%・265 回）",
+     "halves": {
+      "前半": {
+       "n": 137,
+       "beat_pct": 48.9,
+       "rand_pct": 44.7,
+       "mean_ex": 0.97,
+       "median_ex": -0.42,
+       "companies": 27,
+       "beat_etf_pct": 50.4,
+       "rand_etf_pct": 43.4,
+       "mean_etf": 0.74,
+       "median_etf": 0.02,
+       "worst_etf": {
+        "code": "7611",
+        "month": "2024-01",
+        "start": "2024-02-06",
+        "etf": -19.6
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 67.6
+       }
+      },
+      "後半": {
+       "n": 128,
+       "beat_pct": 47.7,
+       "rand_pct": 43.9,
+       "mean_ex": 0.68,
+       "median_ex": -0.44,
+       "companies": 24,
+       "beat_etf_pct": 43.8,
+       "rand_etf_pct": 39.0,
+       "mean_etf": -0.28,
+       "median_etf": -1.14,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-10",
+        "start": "2025-11-07",
+        "etf": -21.2
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 44.7
+       }
+      }
+     }
+    },
+    "60": {
+     "all": {
+      "n": 321,
+      "beat_pct": 49.2,
+      "rand_pct": 41.8,
+      "mean_ex": 2.36,
+      "median_ex": -0.2,
+      "companies": 28,
+      "beat_etf_pct": 43.3,
+      "rand_etf_pct": 38.8,
+      "mean_etf": 0.7,
+      "median_etf": -1.94,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-09",
+       "start": "2025-10-06",
+       "etf": -44.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 115.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-09",
+       "ex": -39.5
+      }
+     },
+     "no_overlap": {
+      "n": 141,
+      "beat_pct": 46.8,
+      "rand_pct": 41.7,
+      "mean_ex": 3.09,
+      "median_ex": -0.75,
+      "companies": 28,
+      "beat_etf_pct": 42.6,
+      "rand_etf_pct": 38.4,
+      "mean_etf": 1.26,
+      "median_etf": -3.06,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-10",
+       "start": "2025-11-07",
+       "etf": -40.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 115.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-10",
+       "ex": -39.4
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 46.8% 対 でたらめ 41.7%・141 回）",
+     "halves": {
+      "前半": {
+       "n": 72,
+       "beat_pct": 44.4,
+       "rand_pct": 42.0,
+       "mean_ex": 2.67,
+       "median_ex": -1.26,
+       "companies": 27,
+       "beat_etf_pct": 43.1,
+       "rand_etf_pct": 39.4,
+       "mean_etf": 1.09,
+       "median_etf": -3.55,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-11",
+        "start": "2023-12-05",
+        "etf": -35.4
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 115.4
+       }
+      },
+      "後半": {
+       "n": 69,
+       "beat_pct": 49.3,
+       "rand_pct": 41.4,
+       "mean_ex": 3.53,
+       "median_ex": -0.73,
+       "companies": 24,
+       "beat_etf_pct": 42.0,
+       "rand_etf_pct": 37.5,
+       "mean_etf": 1.43,
+       "median_etf": -2.91,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-10",
+        "start": "2025-11-07",
+        "etf": -40.9
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 58.6
+       }
+      }
+     }
+    },
+    "120": {
+     "all": {
+      "n": 311,
+      "beat_pct": 51.8,
+      "rand_pct": 39.9,
+      "mean_ex": 4.16,
+      "median_ex": 0.62,
+      "companies": 28,
+      "beat_etf_pct": 46.3,
+      "rand_etf_pct": 35.9,
+      "mean_etf": 1.0,
+      "median_etf": -1.1,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 101.2
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-07",
+       "ex": -47.1
+      }
+     },
+     "no_overlap": {
+      "n": 91,
+      "beat_pct": 47.3,
+      "rand_pct": 40.1,
+      "mean_ex": 4.75,
+      "median_ex": -0.98,
+      "companies": 28,
+      "beat_etf_pct": 45.1,
+      "rand_etf_pct": 34.6,
+      "mean_etf": 0.67,
+      "median_etf": -2.46,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 101.2
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-07",
+       "ex": -47.1
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 47.3% 対 でたらめ 40.1%・91 回）",
+     "halves": {
+      "前半": {
+       "n": 49,
+       "beat_pct": 44.9,
+       "rand_pct": 41.1,
+       "mean_ex": 3.9,
+       "median_ex": -0.98,
+       "companies": 27,
+       "beat_etf_pct": 49.0,
+       "rand_etf_pct": 37.1,
+       "mean_etf": 1.01,
+       "median_etf": -0.11,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-11",
+        "start": "2023-12-05",
+        "etf": -47.3
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 101.2
+       }
+      },
+      "後半": {
+       "n": 42,
+       "beat_pct": 50.0,
+       "rand_pct": 38.8,
+       "mean_ex": 5.75,
+       "median_ex": -0.27,
+       "companies": 24,
+       "beat_etf_pct": 40.5,
+       "rand_etf_pct": 31.7,
+       "mean_etf": 0.28,
+       "median_etf": -3.43,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-07",
+        "start": "2025-08-06",
+        "etf": -59.9
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 74.7
+       }
+      }
+     }
+    }
+   }
+  },
+  "B": {
+   "what": "既存店前年比が前の月より5ポイント以上高い",
+   "by_h": {
+    "5": {
+     "all": {
+      "n": 133,
+      "beat_pct": 58.6,
+      "rand_pct": 46.0,
+      "mean_ex": 0.93,
+      "median_ex": 0.51,
+      "companies": 28,
+      "beat_etf_pct": 55.6,
+      "rand_etf_pct": 46.7,
+      "mean_etf": 0.84,
+      "median_etf": 0.34,
+      "worst_etf": {
+       "code": "7134",
+       "month": "2026-01",
+       "start": "2026-02-06",
+       "etf": -15.9
+      },
+      "best_etf": {
+       "code": "3547",
+       "etf": 16.8
+      },
+      "worst": {
+       "code": "7134",
+       "month": "2026-01",
+       "ex": -12.6
+      }
+     },
+     "no_overlap": {
+      "n": 133,
+      "beat_pct": 58.6,
+      "rand_pct": 46.0,
+      "mean_ex": 0.93,
+      "median_ex": 0.51,
+      "companies": 28,
+      "beat_etf_pct": 55.6,
+      "rand_etf_pct": 46.7,
+      "mean_etf": 0.84,
+      "median_etf": 0.34,
+      "worst_etf": {
+       "code": "7134",
+       "month": "2026-01",
+       "start": "2026-02-06",
+       "etf": -15.9
+      },
+      "best_etf": {
+       "code": "3547",
+       "etf": 16.8
+      },
+      "worst": {
+       "code": "7134",
+       "month": "2026-01",
+       "ex": -12.6
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 58.6% 対 でたらめ 46.0%・133 回）",
+     "halves": {
+      "前半": {
+       "n": 66,
+       "beat_pct": 63.6,
+       "rand_pct": 46.2,
+       "mean_ex": 1.44,
+       "median_ex": 0.74,
+       "companies": 25,
+       "beat_etf_pct": 59.1,
+       "rand_etf_pct": 49.3,
+       "mean_etf": 1.61,
+       "median_etf": 1.23,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2023-12",
+        "start": "2024-01-09",
+        "etf": -7.6
+       },
+       "best_etf": {
+        "code": "3547",
+        "etf": 16.8
+       }
+      },
+      "後半": {
+       "n": 67,
+       "beat_pct": 53.7,
+       "rand_pct": 45.9,
+       "mean_ex": 0.43,
+       "median_ex": 0.29,
+       "companies": 23,
+       "beat_etf_pct": 52.2,
+       "rand_etf_pct": 44.2,
+       "mean_etf": 0.09,
+       "median_etf": 0.01,
+       "worst_etf": {
+        "code": "7134",
+        "month": "2026-01",
+        "start": "2026-02-06",
+        "etf": -15.9
+       },
+       "best_etf": {
+        "code": "2674",
+        "etf": 15.8
+       }
+      }
+     }
+    },
+    "20": {
+     "all": {
+      "n": 133,
+      "beat_pct": 53.4,
+      "rand_pct": 44.5,
+      "mean_ex": 1.78,
+      "median_ex": 0.39,
+      "companies": 28,
+      "beat_etf_pct": 54.1,
+      "rand_etf_pct": 43.4,
+      "mean_etf": 1.51,
+      "median_etf": 1.21,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2023-12",
+       "start": "2024-01-09",
+       "etf": -17.4
+      },
+      "best_etf": {
+       "code": "3547",
+       "etf": 38.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2023-12",
+       "ex": -15.4
+      }
+     },
+     "no_overlap": {
+      "n": 130,
+      "beat_pct": 53.8,
+      "rand_pct": 44.6,
+      "mean_ex": 1.85,
+      "median_ex": 0.42,
+      "companies": 28,
+      "beat_etf_pct": 54.6,
+      "rand_etf_pct": 43.3,
+      "mean_etf": 1.55,
+      "median_etf": 1.3,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2023-12",
+       "start": "2024-01-09",
+       "etf": -17.4
+      },
+      "best_etf": {
+       "code": "3547",
+       "etf": 38.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2023-12",
+       "ex": -15.4
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 53.8% 対 でたらめ 44.6%・130 回）",
+     "halves": {
+      "前半": {
+       "n": 64,
+       "beat_pct": 57.8,
+       "rand_pct": 44.6,
+       "mean_ex": 2.81,
+       "median_ex": 2.13,
+       "companies": 25,
+       "beat_etf_pct": 60.9,
+       "rand_etf_pct": 42.2,
+       "mean_etf": 2.4,
+       "median_etf": 2.34,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2023-12",
+        "start": "2024-01-09",
+        "etf": -17.4
+       },
+       "best_etf": {
+        "code": "3046",
+        "etf": 26.1
+       }
+      },
+      "後半": {
+       "n": 66,
+       "beat_pct": 50.0,
+       "rand_pct": 44.5,
+       "mean_ex": 0.92,
+       "median_ex": 0.01,
+       "companies": 23,
+       "beat_etf_pct": 48.5,
+       "rand_etf_pct": 44.3,
+       "mean_etf": 0.72,
+       "median_etf": -0.08,
+       "worst_etf": {
+        "code": "3547",
+        "month": "2025-11",
+        "start": "2025-12-05",
+        "etf": -14.5
+       },
+       "best_etf": {
+        "code": "3547",
+        "etf": 38.4
+       }
+      }
+     }
+    },
+    "60": {
+     "all": {
+      "n": 127,
+      "beat_pct": 53.5,
+      "rand_pct": 42.6,
+      "mean_ex": 3.44,
+      "median_ex": 1.12,
+      "companies": 27,
+      "beat_etf_pct": 46.5,
+      "rand_etf_pct": 40.4,
+      "mean_etf": 2.11,
+      "median_etf": -0.52,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2026-05",
+       "start": "2026-06-08",
+       "etf": -38.8
+      },
+      "best_etf": {
+       "code": "9278",
+       "etf": 58.6
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2026-05",
+       "ex": -42.0
+      }
+     },
+     "no_overlap": {
+      "n": 92,
+      "beat_pct": 55.4,
+      "rand_pct": 42.4,
+      "mean_ex": 3.61,
+      "median_ex": 1.64,
+      "companies": 27,
+      "beat_etf_pct": 48.9,
+      "rand_etf_pct": 40.9,
+      "mean_etf": 2.51,
+      "median_etf": -0.37,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2026-05",
+       "start": "2026-06-08",
+       "etf": -38.8
+      },
+      "best_etf": {
+       "code": "9278",
+       "etf": 58.6
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2026-05",
+       "ex": -42.0
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 55.4% 対 でたらめ 42.4%・92 回）",
+     "halves": {
+      "前半": {
+       "n": 45,
+       "beat_pct": 53.3,
+       "rand_pct": 42.0,
+       "mean_ex": 3.76,
+       "median_ex": 0.65,
+       "companies": 24,
+       "beat_etf_pct": 48.9,
+       "rand_etf_pct": 39.9,
+       "mean_etf": 2.39,
+       "median_etf": -0.38,
+       "worst_etf": {
+        "code": "2782",
+        "month": "2024-08",
+        "start": "2024-09-06",
+        "etf": -23.9
+       },
+       "best_etf": {
+        "code": "3046",
+        "etf": 41.7
+       }
+      },
+      "後半": {
+       "n": 47,
+       "beat_pct": 57.4,
+       "rand_pct": 42.7,
+       "mean_ex": 3.47,
+       "median_ex": 2.18,
+       "companies": 22,
+       "beat_etf_pct": 48.9,
+       "rand_etf_pct": 41.9,
+       "mean_etf": 2.62,
+       "median_etf": -0.37,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2026-05",
+        "start": "2026-06-08",
+        "etf": -38.8
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 58.6
+       }
+      }
+     }
+    },
+    "120": {
+     "all": {
+      "n": 110,
+      "beat_pct": 52.7,
+      "rand_pct": 40.3,
+      "mean_ex": 4.96,
+      "median_ex": 1.98,
+      "companies": 26,
+      "beat_etf_pct": 45.5,
+      "rand_etf_pct": 35.5,
+      "mean_etf": 1.54,
+      "median_etf": -2.75,
+      "worst_etf": {
+       "code": "3547",
+       "month": "2025-11",
+       "start": "2025-12-05",
+       "etf": -47.7
+      },
+      "best_etf": {
+       "code": "3046",
+       "etf": 66.6
+      },
+      "worst": {
+       "code": "3547",
+       "month": "2025-11",
+       "ex": -36.6
+      }
+     },
+     "no_overlap": {
+      "n": 67,
+      "beat_pct": 52.2,
+      "rand_pct": 40.5,
+      "mean_ex": 2.96,
+      "median_ex": 1.08,
+      "companies": 26,
+      "beat_etf_pct": 41.8,
+      "rand_etf_pct": 35.1,
+      "mean_etf": -0.67,
+      "median_etf": -3.29,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2023-12",
+       "start": "2024-01-09",
+       "etf": -36.9
+      },
+      "best_etf": {
+       "code": "3046",
+       "etf": 63.5
+      },
+      "worst": {
+       "code": "2782",
+       "month": "2024-08",
+       "ex": -28.5
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 52.2% 対 でたらめ 40.5%・67 回）",
+     "halves": {
+      "前半": {
+       "n": 35,
+       "beat_pct": 48.6,
+       "rand_pct": 41.4,
+       "mean_ex": 1.33,
+       "median_ex": -1.39,
+       "companies": 22,
+       "beat_etf_pct": 42.9,
+       "rand_etf_pct": 35.8,
+       "mean_etf": -1.98,
+       "median_etf": -3.29,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2023-12",
+        "start": "2024-01-09",
+        "etf": -36.9
+       },
+       "best_etf": {
+        "code": "3046",
+        "etf": 63.5
+       }
+      },
+      "後半": {
+       "n": 32,
+       "beat_pct": 56.2,
+       "rand_pct": 39.5,
+       "mean_ex": 4.74,
+       "median_ex": 2.93,
+       "companies": 19,
+       "beat_etf_pct": 40.6,
+       "rand_etf_pct": 34.4,
+       "mean_etf": 0.77,
+       "median_etf": -3.48,
+       "worst_etf": {
+        "code": "3333",
+        "month": "2025-07",
+        "start": "2025-08-04",
+        "etf": -29.6
+       },
+       "best_etf": {
+        "code": "4343",
+        "etf": 35.0
+       }
+      }
+     }
+    }
+   }
+  },
+  "C": {
+   "what": "既存店前年比が110%以上",
+   "by_h": {
+    "5": {
+     "all": {
+      "n": 308,
+      "beat_pct": 51.0,
+      "rand_pct": 46.1,
+      "mean_ex": 0.39,
+      "median_ex": 0.07,
+      "companies": 27,
+      "beat_etf_pct": 49.0,
+      "rand_etf_pct": 45.1,
+      "mean_etf": 0.17,
+      "median_etf": -0.13,
+      "worst_etf": {
+       "code": "7554",
+       "month": "2024-11",
+       "start": "2024-12-09",
+       "etf": -22.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -22.5
+      }
+     },
+     "no_overlap": {
+      "n": 308,
+      "beat_pct": 51.0,
+      "rand_pct": 46.1,
+      "mean_ex": 0.39,
+      "median_ex": 0.07,
+      "companies": 27,
+      "beat_etf_pct": 49.0,
+      "rand_etf_pct": 45.1,
+      "mean_etf": 0.17,
+      "median_etf": -0.13,
+      "worst_etf": {
+       "code": "7554",
+       "month": "2024-11",
+       "start": "2024-12-09",
+       "etf": -22.5
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 35.2
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -22.5
+      }
+     },
+     "verdict": "差は小さい（上回った 51.0% 対 でたらめ 46.1%・308 回）",
+     "halves": {
+      "前半": {
+       "n": 154,
+       "beat_pct": 53.2,
+       "rand_pct": 47.4,
+       "mean_ex": 0.57,
+       "median_ex": 0.13,
+       "companies": 26,
+       "beat_etf_pct": 48.1,
+       "rand_etf_pct": 45.6,
+       "mean_etf": 0.32,
+       "median_etf": -0.21,
+       "worst_etf": {
+        "code": "3399",
+        "month": "2023-09",
+        "start": "2023-10-11",
+        "etf": -21.2
+       },
+       "best_etf": {
+        "code": "3399",
+        "etf": 35.2
+       }
+      },
+      "後半": {
+       "n": 154,
+       "beat_pct": 48.7,
+       "rand_pct": 44.9,
+       "mean_ex": 0.21,
+       "median_ex": -0.05,
+       "companies": 22,
+       "beat_etf_pct": 50.0,
+       "rand_etf_pct": 44.6,
+       "mean_etf": 0.01,
+       "median_etf": -0.01,
+       "worst_etf": {
+        "code": "7554",
+        "month": "2024-11",
+        "start": "2024-12-09",
+        "etf": -22.5
+       },
+       "best_etf": {
+        "code": "3046",
+        "etf": 14.8
+       }
+      }
+     }
+    },
+    "20": {
+     "all": {
+      "n": 307,
+      "beat_pct": 51.8,
+      "rand_pct": 44.6,
+      "mean_ex": 1.62,
+      "median_ex": 0.6,
+      "companies": 27,
+      "beat_etf_pct": 52.4,
+      "rand_etf_pct": 42.3,
+      "mean_etf": 1.15,
+      "median_etf": 0.42,
+      "worst_etf": {
+       "code": "3399",
+       "month": "2025-08",
+       "start": "2025-09-11",
+       "etf": -29.6
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 67.6
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -25.3
+      }
+     },
+     "no_overlap": {
+      "n": 258,
+      "beat_pct": 51.6,
+      "rand_pct": 44.4,
+      "mean_ex": 1.16,
+      "median_ex": 0.42,
+      "companies": 27,
+      "beat_etf_pct": 51.9,
+      "rand_etf_pct": 42.2,
+      "mean_etf": 0.73,
+      "median_etf": 0.39,
+      "worst_etf": {
+       "code": "3399",
+       "month": "2025-08",
+       "start": "2025-09-11",
+       "etf": -29.6
+      },
+      "best_etf": {
+       "code": "3547",
+       "etf": 38.4
+      },
+      "worst": {
+       "code": "7554",
+       "month": "2024-11",
+       "ex": -25.3
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 51.6% 対 でたらめ 44.4%・258 回）",
+     "halves": {
+      "前半": {
+       "n": 130,
+       "beat_pct": 47.7,
+       "rand_pct": 45.3,
+       "mean_ex": 1.02,
+       "median_ex": -0.43,
+       "companies": 26,
+       "beat_etf_pct": 46.9,
+       "rand_etf_pct": 40.7,
+       "mean_etf": 0.33,
+       "median_etf": -0.61,
+       "worst_etf": {
+        "code": "3181",
+        "month": "2023-09",
+        "start": "2023-10-10",
+        "etf": -27.3
+       },
+       "best_etf": {
+        "code": "3046",
+        "etf": 26.1
+       }
+      },
+      "後半": {
+       "n": 128,
+       "beat_pct": 55.5,
+       "rand_pct": 43.6,
+       "mean_ex": 1.3,
+       "median_ex": 1.11,
+       "companies": 22,
+       "beat_etf_pct": 57.0,
+       "rand_etf_pct": 43.8,
+       "mean_etf": 1.13,
+       "median_etf": 1.01,
+       "worst_etf": {
+        "code": "3399",
+        "month": "2025-08",
+        "start": "2025-09-11",
+        "etf": -29.6
+       },
+       "best_etf": {
+        "code": "3547",
+        "etf": 38.4
+       }
+      }
+     }
+    },
+    "60": {
+     "all": {
+      "n": 298,
+      "beat_pct": 50.7,
+      "rand_pct": 42.0,
+      "mean_ex": 2.61,
+      "median_ex": 0.19,
+      "companies": 27,
+      "beat_etf_pct": 46.3,
+      "rand_etf_pct": 39.0,
+      "mean_etf": 1.06,
+      "median_etf": -1.26,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-08",
+       "start": "2025-09-08",
+       "etf": -42.8
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 115.4
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2026-05",
+       "ex": -42.0
+      }
+     },
+     "no_overlap": {
+      "n": 137,
+      "beat_pct": 49.6,
+      "rand_pct": 42.2,
+      "mean_ex": 2.76,
+      "median_ex": -0.0,
+      "companies": 27,
+      "beat_etf_pct": 43.8,
+      "rand_etf_pct": 39.3,
+      "mean_etf": 1.28,
+      "median_etf": -1.51,
+      "worst_etf": {
+       "code": "6571",
+       "month": "2023-12",
+       "start": "2024-01-09",
+       "etf": -35.9
+      },
+      "best_etf": {
+       "code": "7678",
+       "etf": 63.2
+      },
+      "worst": {
+       "code": "3181",
+       "month": "2023-09",
+       "ex": -30.6
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 49.6% 対 でたらめ 42.2%・137 回）",
+     "halves": {
+      "前半": {
+       "n": 71,
+       "beat_pct": 49.3,
+       "rand_pct": 42.6,
+       "mean_ex": 2.65,
+       "median_ex": -0.0,
+       "companies": 26,
+       "beat_etf_pct": 39.4,
+       "rand_etf_pct": 36.0,
+       "mean_etf": 0.06,
+       "median_etf": -1.92,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-12",
+        "start": "2024-01-09",
+        "etf": -35.9
+       },
+       "best_etf": {
+        "code": "7678",
+        "etf": 63.2
+       }
+      },
+      "後半": {
+       "n": 66,
+       "beat_pct": 50.0,
+       "rand_pct": 41.8,
+       "mean_ex": 2.87,
+       "median_ex": 0.18,
+       "companies": 22,
+       "beat_etf_pct": 48.5,
+       "rand_etf_pct": 42.9,
+       "mean_etf": 2.59,
+       "median_etf": -0.21,
+       "worst_etf": {
+        "code": "3547",
+        "month": "2025-09",
+        "start": "2025-10-07",
+        "etf": -27.2
+       },
+       "best_etf": {
+        "code": "9278",
+        "etf": 58.6
+       }
+      }
+     }
+    },
+    "120": {
+     "all": {
+      "n": 284,
+      "beat_pct": 47.2,
+      "rand_pct": 40.4,
+      "mean_ex": 2.92,
+      "median_ex": -1.66,
+      "companies": 27,
+      "beat_etf_pct": 43.0,
+      "rand_etf_pct": 35.7,
+      "mean_etf": -0.4,
+      "median_etf": -3.76,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "3399",
+       "etf": 101.2
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-05",
+       "ex": -47.4
+      }
+     },
+     "no_overlap": {
+      "n": 89,
+      "beat_pct": 46.1,
+      "rand_pct": 40.6,
+      "mean_ex": 2.37,
+      "median_ex": -2.88,
+      "companies": 27,
+      "beat_etf_pct": 41.6,
+      "rand_etf_pct": 35.2,
+      "mean_etf": -1.46,
+      "median_etf": -3.08,
+      "worst_etf": {
+       "code": "3046",
+       "month": "2025-07",
+       "start": "2025-08-06",
+       "etf": -59.9
+      },
+      "best_etf": {
+       "code": "7678",
+       "etf": 71.7
+      },
+      "worst": {
+       "code": "3046",
+       "month": "2025-07",
+       "ex": -47.1
+      }
+     },
+     "verdict": "でたらめより上回る回が多い（上回った 46.1% 対 でたらめ 40.6%・89 回）",
+     "halves": {
+      "前半": {
+       "n": 45,
+       "beat_pct": 51.1,
+       "rand_pct": 41.7,
+       "mean_ex": 4.12,
+       "median_ex": 0.85,
+       "companies": 26,
+       "beat_etf_pct": 44.4,
+       "rand_etf_pct": 34.2,
+       "mean_etf": -0.38,
+       "median_etf": -3.02,
+       "worst_etf": {
+        "code": "6571",
+        "month": "2023-09",
+        "start": "2023-10-04",
+        "etf": -45.1
+       },
+       "best_etf": {
+        "code": "7678",
+        "etf": 71.7
+       }
+      },
+      "後半": {
+       "n": 44,
+       "beat_pct": 40.9,
+       "rand_pct": 39.6,
+       "mean_ex": 0.58,
+       "median_ex": -3.98,
+       "companies": 22,
+       "beat_etf_pct": 38.6,
+       "rand_etf_pct": 36.3,
+       "mean_etf": -2.57,
+       "median_etf": -4.66,
+       "worst_etf": {
+        "code": "3046",
+        "month": "2025-07",
+        "start": "2025-08-06",
+        "etf": -59.9
+       },
+       "best_etf": {
+        "code": "3547",
+        "etf": 49.2
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}
