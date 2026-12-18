@@ -60,5 +60,14 @@ eq(bool(w and "天候" in w["tags"]), True, "天候の札")
 w = P.why_line(["新商品が好調に推移したことにより既存店売上高は前年を上回りました。"])
 eq(w, None, "好調は出さない")
 
+# 取得の控え: 取れた PDF は二度取らない・「取れず」は3回まで取り直す
+import getsuji_fetch as F   # noqa: E402
+eq(F.skip_fetch(None), False, "控えに無い → 取る")
+eq(F.skip_fetch({"result": "ok"}), True, "取れた → 二度取らない")
+eq(F.skip_fetch({"result": "読めず"}), True, "取れたが読めず → 二度取らない")
+eq(F.skip_fetch({"result": "取れず: HTTP Error 404"}), False, "前の版の「取れず」（回数なし）→ 取り直す")
+eq(F.skip_fetch({"result": "取れず: timeout", "fails": 2}), False, "2回失敗 → まだ取り直す")
+eq(F.skip_fetch({"result": "取れず: timeout", "fails": 3}), True, "3回失敗 → もう取らない")
+
 print("OK" if NG == 0 else f"NG {NG}件")
 sys.exit(1 if NG else 0)

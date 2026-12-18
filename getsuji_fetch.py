@@ -9,7 +9,8 @@
 ■ 取る先
   daily    : 収集側が毎日残している TDnet の一覧（docs/tdnet_hist/・docs/tdnet_list.json）の表題から月次を拾う。
              一覧の取得は増やさない。増えるのは月次の PDF だけ（月に約30本＝30社分）。
-  backfill : JPX 上場会社情報サービスの会社ごとの開示一覧（2016年〜）から過去3年分（--since）を拾う。1社2回＋PDF。
+  backfill : JPX 上場会社情報サービスの会社ごとの開示一覧（2016年11月ごろ〜）から --since 以降を拾う。1社3回＋PDF。
+             同じ一覧から決算短信の開示日も data/getsuji/kessan_days.json に控える（材料カルテの「決算と同じ日」の判定用）。
 
 ■ 取り方の約束（getsuji_jpx.py）
   1本ごとに 2.5秒空ける・同じ PDF は二度取らない（data/getsuji/fetched.json に控える）・UA はサイト名だけ。
@@ -40,6 +41,9 @@ TARGETS = ROOT / "getsuji_targets.json"
 DATA = ROOT / "data" / "getsuji"
 FETCHED = DATA / "fetched.json"
 RECORDS = DATA / "records.json"
+KESSAN_DAYS = DATA / "kessan_days.json"
+KESSAN_RE = r"決算短信"
+KESSAN_NOT = r"訂正|Summary|Consolidated|Financial|補足|説明"
 HIST = ROOT / "docs" / "tdnet_hist"
 TLIST = ROOT / "docs" / "tdnet_list.json"
 
@@ -85,6 +89,8 @@ def from_tdnet(days, T, comps):
             c4 = str(row.get("c", ""))[:4]
             if c4 in comps and is_monthly(row.get("ti", ""), comps[c4], T):
                 out[row["id"]] = {"code": c4, "date": j["d"], "title": row["ti"], "url": f"{base}{row['id']}.pdf", "src": "tdnet"}
+                if row.get("t"):
+                    out[row["id"]]["time"] = row["t"]       # 発表の時刻（TDnet の一覧。材料カルテの「発表」の日を決める）
     tl = load(TLIST, {})
     for day in tl.get("days", []) if isinstance(tl, dict) else []:
         for it in day.get("items", []):
@@ -95,13 +101,19 @@ def from_tdnet(days, T, comps):
 
 
 def from_jpx(codes, since, T, comps):
+    """JPX の一覧から月次の開示。ついでに同じ一覧の「決算短信」の開示日を data/getsuji/kessan_days.json に控える
+    （決算発表と同じ日の月次を集計から外すため。取得は増えない）"""
     out = {}
+    kd = load(KESSAN_DAYS, {})
     for c in codes:
         try:
             rows = J.jpx_list(c)
         except Exception as e:
             log(f"  {c} JPX の一覧が取れない: {e}")
             continue
+        ks = {r["date"] for r in rows if re.search(KESSAN_RE, r["title"]) and not re.search(KESSAN_NOT, r["title"])}
+        kd[c] = sorted(set(kd.get(c, [])) | ks)
+        save(KESSAN_DAYS, kd)
         n = 0
         for r in rows:
             if r["date"] >= since and is_monthly(r["title"], comps[c], T):
@@ -114,6 +126,8 @@ def from_jpx(codes, since, T, comps):
 def parse_one(item, b, comp):
     """PDF 1本 → 読んだ結果。読めなければ status=読めず と理由"""
     rec = {"code": item["code"], "disclosed": item["date"], "title": item["title"], "url": item["url"]}
+    if item.get("time"):
+        rec["time"] = item["time"]
     try:
         pw, tx = J.pdf_words(b)
     except Exception as e:
@@ -122,7 +136,7 @@ def parse_one(item, b, comp):
     if not any(t.strip() for t in tx):
         rec.update(status="読めず", reason="文字が入っていない PDF（画像だけ）")
         return rec
-    ym = P.target_month(item["title"], item["date"])
+    ym = None if comp.get("month_from") == "prev" else P.target_month(item["title"], item["date"])
     guessed = ym is None
     if guessed:
         ym = P.prev_month(item["date"])
@@ -130,17 +144,24 @@ def parse_one(item, b, comp):
     if not P.month_ok(ym, item["date"]):
         rec.update(status="読めず", reason=f"対象月 {ym} が開示日 {item['date']} の前月・当月でない")
         return rec
-    vals, which = P.read_company(pw, tx, int(ym[5:]), comp["read"])
+    vals, which = P.read_company(pw, tx, int(ym[5:]), comp["read"], item["date"])
     vals, bad = P.check(vals)
     if guessed and vals:
-        rec["month_note"] = "表題に月が無いので開示日の前月とした"
+        rec["month_note"] = "表題に月が無い（または決算期だけ）ので開示日の前月とした"
     segs = {}
     for s in comp.get("segments", []):
-        sv, _ = P.read_company(pw, tx, int(ym[5:]), s["read"])
+        sv, _ = P.read_company(pw, tx, int(ym[5:]), s["read"], item["date"])
         sv, sbad = P.check(sv)
         if sv:
             segs[s["name"]] = sv
         bad += [f"{s['name']}: {x}" for x in sbad]
+    # 客数×客単価との突き合わせ（2026-12-18）: 3つとも読めて、既存店売上の前年比が 客数×客単価 と2ポイント超ずれるなら
+    # 列の取り違えの恐れがあるので既存店売上を使わない（読めなければ数字を作らない）
+    if all(k in vals for k in ("kizon_sales", "kizon_cust", "kizon_price")):
+        calc = vals["kizon_cust"] * vals["kizon_price"] / 100
+        if abs(calc - vals["kizon_sales"]) > 2.0:
+            bad.append(f"既存店売上 {vals['kizon_sales']} が 客数×客単価 {calc:.1f} と合わない")
+            vals.pop("kizon_sales")
     rec["vals"] = vals
     if segs:
         rec["segments"] = segs
@@ -153,6 +174,8 @@ def parse_one(item, b, comp):
         rec.update(status="読めず", reason="既存店売上の前年比が読めなかった" + ("（" + "・".join(bad) + "）" if bad else ""))
     else:
         rec.update(status="ok", read_as=which, read_type=comp["read"][which]["type"])
+        if comp["read"][which].get("measure"):
+            rec["measure"] = comp["read"][which]["measure"]      # 何の数字か（書式・範囲が年で変わる会社）
         # 翌月の確かめ用: 同じ PDF の表から前の月の既存店前年比も読んでおく（文の型は前の月を読めないので読まない）
         if rec["read_type"] != "text":
             pm = P.prev_month(ym + "-15")
@@ -161,6 +184,19 @@ def parse_one(item, b, comp):
             if "kizon_sales" in pv:
                 rec["prev"] = {"m": pm, "kizon_sales": pv["kizon_sales"]}
     return rec
+
+
+MAX_FAILS = 3   # 取れなかった PDF は、あとの回で3回まで取り直す（2026-12-18 直し: 前は「取れず」も控えに入り二度と取らなかった）
+
+
+def skip_fetch(entry):
+    """控え（fetched.json の1件）から、この PDF を取らずに飛ばすか。
+    取れた PDF は二度取らない。「取れず」は失敗が MAX_FAILS 回に届くまで取り直す"""
+    if not entry:
+        return False
+    if str(entry.get("result", "")).startswith("取れず"):
+        return entry.get("fails", 1) >= MAX_FAILS
+    return True
 
 
 TOL = 1.0      # 翌月の表との食い違いの許し（速報の小さな直しは入る）
@@ -204,14 +240,15 @@ def run(items, T, comps, refetch=False, cache_only=False):
             records.pop(pid, None)                # 表題の決まりを直して外れたもの（説明動画など）は記録から外す
             continue
         cached = (J.CACHE / f"{pid}.pdf").exists()
-        if pid in fetched and not cached and not refetch:
+        if not cached and not refetch and skip_fetch(fetched.get(pid)):
             continue                              # 前に取った（手元に PDF が無くても二度は取らない）
         if cache_only and not cached:
             continue
         try:
             b, got = J.pdf_bytes(pid, it["url"], it["code"])
         except Exception as e:
-            fetched[pid] = {**it, "fetched": now, "result": f"取れず: {e}"}
+            fails = (fetched.get(pid) or {}).get("fails", 0) + 1
+            fetched[pid] = {**it, "fetched": now, "result": f"取れず: {e}", "fails": fails}
             log(f"  {it['code']} {it['date']} 取れず: {e}")
             continue
         if got:
@@ -257,7 +294,7 @@ def main():
         run(items, T, comps)
     else:
         fetched = load(FETCHED, {})
-        items = {pid: {k: v[k] for k in ("code", "date", "title", "url", "src")} for pid, v in fetched.items()
+        items = {pid: {k: v[k] for k in ("code", "date", "title", "url", "src", "time") if k in v} for pid, v in fetched.items()
                  if v.get("code") in codes}
         run(items, T, comps, cache_only=True)
 
