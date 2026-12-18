@@ -226,7 +226,11 @@ def read_text(texts, month, spec):
     for f, rx in spec["fields"].items():
         m = re.search(rx.replace("{m}", str(month)), t)
         if m:
-            out[f] = num_of(m.group(1))
+            v = num_of(m.group(1))
+            # 2つ目の組があれば「増」「減」の字で向きを決める（「7.8％増」「3.2％の減少」の書き方）
+            if v is not None and m.lastindex and m.lastindex >= 2 and m.group(2) and re.search(r"減|マイナス", m.group(2)):
+                v = -abs(v)
+            out[f] = v
     return out
 
 
@@ -341,10 +345,23 @@ def why_line(texts, limit=40):
     return {"quote": best[1], "tags": best[2]}
 
 
-def read_company(pages_words, texts, month, reads):
+def spec_fits(spec, disclosed):
+    """読み方に "since" / "until"（開示日 YYYY-MM-DD）があれば、その間の開示だけに使う（書式が年で変わる会社用）"""
+    if not disclosed:
+        return True
+    if spec.get("since") and disclosed < spec["since"]:
+        return False
+    if spec.get("until") and disclosed > spec["until"]:
+        return False
+    return True
+
+
+def read_company(pages_words, texts, month, reads, disclosed=None):
     """読み方を順に試し、既存店売上が取れた最初の読み方の結果。どれも取れなければ一番多く取れたもの"""
     best = {}
     for i, spec in enumerate(reads):
+        if not spec_fits(spec, disclosed):
+            continue
         try:
             got = read_one(pages_words, texts, month, spec)
         except Exception:

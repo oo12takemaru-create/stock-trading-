@@ -7,6 +7,9 @@ name: Getsuji Daily (kaburadar.jp)
 #                            TDnet から消えていれば JPX 上場会社情報サービスの同じ ID の PDF を1回だけ。
 #   getsuji_build.py       : docs/getsuji.json（会社ごとの直近12か月・なぜの材料・株価の3か月の 1306 比）
 #   検証（docs/getsuji_stats.json）は全銘柄の日足（数年分）が要るので、ここでは走らせない（手元で getsuji_verify.py）。
+#   zairyo_build.py ledger : 材料カルテの出来事台帳 docs/zairyo_ledger.json（1出来事1行・発表日時・出典）を作り直し、
+#                          docs/zairyo_getsuji.json の出来事の一覧に新しい月次を「まだ数えていない」として足す（2026-12-18）。
+#                          集計・反応の一行は全銘柄の日足10年分が要るので手元の zairyo_build.py verify で作る。
 #
 # 平日 19:43 JST（= 10:43 UTC）。株式分割（19:23）のあと、サイトの再生成（20:30 JST）より前。
 on:
@@ -43,7 +46,9 @@ jobs:
         run: pip install -q pymupdf yfinance pandas
 
       - name: Test getsuji parts
-        run: python -X utf8 tests/test_getsuji.py
+        run: |
+          python -X utf8 tests/test_getsuji.py
+          python -X utf8 tests/test_zairyo.py
 
       - name: Fetch monthly sales PDFs
         run: |
@@ -53,11 +58,14 @@ jobs:
       - name: Build getsuji.json
         run: python -X utf8 getsuji_build.py || python -X utf8 getsuji_build.py --no-price
 
+      - name: Build zairyo ledger
+        run: python -X utf8 zairyo_build.py ledger
+
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f data/getsuji/fetched.json data/getsuji/records.json docs/getsuji.json
+          git add -f data/getsuji/fetched.json data/getsuji/records.json docs/getsuji.json docs/zairyo_ledger.json docs/zairyo_getsuji.json data/getsuji/kessan_days.json
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
