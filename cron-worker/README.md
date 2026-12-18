@@ -193,7 +193,9 @@ npx wrangler dev --test-scheduled
 | 16:30 | investor-flow | **木曜だけ**（JPX の公表が木曜） |
 | 18:00 | **pipeline-daily** | 夕シグナル→free-scanner→radar→派生→前計算→点検 |
 | 19:00 | buyback-daily / ai-record | |
+| 19:45 | **getsuji-daily** | 月次売上 × 株価（2026-12-18〜）。18:30 の決算速報が貯めた TDnet の一覧から月次の PDF を取る。:45 は2本目の cron で発火 |
 | 21:00 | **pipeline-daily**（予備） | 18:00 が成功していれば起動しない |
+| 21:45 | **getsuji-daily**（予備） | 19:45 が成功していれば起動しない（一覧は翌朝 07:00 まで増えないため） |
 | 23:30 | data-healthcheck | 止まっていれば Issue |
 
 ### 土曜
