@@ -1,6 +1,24 @@
 {
  "issues": [
   {
+   "kind": "sun",
+   "date": "2026-12-20",
+   "issue": 11,
+   "title": "行事のない週、金利5%の手前で上を試す",
+   "first": "大型イベントのない週、半導体の勢いが続くかが焦点です",
+   "chars": 2970,
+   "view": "up",
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sat",
    "date": "2026-12-19",
    "issue": null,
@@ -1149,5 +1167,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-19T08:13:09+09:00"
+ "updated": "2026-12-20T07:02:16+09:00"
 }
