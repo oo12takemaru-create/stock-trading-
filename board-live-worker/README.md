@@ -7,7 +7,9 @@ kaburadar.jp の相場ボード（world.html のチャート表示・トップ�
 ## しくみ
 - 取得元: Yahoo!ファイナンスの spark（v7）。1回の取り直しで2回だけ呼ぶ
   - 取引所の15本: `range=1d&interval=5m`
-  - 先物4本・為替3本・ビットコイン: `range=2d&interval=15m`（先物は米東部 18:00〜翌17:00、為替とビットコインは直近24時間）
+  - 先物7本・為替3本・ビットコイン: `range=2d&interval=15m`（先物は米東部 18:00〜翌17:00、為替とビットコインは直近24時間）
+  - 2026-12-19 米国株の先物3本（ダウ先物 `YM=F`=ymf・S&P500先物 `ES=F`=esf・ナスダック100先物 `NQ=F`=nqf）を足した（サイトの world.html の時間外ボード用）。
+    `market_board.json`（日足24本）には無く、この中継ぎだけが持つ。前日終値は Yahoo の previousClose（前日の清算値）。spark の呼び出しは2回のまま
 - 前日終値は収集側の `docs/market_board_1d.json` を正にする（Yahoo の meta の前日終値は SENSEX・WTI でずれていた）
 - 形は `market_board_1d.json` と同じ（`build.js` の先頭のコメント）。各行に `live:1`、`ts`（取得元の値の時刻・日本時間）
 - 日本10年（財務省・日次）は対象外。VIX は米国の取引時間の前は 1日の線が取れない（ok=0）→ 画面は今までの値のまま
