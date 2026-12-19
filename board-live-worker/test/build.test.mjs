@@ -86,3 +86,46 @@ test("全体: 取れない本は ok=0 で残す・2つの呼び方に全部の�
   assert.equal(out.items.length, ITEMS.length);
   assert.equal(out.every, 5);
 });
+
+test("米国株の先物3本（2026-12-19）: 2日分の15分足の呼び方に入る・先の並びの番号は変えない", () => {
+  const g = groups();
+  for (const t of ["YM=F", "ES=F", "NQ=F"]) {
+    assert.ok(g[1].symbols.includes(t));
+    assert.ok(!g[0].symbols.includes(t));
+  }
+  assert.equal(ITEMS[0][0], "n225");
+  assert.equal(ITEMS[3][0], "nkf");
+  assert.equal(ITEMS[15][0], "usdjpy");
+  assert.equal(ITEMS[22][0], "btc");
+  assert.deepEqual(ITEMS.slice(-3).map((x) => x[0]), ["ymf", "esf", "nqf"]);
+  assert.ok(g[1].symbols.length <= 20);   // 1回の spark の記号数を増やしすぎない（目安 20 以下）
+});
+
+test("S&P500先物: 米東部 18:00 からが翌日の取引日・前日終値は清算値・夜の途中は fin=0", () => {
+  const spec = ITEMS.find((x) => x[0] === "esf");
+  const now = J("2026-12-17T23:10:00+09:00");                       // 米東部 12/17 9:10（冬）
+  const s = series(J("2026-12-16T07:00:00+09:00"), 160, 15, 7000, 0.5); // 12/16 17:00 ET 〜 12/17 22:45 JST
+  const meta = { regularMarketPrice: 7080.25, regularMarketTime: J("2026-12-17T23:05:00+09:00") / 1000, previousClose: 7010.5 };
+  const r = buildOne(spec, { t: s.t.map((x) => x / 1000), c: s.c, meta }, 15, now, null);
+  assert.equal(r.ok, 1);
+  assert.equal(r.id, "esf");
+  assert.equal(r.tz, "America/New_York");
+  assert.equal(r.d, "2026-12-17");
+  assert.equal(r.t0, "18:00");
+  assert.equal(r.fin, 0);
+  assert.equal(r.pc, 7010.5);
+  assert.equal(r.last, 7080.25);
+  assert.equal(r.pct, Math.round((7080.25 / 7010.5 - 1) * 10000) / 100);
+  assert.equal(r.tj, "2026-12-17T23:05+09:00");
+});
+
+test("先物3本が取れない（spark に無い）ときは ok=0 で残し、ほかの本は壊れない", () => {
+  const now = J("2026-12-17T23:10:00+09:00");
+  const s = series(J("2026-12-16T07:00:00+09:00"), 160, 15, 60000, 5);
+  const nk = spark("NIY=F", s.t, s.c, { regularMarketPrice: 60800, regularMarketTime: J("2026-12-17T23:05:00+09:00") / 1000, previousClose: 60500 });
+  const out = build([{ spark: { result: [] } }, { spark: { result: [nk] } }], now, null);
+  assert.equal(out.items.length, ITEMS.length);
+  assert.equal(out.items.find((x) => x.id === "nkf").ok, 1);
+  for (const id of ["ymf", "esf", "nqf"]) assert.equal(out.items.find((x) => x.id === id).ok, 0);
+  assert.equal(out.ok, 1);
+});

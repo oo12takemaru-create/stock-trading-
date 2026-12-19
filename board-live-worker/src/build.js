@@ -13,7 +13,7 @@
  * 日本10年（財務省・日次だけ）は対象外（サイトは今のまま日足）。
  */
 
-// [id, 記号, 種類 k, 取引時間の表 ck]（market_board.py の ITEMS と同じ並び・日本10年を除く）
+// [id, 記号, 種類 k, 取引時間の表 ck]（market_board.py の ITEMS と同じ並び・日本10年を除く。末尾の先物3本はこの中継ぎだけ）
 export const ITEMS = [
   ["n225", "^N225", "idx", "tse"],
   ["topix", "1306.T", "idx", "tse"],
@@ -38,6 +38,11 @@ export const ITEMS = [
   ["gold", "GC=F", "cmd", "cme"],
   ["copper", "HG=F", "cmd", "cme"],
   ["btc", "BTC-USD", "crypto", "live"],
+  // 2026-12-19 時間外ボード（サイト側 world.html の上の段）用に米国株の先物3本。market_board.json（日足・24本）には無く、
+  // この中継ぎだけが持つ（前日終値は Yahoo の previousClose＝前日の清算値）。並びの後ろに足す（上の番号を変えない）
+  ["ymf", "YM=F", "fut", "cme"],
+  ["esf", "ES=F", "fut", "cme"],
+  ["nqf", "NQ=F", "fut", "cme"],
 ];
 
 // 取引時間（現地・分）。market_board_1d.py の SESS と同じ

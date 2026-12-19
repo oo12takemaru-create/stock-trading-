@@ -1,5 +1,5 @@
 /**
- * kaburadar-board-live — 相場ボード（24本中23本）の取引時間中の自動更新の中継ぎ（2026-11-20）
+ * kaburadar-board-live — 相場ボード（24本中23本）＋米国株の先物3本（2026-12-19・時間外ボード用）の自動更新の中継ぎ（2026-11-20）
  *
  *   GET /board  → market_board_1d.json と同じ形の JSON（items ごとに live:1・ts=取得元の値の時刻）
  *   GET /       → 状態（今の JST・間隔・KV の値の古さ）。開くだけでは取りに行かない
