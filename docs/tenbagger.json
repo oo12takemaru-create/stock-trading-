@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-19T09:39:22+09:00",
+ "updated": "2026-12-19T11:06:21+09:00",
  "data_date": "2026-12-18",
  "universe": 3636,
  "excluded_young": 60,
@@ -1020,7 +1020,7 @@
    "rocket": 1,
    "size": 1.0,
    "lynch": 4.0,
-   "peg": 0.28,
+   "peg": 0.27,
    "growth_pct": 63.6,
    "obscure": true,
    "near_high": true,
