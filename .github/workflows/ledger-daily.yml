@@ -40,7 +40,7 @@ jobs:
           cache: 'pip'
 
       - name: Install dependencies
-        run: pip install yfinance pandas
+        run: pip install yfinance pandas openpyxl   # openpyxl: 制度信用・貸借銘柄一覧（JPX の xlsx・taishaku_fetch.py）
 
       - name: Pull latest
         run: git pull --rebase origin main
@@ -90,6 +90,15 @@ jobs:
         timeout-minutes: 5
         run: python -X utf8 kisei_fetch.py
 
+      # 制度信用・貸借の区分（JPX の月初の一覧＋その後の選定・選定取消）→ docs/taishaku.json（2026-12-20）。
+      # 株レーダーの銘柄ページが「制度信用では空売りできない銘柄」にだけ1行を出すのに使う。銘柄コード→区分だけを出す。
+      # 中身が前と同じなら書き換えない。取れない・様式が変わったときは前のファイルを残す。失敗しても台帳は止めない
+      - name: Taishaku (制度信用・貸借の区分)
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python -X utf8 taishaku_fetch.py
+
       - name: Record v2 (出来事の台帳・追記のみ)
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -118,6 +127,7 @@ jobs:
           [ -d data/ledger2 ] || { echo "data/ledger2 が無い（記録が失敗）"; exit 0; }
           git add -f data/ledger2
           if [ -d data/kisei ]; then git add -f data/kisei; fi
+          if [ -f docs/taishaku.json ]; then git add -f docs/taishaku.json; fi
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
