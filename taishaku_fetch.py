@@ -29,10 +29,9 @@
 ■ 出力（docs/taishaku.json）
   {"updated": 作った時刻(JST), "asof": Excel の基準日, "through": 当てた選定・取消の最後の日（無ければ asof）,
    "pages_updated": 選定・取消のページの更新日, "source": {...}, "note": ...,
-   "counts": {"貸借": n, "制度信用": n, "非制度信用": n},
-   "items": {銘柄コード: "貸借" | "制度信用" | "非制度信用"}}
-  「制度信用」= 制度信用の買いはできるが、制度信用での空売りはできない銘柄（貸借銘柄ではない）。
-  一覧に無いコード＝区分が分からない（サイトは何も出さない）。
+   "count": n, "seido": [銘柄コード, ...]}
+  seido = 制度信用銘柄のうち貸借銘柄でないもの（制度信用の買いはできるが、制度信用での空売りはできない）だけ。
+  貸借・非制度信用の区分は出さない（2026-12-20 統括決定・公開を最小に）。載っていないコード＝サイトは何も出さない。
 
 ■ 決まり
   - 表の見出し・列・Excel の見出しが想定と違う、Excel の行が少なすぎる（MIN_ROWS 未満）→ 書かない（前のファイルを残す）
@@ -204,8 +203,7 @@ def build(index_html, cancel_html, xlsx_body, xurl, now):
     asof, base = parse_xlsx(xlsx_body)
     changes = parse_tables(index_html, INDEX_TABLES) + parse_tables(cancel_html, CANCEL_TABLES)
     items, through = apply_changes(base, asof, changes, now.date().isoformat())
-    items = dict(sorted(items.items()))
-    counts = {k: sum(1 for v in items.values() if v == k) for k in ("貸借", "制度信用", "非制度信用")}
+    seido = sorted(c for c, v in items.items() if v == "制度信用")
     return {
         "updated": now.isoformat(timespec="seconds"),
         "asof": asof,
@@ -213,11 +211,11 @@ def build(index_html, cancel_html, xlsx_body, xurl, now):
         "pages_updated": {"index": page_updated(index_html), "cancel": page_updated(cancel_html)},
         "source": {"list": xurl, "index": BASE + INDEX, "cancel": BASE + CANCEL,
                    "name": "JPX 制度信用・貸借銘柄一覧（選定銘柄・選定取消銘柄）"},
-        "note": ("区分は月初の一覧（asof 現在）に、その後 through までの選定・選定取消を当てたもの。"
-                 "制度信用＝制度信用銘柄のうち貸借銘柄でないもの（制度信用の買いはできるが、制度信用での空売りはできない）。"
-                 "一覧に無いコードは区分が分からない"),
-        "counts": counts,
-        "items": items,
+        "note": ("seido は制度信用銘柄のうち貸借銘柄でないもの（制度信用の買いはできるが、制度信用での空売りはできない）の銘柄コード。"
+                 "月初の一覧（asof 現在）に、その後 through までの選定・選定取消を当てたもの。"
+                 "載っていないコードは、貸借・信用取引の対象外・区分が分からないのどれか（区別しない）"),
+        "count": len(seido),
+        "seido": seido,
     }
 
 
@@ -226,7 +224,7 @@ def same_content(path, rec):
         old = json.loads(path.read_text(encoding="utf-8"))
     except Exception:
         return False
-    keys = ("asof", "through", "items")
+    keys = ("asof", "through", "seido")
     return all(old.get(k) == rec.get(k) for k in keys)
 
 
@@ -261,9 +259,7 @@ def main():
         return 0
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(rec, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
-    c = rec["counts"]
-    log(f"{out} を保存: 基準日 {rec['asof']}・{rec['through']} まで反映 "
-        f"貸借 {c['貸借']}・制度信用 {c['制度信用']}・非制度信用 {c['非制度信用']}")
+    log(f"{out} を保存: 基準日 {rec['asof']}・{rec['through']} まで反映 制度信用（貸借でない） {rec['count']}銘柄")
     return 0
 
 

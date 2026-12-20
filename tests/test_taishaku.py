@@ -165,12 +165,17 @@ class TestBuildAndMain(unittest.TestCase):
         self.assertEqual(rec["asof"], "2026-12-01")
         self.assertEqual(rec["through"], "2026-12-16")
         self.assertEqual(rec["pages_updated"], {"index": "2026-12-18", "cancel": "2026-12-15"})
-        self.assertEqual(rec["items"]["676A"], "制度信用")
-        self.assertNotIn("4444", rec["items"])
-        self.assertEqual(sum(rec["counts"].values()), len(rec["items"]))
-        self.assertEqual(list(rec["items"]), sorted(rec["items"]))
+        # 出すのは制度信用（貸借でない）のコードだけ。貸借（7203・2222 など）・非制度信用（3333）・取消（4444）は出さない
+        self.assertEqual(rec["seido"], ["1111", "130A", "676A"])
+        self.assertEqual(rec["count"], 3)
+        self.assertNotIn("items", rec)
+        self.assertNotIn("counts", rec)
+        txt = json.dumps(rec, ensure_ascii=False)
+        for c in ("7203", "2222", "3333", "4444", "25935"):
+            self.assertNotIn(f'"{c}"', txt)
         # 銘柄名・市場区分は出さない
-        self.assertNotIn("トヨタ", json.dumps(rec, ensure_ascii=False))
+        self.assertNotIn("トヨタ", txt)
+        self.assertNotIn("グロース", txt)
 
     def test_main_writes_once_and_keeps_on_error(self):
         with tempfile.TemporaryDirectory() as t:
