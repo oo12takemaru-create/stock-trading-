@@ -1,5 +1,16 @@
 {
- "schema": "candlestick_verdict/1",
+ "schema": "candlestick_verdict/2",
+ "recheck_notice": {
+  "date": "2026-12-20",
+  "status": "under_recheck",
+  "message": "この検証は測り直し中です（2026-12-20）。山と谷を使う形（三山・三尊天井・三川(トリプルボトム)・逆三尊）は、形の成立日より先の値を使って山と谷を検出していたことが分かり、数字を取り下げました。ほかの形の数字も、比べ方の見直しで判定が変わる見込みです。新しい表ができたら差し替えます。",
+  "withdrawn_patterns": [
+   "三山",
+   "三尊天井",
+   "三川(トリプルボトム)",
+   "逆三尊"
+  ]
+ },
  "source_book": "酒田五法の全検証（32）",
  "source_file": "32_本間宗久_酒田五法/検証/ruletrade_sakata_rules.json",
  "source_generated": "2026-09-10",
@@ -24,15 +35,15 @@
  "summary": {
   "patterns_tested": 12,
   "adopted": 0,
-  "not_adopted": 12,
-  "filter_candidates": 1
+  "not_adopted": 8,
+  "under_recheck": 4
  },
- "key_finding": "PF の高さだけでは採用できない。三空叩き込みは PF 3.04 と12本の中で最も高い数字が出たが、期間を発見期（前半6年）と確認期（後半4年）に分けると符号が反転したため不採用とした。全期間の平均だけが良く見える型は、過去への当てはめで生まれる。",
+ "key_finding": "PF の高さだけでは採用できない。三空叩き込みは PF 3.04 と、数字を残している形の中で最も高い数字が出たが、期間を発見期（前半6年）と確認期（後半4年）に分けると符号が反転したため不採用とした。全期間の平均だけが良く見える型は、過去への当てはめで生まれる。",
  "verdict_values": {
-  "not_adopted": "採用基準を満たさなかった。12本すべてがこれに当たる",
-  "filter_candidate": "トレードルールとしては不採用だが、別枠で保持しているもの"
+  "not_adopted": "採用基準を満たさなかった。数字は測り直し前のもので、比べ方の見直しで判定が変わる見込み",
+  "under_recheck": "数字を取り下げて測り直している形。数字は返さない"
  },
- "not_included": "銘柄名・銘柄コード・個別銘柄の値動きは含まない。返すのは形ごとの統計と、採用しなかった理由だけ。",
+ "not_included": "銘柄名・銘柄コード・個別銘柄の値動きは含まない。返すのは形ごとの統計と、採用しなかった理由だけ。測り直し中の形は、数字を返さない。",
  "patterns": [
   {
    "pattern_id": "sakata_sanzan",
@@ -45,134 +56,11 @@
    ],
    "direction": "sell",
    "direction_note": "売り方向の形として検証",
-   "verdict": "not_adopted",
-   "filter_candidate": false,
-   "universe": "東証プライム1,550銘柄",
-   "period": "2016-01〜2026-08",
-   "entry": "シグナル成立日の翌営業日始値",
-   "exit": "10営業日後の終値",
-   "params_tested": {
-    "window": 60,
-    "peak_distance": 5,
-    "tolerance_pct": 3.0
-   },
-   "primary": {
-    "hold_days": 10,
-    "trades": 4713,
-    "win_rate_pct": 48.86,
-    "pf": 0.882,
-    "mean_excess_pct": 0.202,
-    "p_value": 0.0263,
-    "losing_years": 3,
-    "years": 11,
-    "sensitivity_same_sign": "7/7",
-    "checks": {
-     "取引回数200以上": true,
-     "PF1_3以上": false,
-     "負け年3割以下": true,
-     "閾値ずらしで符号不変": true,
-     "相場環境別に説明できる": true
-    },
-    "checks_passed": 4,
-    "checks_failed": [
-     "PF1_3以上"
-    ]
-   },
-   "by_horizon": [
-    {
-     "hold_days": 5,
-     "trades": 4756,
-     "win_rate_pct": 49.41,
-     "pf": 0.963,
-     "mean_excess_pct": 0.163,
-     "p_value": 0.0129,
-     "losing_years": 4,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 2,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下",
-      "相場環境別に説明できる"
-     ]
-    },
-    {
-     "hold_days": 10,
-     "trades": 4713,
-     "win_rate_pct": 48.86,
-     "pf": 0.882,
-     "mean_excess_pct": 0.202,
-     "p_value": 0.0263,
-     "losing_years": 3,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": true,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": true
-     },
-     "checks_passed": 4,
-     "checks_failed": [
-      "PF1_3以上"
-     ]
-    },
-    {
-     "hold_days": 20,
-     "trades": 4686,
-     "win_rate_pct": 46.07,
-     "pf": 0.731,
-     "mean_excess_pct": 0.058,
-     "p_value": 0.3469,
-     "losing_years": 3,
-     "years": 11,
-     "sensitivity_same_sign": "4/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": true,
-      "閾値ずらしで符号不変": false,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 2,
-     "checks_failed": [
-      "PF1_3以上",
-      "閾値ずらしで符号不変",
-      "相場環境別に説明できる"
-     ]
-    }
-   ],
-   "regime": {
-    "above_75ma": {
-     "trades": 2823,
-     "mean_excess_pct": 0.584,
-     "p_value": 0.0
-    },
-    "below_75ma": {
-     "trades": 1890,
-     "mean_excess_pct": -0.283,
-     "p_value": 0.052
-    },
-    "note": "75日移動平均より上／下で分けた場合の平均超過収益"
-   },
-   "rejection_reason": "採用基準の未達: PF1_3以上",
-   "size_reference": {
-    "excess_pct": {
-     "large": 0.326,
-     "mid": 0.561,
-     "small": 0.524,
-     "micro": 0.76
-    },
-    "note": "参考値。東証全市場3,642銘柄・2014-07〜2026-07・流動性5,000万円以上の別基盤。採用判定には使わない"
-   }
+   "verdict": "under_recheck",
+   "status": "under_recheck",
+   "recheck_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。",
+   "primary": {},
+   "rejection_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。"
   },
   {
    "pattern_id": "sakata_sanzon",
@@ -187,139 +75,11 @@
    ],
    "direction": "sell",
    "direction_note": "売り方向の形として検証",
-   "verdict": "not_adopted",
-   "filter_candidate": false,
-   "universe": "東証プライム1,550銘柄",
-   "period": "2016-01〜2026-08",
-   "entry": "シグナル成立日の翌営業日始値",
-   "exit": "5営業日後の終値",
-   "params_tested": {
-    "window": 60,
-    "peak_distance": 5,
-    "tolerance_pct": 3.0
-   },
-   "primary": {
-    "hold_days": 5,
-    "trades": 1593,
-    "win_rate_pct": 48.09,
-    "pf": 0.827,
-    "mean_excess_pct": -0.148,
-    "p_value": 0.1085,
-    "losing_years": 6,
-    "years": 11,
-    "sensitivity_same_sign": "7/7",
-    "checks": {
-     "取引回数200以上": true,
-     "PF1_3以上": false,
-     "負け年3割以下": false,
-     "閾値ずらしで符号不変": true,
-     "相場環境別に説明できる": false
-    },
-    "checks_passed": 2,
-    "checks_failed": [
-     "PF1_3以上",
-     "負け年3割以下",
-     "相場環境別に説明できる"
-    ]
-   },
-   "by_horizon": [
-    {
-     "hold_days": 5,
-     "trades": 1593,
-     "win_rate_pct": 48.09,
-     "pf": 0.827,
-     "mean_excess_pct": -0.148,
-     "p_value": 0.1085,
-     "losing_years": 6,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 2,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下",
-      "相場環境別に説明できる"
-     ]
-    },
-    {
-     "hold_days": 10,
-     "trades": 1588,
-     "win_rate_pct": 47.1,
-     "pf": 0.763,
-     "mean_excess_pct": -0.263,
-     "p_value": 0.0695,
-     "losing_years": 4,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 2,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下",
-      "相場環境別に説明できる"
-     ]
-    },
-    {
-     "hold_days": 20,
-     "trades": 1567,
-     "win_rate_pct": 46.39,
-     "pf": 0.732,
-     "mean_excess_pct": -0.131,
-     "p_value": 0.291,
-     "losing_years": 6,
-     "years": 11,
-     "sensitivity_same_sign": "6/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": false,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 1,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下",
-      "閾値ずらしで符号不変",
-      "相場環境別に説明できる"
-     ]
-    }
-   ],
-   "regime": {
-    "above_75ma": {
-     "trades": 869,
-     "mean_excess_pct": 0.248,
-     "p_value": 0.0635
-    },
-    "below_75ma": {
-     "trades": 724,
-     "mean_excess_pct": -0.548,
-     "p_value": 0.0045
-    },
-    "note": "75日移動平均より上／下で分けた場合の平均超過収益"
-   },
-   "rejection_reason": "採用基準の未達: PF1_3以上 / 負け年3割以下 / 相場環境別に説明できる",
-   "size_reference": {
-    "excess_pct": {
-     "large": -0.552,
-     "mid": -0.145,
-     "small": 0.257,
-     "micro": 0.585
-    },
-    "note": "参考値。東証全市場3,642銘柄・2014-07〜2026-07・流動性5,000万円以上の別基盤。採用判定には使わない"
-   }
+   "verdict": "under_recheck",
+   "status": "under_recheck",
+   "recheck_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。",
+   "primary": {},
+   "rejection_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。"
   },
   {
    "pattern_id": "sakata_sankawa_triple_bottom",
@@ -333,137 +93,11 @@
    ],
    "direction": "buy",
    "direction_note": "買い方向の形として検証",
-   "verdict": "not_adopted",
-   "filter_candidate": false,
-   "universe": "東証プライム1,550銘柄",
-   "period": "2016-01〜2026-08",
-   "entry": "シグナル成立日の翌営業日始値",
-   "exit": "20営業日後の終値",
-   "params_tested": {
-    "window": 60,
-    "trough_distance": 5,
-    "tolerance_pct": 3.0
-   },
-   "primary": {
-    "hold_days": 20,
-    "trades": 4740,
-    "win_rate_pct": 52.43,
-    "pf": 1.28,
-    "mean_excess_pct": -0.294,
-    "p_value": 0.0218,
-    "losing_years": 8,
-    "years": 11,
-    "sensitivity_same_sign": "7/7",
-    "checks": {
-     "取引回数200以上": true,
-     "PF1_3以上": false,
-     "負け年3割以下": false,
-     "閾値ずらしで符号不変": true,
-     "相場環境別に説明できる": true
-    },
-    "checks_passed": 3,
-    "checks_failed": [
-     "PF1_3以上",
-     "負け年3割以下"
-    ]
-   },
-   "by_horizon": [
-    {
-     "hold_days": 5,
-     "trades": 4814,
-     "win_rate_pct": 51.64,
-     "pf": 1.145,
-     "mean_excess_pct": -0.007,
-     "p_value": 0.463,
-     "losing_years": 5,
-     "years": 11,
-     "sensitivity_same_sign": "3/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": false,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 1,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下",
-      "閾値ずらしで符号不変",
-      "相場環境別に説明できる"
-     ]
-    },
-    {
-     "hold_days": 10,
-     "trades": 4788,
-     "win_rate_pct": 52.17,
-     "pf": 1.18,
-     "mean_excess_pct": -0.136,
-     "p_value": 0.095,
-     "losing_years": 9,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": false
-     },
-     "checks_passed": 2,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下",
-      "相場環境別に説明できる"
-     ]
-    },
-    {
-     "hold_days": 20,
-     "trades": 4740,
-     "win_rate_pct": 52.43,
-     "pf": 1.28,
-     "mean_excess_pct": -0.294,
-     "p_value": 0.0218,
-     "losing_years": 8,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": true
-     },
-     "checks_passed": 3,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下"
-     ]
-    }
-   ],
-   "regime": {
-    "above_75ma": {
-     "trades": 3457,
-     "mean_excess_pct": 0.027,
-     "p_value": 0.4361
-    },
-    "below_75ma": {
-     "trades": 1283,
-     "mean_excess_pct": -0.9,
-     "p_value": 0.0
-    },
-    "note": "75日移動平均より上／下で分けた場合の平均超過収益"
-   },
-   "rejection_reason": "採用基準の未達: PF1_3以上 / 負け年3割以下",
-   "size_reference": {
-    "excess_pct": {
-     "large": 0.012,
-     "mid": -0.235,
-     "small": -0.294,
-     "micro": -0.265
-    },
-    "note": "参考値。東証全市場3,642銘柄・2014-07〜2026-07・流動性5,000万円以上の別基盤。採用判定には使わない"
-   }
+   "verdict": "under_recheck",
+   "status": "under_recheck",
+   "recheck_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。",
+   "primary": {},
+   "rejection_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。"
   },
   {
    "pattern_id": "sakata_gyaku_sanzon",
@@ -478,135 +112,11 @@
    ],
    "direction": "buy",
    "direction_note": "買い方向の形として検証",
-   "verdict": "not_adopted",
-   "filter_candidate": true,
-   "universe": "東証プライム1,550銘柄",
-   "period": "2016-01〜2026-08",
-   "entry": "シグナル成立日の翌営業日始値",
-   "exit": "5営業日後の終値",
-   "params_tested": {
-    "window": 60,
-    "trough_distance": 5,
-    "tolerance_pct": 3.0
-   },
-   "primary": {
-    "hold_days": 5,
-    "trades": 1667,
-    "win_rate_pct": 50.45,
-    "pf": 0.97,
-    "mean_excess_pct": -0.289,
-    "p_value": 0.0135,
-    "losing_years": 7,
-    "years": 11,
-    "sensitivity_same_sign": "7/7",
-    "checks": {
-     "取引回数200以上": true,
-     "PF1_3以上": false,
-     "負け年3割以下": false,
-     "閾値ずらしで符号不変": true,
-     "相場環境別に説明できる": true
-    },
-    "checks_passed": 3,
-    "checks_failed": [
-     "PF1_3以上",
-     "負け年3割以下"
-    ]
-   },
-   "by_horizon": [
-    {
-     "hold_days": 5,
-     "trades": 1667,
-     "win_rate_pct": 50.45,
-     "pf": 0.97,
-     "mean_excess_pct": -0.289,
-     "p_value": 0.0135,
-     "losing_years": 7,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": true
-     },
-     "checks_passed": 3,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下"
-     ]
-    },
-    {
-     "hold_days": 10,
-     "trades": 1661,
-     "win_rate_pct": 49.19,
-     "pf": 0.935,
-     "mean_excess_pct": -0.693,
-     "p_value": 0.0,
-     "losing_years": 9,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": true
-     },
-     "checks_passed": 3,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下"
-     ]
-    },
-    {
-     "hold_days": 20,
-     "trades": 1640,
-     "win_rate_pct": 50.18,
-     "pf": 1.038,
-     "mean_excess_pct": -0.983,
-     "p_value": 0.0,
-     "losing_years": 10,
-     "years": 11,
-     "sensitivity_same_sign": "7/7",
-     "checks": {
-      "取引回数200以上": true,
-      "PF1_3以上": false,
-      "負け年3割以下": false,
-      "閾値ずらしで符号不変": true,
-      "相場環境別に説明できる": true
-     },
-     "checks_passed": 3,
-     "checks_failed": [
-      "PF1_3以上",
-      "負け年3割以下"
-     ]
-    }
-   ],
-   "regime": {
-    "above_75ma": {
-     "trades": 1147,
-     "mean_excess_pct": -0.315,
-     "p_value": 0.0095
-    },
-    "below_75ma": {
-     "trades": 520,
-     "mean_excess_pct": -0.202,
-     "p_value": 0.205
-    },
-    "note": "75日移動平均より上／下で分けた場合の平均超過収益"
-   },
-   "rejection_reason": "トレードルールとしては不採用。通説と正反対の成績で、定義21通り・3時代・時価総額4区分・流動性2水準・ユニバース2基盤のすべてで符号が変わらなかったため、別枠で保持している。",
-   "filter_note": "トレードルールとしては不採用だが、すべての切り口で符号が変わらなかったため別枠で保持している。掲載する場合は改めて検証してから。",
-   "size_reference": {
-    "excess_pct": {
-     "large": 0.077,
-     "mid": -0.237,
-     "small": -0.19,
-     "micro": -0.74
-    },
-    "note": "参考値。東証全市場3,642銘柄・2014-07〜2026-07・流動性5,000万円以上の別基盤。採用判定には使わない"
-   }
+   "verdict": "under_recheck",
+   "status": "under_recheck",
+   "recheck_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。",
+   "primary": {},
+   "rejection_reason": "山と谷の検出に、形の成立日より先の値を使っていたことが分かったため、数字を取り下げた（2026-12-20）。測り直しの結果が出たら差し替える。"
   },
   {
    "pattern_id": "sakata_morning_star",
@@ -620,7 +130,6 @@
    "direction": "buy",
    "direction_note": "買い方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -766,7 +275,6 @@
    "direction": "sell",
    "direction_note": "売り方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -915,7 +423,6 @@
    "direction": "buy",
    "direction_note": "買い方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -1054,7 +561,6 @@
    "direction": "sell",
    "direction_note": "売り方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -1201,7 +707,6 @@
    "direction": "buy",
    "direction_note": "買い方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -1348,7 +853,6 @@
    "direction": "sell",
    "direction_note": "売り方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -1488,7 +992,6 @@
    "direction": "buy",
    "direction_note": "買い方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",
@@ -1632,7 +1135,6 @@
    "direction": "sell",
    "direction_note": "売り方向の形として検証",
    "verdict": "not_adopted",
-   "filter_candidate": false,
    "universe": "東証プライム1,550銘柄",
    "period": "2016-01〜2026-08",
    "entry": "シグナル成立日の翌営業日始値",

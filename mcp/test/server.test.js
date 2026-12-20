@@ -223,37 +223,82 @@ test("ジンクス検証データに推奨語が残らない(saying は出力し
 // このツールの値打ちは「効いたものを並べる」ことではなく
 // 「効かなかったことも同じ重みで返す」ことにある。そこを test で固定する。
 
-test("get_candlestick_verdict: 12本すべて不採用(採用ゼロ本)", async () => {
+test("get_candlestick_verdict: 採用ゼロ本・測り直し中の形は数字を返さない", async () => {
   const p = (await call("get_candlestick_verdict", {})).structuredContent;
   assert.equal(p.matched, 12, "12本読めていない");
   assert.equal(p.items.length, 12);
-  assert.equal(p.summary.adopted, 0, "採用ゼロ本のはず");
-  assert.equal(p.summary.not_adopted, 12);
-  for (const it of p.items) {
-    assert.equal(it.verdict, "not_adopted", `${it.name} の verdict が ${it.verdict}`);
+  // ★測り直し中の知らせが先頭に来る★
+  assert.equal(Object.keys(p).filter((k) => !["disclaimer", "source_site", "data_site"].includes(k))[0],
+    "recheck_notice", "測り直し中の知らせが先頭に無い");
+  assert.ok(p.recheck_notice.message.includes("測り直し中"), "測り直し中の知らせが無い");
+  assert.equal(p.recheck_notice.date, "2026-12-20");
+  const withdrawn = p.items.filter((x) => x.verdict === "under_recheck");
+  const kept = p.items.filter((x) => x.verdict === "not_adopted");
+  assert.equal(withdrawn.length + kept.length, 12, "verdict は not_adopted か under_recheck だけ");
+  // 山と谷を使う4本（検出コードから build が決めたもの）
+  assert.deepEqual(withdrawn.map((x) => x.name).sort(),
+    ["三尊天井", "三山", "三川(トリプルボトム)", "逆三尊"].sort());
+  assert.deepEqual(p.recheck_notice.withdrawn_patterns.slice().sort(), withdrawn.map((x) => x.name).sort());
+  for (const n of p.recheck_notice.withdrawn_patterns) {
+    assert.ok(p.recheck_notice.message.includes(n), `知らせに ${n} の名前が無い`);
+  }
+  // summary の数え方が items と合う
+  assert.deepEqual(p.summary,
+    { patterns_tested: 12, adopted: 0, not_adopted: kept.length, under_recheck: withdrawn.length });
+  for (const it of kept) {
     assert.ok(Array.isArray(it.checks_failed) && it.checks_failed.length > 0,
       `${it.name}: どの基準で落ちたかが無い`);
   }
   // 一覧モードは軽い形(統計の全部は出さない)
-  assert.equal(p.items[0].primary, undefined, "一覧モードで統計値が出ている");
+  assert.equal(kept[0].primary, undefined, "一覧モードで統計値が出ている");
   assert.ok(p.items_note.includes("pattern"), "一覧モードの案内がない");
   assert.ok(p.headline.includes("1本も無かった"), "結論の1行が無い");
   assert.ok(p.criteria.min_pf, "採用基準が無い");
+  assert.ok(p.verdict_values.under_recheck, "under_recheck の意味が無い");
+  assert.ok(p.how_to_read.some((x) => x.startsWith("under_recheck は")), "読み方に under_recheck が無い");
+});
+
+test("get_candlestick_verdict: ★取り下げた形は detail でも数字を1つも返さない★", async () => {
+  // 先読みの入った数字と、言えなくなった言い切りを返さない（2026-12-20）
+  const ALLOWED = new Set(["pattern_id", "name", "aliases", "direction", "direction_note",
+    "verdict", "status", "recheck_reason"]);
+  for (const args of [{}, { detail: true }, { pattern: "逆三尊" }, { pattern: "逆三尊", detail: true },
+    { pattern: "三山", detail: true }, { pattern: "三尊", detail: true }, { pattern: "トリプルボトム", detail: true }]) {
+    const r = await call("get_candlestick_verdict", args);
+    for (const it of r.structuredContent.items.filter((x) => x.verdict === "under_recheck")) {
+      const extra = Object.keys(it).filter((k) => !ALLOWED.has(k));
+      assert.deepEqual(extra, [], `${it.name}(${JSON.stringify(args)}) に数字の欄がある`);
+      assert.equal(it.status, "under_recheck");
+      assert.ok(it.recheck_reason.includes("先の値"), "取り下げの理由が無い");
+    }
+    const text = r.content[0].text;
+    for (const w of ["正反対", "すべてで符号が変わらなかった", "別枠", "filter_candidate",
+      "回避フィルター", "買わない", "ビルダー側"]) {
+      assert.equal(text.includes(w), false, `取り下げた言い切り・社内向けの語が出ている: ${w}`);
+    }
+  }
+  const g = (await call("get_candlestick_verdict", { pattern: "逆三尊", detail: true })).structuredContent;
+  assert.equal(g.items.length, 1);
+  assert.equal(g.items[0].verdict, "under_recheck");
 });
 
 test("get_candlestick_verdict: 高PFでも不採用の理由を要約せずに返す", async () => {
   // ★このツールで最も価値のある答え★
-  // PF 3.04 は12本で最高。それでも落ちている理由が全文で出ること。
+  // 数字を残している形で PF が最も高い三空叩き込み（山と谷を使わない形）。
+  // それでも落ちている理由が全文で出ること。
   const p = (await call("get_candlestick_verdict", { pattern: "三空叩き込み" })).structuredContent;
   assert.equal(p.matched, 1);
   const it = p.items[0];
-  assert.equal(it.primary.pf, 3.036, "PF が元データと違う");
   assert.equal(it.verdict, "not_adopted");
   for (const w of ["発見期", "確認期", "符号が反転", "全期間の平均だけが良く見える"]) {
     assert.ok(it.rejection_reason.includes(w), `不採用理由から「${w}」が落ちている`);
   }
-  // key_finding にも同じ趣旨が入っている(一覧だけ見る相手にも届くように)
-  assert.ok(p.key_finding.includes("3.04"), "key_finding に高PFの例が無い");
+  // key_finding にも同じ趣旨が入っている(一覧だけ見る相手にも届くように)。数字は元データと同じ
+  assert.ok(p.key_finding.includes(`PF ${it.primary.pf.toFixed(2)}`), "key_finding の PF が元データと違う");
+  // 数字を残している形の中で最も高い
+  const all = (await call("get_candlestick_verdict", {})).structuredContent.items
+    .filter((x) => x.verdict === "not_adopted");
+  assert.equal(Math.max(...all.map((x) => x.pf)), it.primary.pf, "三空叩き込みが最も高い PF ではない");
   // 絞り込むと統計が付く
   assert.equal(typeof it.primary.win_rate_pct, "number");
   assert.equal(typeof it.primary.p_value, "number");
@@ -265,21 +310,6 @@ test("get_candlestick_verdict: 高PFでも不採用の理由を要約せずに�
   assert.ok(d.regime.above_75ma, "相場環境別が無い");
   // 別基盤の参考値は★注記ごと★返す。数字だけ渡すと採用判定に見える
   assert.ok(d.size_reference.note.includes("採用判定には使わない"), "参考値の注記が落ちている");
-});
-
-test("get_candlestick_verdict: 別枠は逆三尊のみ・社内向けの語を出さない", async () => {
-  const p = (await call("get_candlestick_verdict", { detail: true })).structuredContent;
-  const filters = p.items.filter((x) => x.filter_candidate);
-  assert.equal(filters.length, 1);
-  assert.equal(filters[0].name, "逆三尊");
-  assert.equal(filters[0].verdict, "not_adopted", "別枠でも採用ではない");
-  // 元データの理由には「回避フィルターの候補」「買わない」という検証者の設計メモが
-  // 入っている。そのまま出すと行動の指示に読めるので、事実までに留める
-  const text = (await call("get_candlestick_verdict", { pattern: "逆三尊" })).content[0].text;
-  for (const w of ["回避フィルター", "買わない", "ビルダー側"]) {
-    assert.equal(text.includes(w), false, `社内向けの語が出ている: ${w}`);
-  }
-  assert.ok(filters[0].filter_note, "別枠である旨の説明が無い");
 });
 
 test("get_candlestick_verdict: 日英の別名で引ける・外したときは候補を返す", async () => {
@@ -449,54 +479,63 @@ test("v0.2: 応答サイズが 1ツール 50KB を超えない", async () => {
 
 // ---- v0.2 Step2: 指標26種 + レバレッジ・インバースETF ------------------------
 
-test("get_indicator_verdict: 26種・使える9 / 条件付き4 / 捨てろ13", async () => {
+test("get_indicator_verdict: 26種・2つの物差しの記号（2026-12-20 に改めた判定）", async () => {
+  const MARKS = ["◎", "○", "▲", "△", "×"];
   const p = (await call("get_indicator_verdict", {})).structuredContent;
   assert.equal(p.matched, 26, "26種読めていない");
-  assert.equal(p.summary.usable, 9);
-  assert.equal(p.summary.conditional, 4);
-  assert.equal(p.summary.not_usable, 13);
-  // ★「使える」は8区分すべてを通ったもの＝ below_bar が空★
+  // ★判定を改めた知らせが先頭に来る★
+  assert.equal(Object.keys(p).filter((k) => !["disclaimer", "source_site", "data_site"].includes(k))[0],
+    "revision_notice", "判定を改めた知らせが先頭に無い");
+  assert.ok(p.revision_notice.message.startsWith("判定を改めました"), "判定を改めた知らせが無い");
+  assert.equal(p.revision_notice.date, "2026-12-20");
+  assert.ok(p.book_note.includes("訂正版"), "本の判定が変わったことの知らせが無い");
+  // 記号と意味
+  assert.deepEqual(Object.keys(p.verdict_values), MARKS);
+  for (const k of MARKS) assert.ok(p.verdict_values[k].label && p.verdict_values[k].meaning, `${k} の意味が無い`);
+  // ★集計が items と合う（数は手で書かない。サイトとの一致は verify_indicator_verdict.py が見る）★
+  const c = Object.fromEntries(MARKS.map((k) => [k, 0]));
   for (const it of p.items) {
-    if (it.verdict === "usable") {
-      assert.equal(it.below_bar_count, 0, `${it.indicator}: 使えるなのに未達区分がある`);
-    } else {
-      assert.ok(it.below_bar_count > 0, `${it.indicator}: 未達が無いのに使えるでない`);
-    }
+    assert.ok(MARKS.includes(it.verdict), `${it.indicator}: 記号でない判定 ${it.verdict}`);
+    assert.equal(it.verdict_label, p.verdict_values[it.verdict].label);
+    c[it.verdict] += 1;
   }
-  assert.ok(p.criteria.usable.includes("0.3"), "判定の基準が書かれていない");
-  assert.ok(p.benchmark.exit_b_pf, "ランダムとの比較基準が無い");
+  assert.deepEqual(p.summary.by_verdict, c, "集計が items と合わない");
+  assert.equal(p.summary.indicators_tested, 26);
+  assert.ok(p.headline.includes(MARKS.map((k) => `${k}${c[k]}`).join("・")), "見出しの個数が集計と違う");
   // 一覧モードは軽い形
-  assert.equal(p.items[0].regimes, undefined, "一覧モードで8区分が出ている");
   assert.equal(p.items[0].exit_a, undefined);
+  assert.equal(p.items[0].reason, undefined);
   assert.ok(p.items_note.includes("name"), "一覧モードの案内が無い");
 });
 
-test("get_indicator_verdict: 絞り込みと8区分・書籍の一言は出さない", async () => {
+test("get_indicator_verdict: 総合は出口A・Bの弱い方・出さない数字を出さない", async () => {
+  const MARKS = ["◎", "○", "▲", "△", "×"];
+  const d = (await call("get_indicator_verdict", { detail: true })).structuredContent;
+  for (const it of d.items) {
+    const weak = MARKS[Math.max(MARKS.indexOf(it.exit_a.verdict), MARKS.indexOf(it.exit_b.verdict))];
+    assert.equal(it.verdict, weak, `${it.indicator}: 総合が出口A・Bの弱い方でない`);
+    for (const k of ["trades", "win_rate_pct", "diff_vs_random_pct", "diff_vs_sameday_pct"]) {
+      assert.equal(typeof it.exit_a[k], "number", `${it.indicator}: 出口Aの ${k} が無い`);
+    }
+    // 出口Bは記号だけ（サイトでも数字を出していない）
+    assert.deepEqual(Object.keys(it.exit_b).sort(), ["rule", "verdict"], `${it.indicator}: 出口Bに数字がある`);
+    assert.ok(Array.isArray(it.reason) && it.reason.length >= 2, `${it.indicator}: 判定の根拠が無い`);
+  }
+  // ★時期別・相場環境別の成績、p値、旧い版の欄を出さない★
+  const text = (await call("get_indicator_verdict", { detail: true })).content[0].text;
+  for (const k of ["regimes", "below_bar", "\"pf\"", "payoff", "p_value", "benchmark", "excess_expectancy_pct"]) {
+    assert.equal(text.includes(k), false, `出さない欄が出ている: ${k}`);
+  }
+
   const one = (await call("get_indicator_verdict", { name: "RSI" })).structuredContent;
   assert.ok(one.matched >= 1);
   const it = one.items.find((x) => x.indicator === "RSI");
-  assert.equal(it.verdict, "usable");
-  assert.equal(it.below_bar.length, 0);
   assert.equal(typeof it.exit_a.win_rate_pct, "number");
-  assert.equal(typeof it.exit_b.pf, "number");
-  assert.equal(it.regimes, undefined, "detail なしで8区分が出ている");
-
-  const d = (await call("get_indicator_verdict", { name: "RSI", detail: true }))
-    .structuredContent.items.find((x) => x.indicator === "RSI");
-  assert.equal(d.regimes.length, 8, "8区分そろっていない");
-  assert.ok(d.regimes.every((r) => typeof r.excess_pct === "number"));
-
-  // 条件付きは「どこで落ちたか」が出る
-  const w = (await call("get_indicator_verdict", { name: "ウィリアムズ" }))
-    .structuredContent.items[0];
-  assert.equal(w.verdict, "conditional");
-  assert.ok(w.below_bar.length > 0, "条件付きなのに未達区分が出ていない");
+  assert.ok(it.reason.length >= 2);
 
   // ★書籍本文の「一言」を出さない★
-  // 『新規学習は非推奨』のように推奨語を含み、統計でもない
-  const all = (await call("get_indicator_verdict", { detail: true })).content[0].text;
   for (const phrase of ["新規学習", "死にかけ", "墓に眠る", "せっかちな弟"]) {
-    assert.equal(all.includes(phrase), false, `書籍の一言が出ている: ${phrase}`);
+    assert.equal(text.includes(phrase), false, `書籍の一言が出ている: ${phrase}`);
   }
 
   // 英語の別名でも引ける
@@ -507,6 +546,30 @@ test("get_indicator_verdict: 絞り込みと8区分・書籍の一言は出さ�
   const none = (await call("get_indicator_verdict", { name: "存在しない指標" })).structuredContent;
   assert.equal(none.matched, 0);
   assert.equal(none.available_indicators.length, 26);
+});
+
+test("★旧い判定の語・取り下げた言い方を、どこにも残さない（2026-12-20）★", async () => {
+  // テクニカル指標の旧い3段（使える／条件付き／捨てろ）と旧い個数、
+  // 酒田五法の取り下げた言い切りが、ツール一覧・案内・説明文のどこにも無いこと
+  const OLD = ["使える", "条件付き", "捨てろ", "usable", "not_usable", "conditional",
+    "正反対", "すべてで符号が変わらなかった", "別枠", "filter_candidate",
+    "Nine cleared", "thirteen", "All 12 candlestick patterns were rejected"];
+  // 書いてはいけない言い方（時期別の言い切り・あおり）
+  const BAD = ["すべて相場の戻り", "昔は効いた", "今は効かない", "勝てる", "おすすめ", "必勝", "儲か", "注目", "買え"];
+  const seen = [];
+  const texts = {
+    indicator: (await call("get_indicator_verdict", { detail: true })).content[0].text,
+    indicator_list: (await call("get_indicator_verdict", {})).content[0].text,
+    candlestick: (await call("get_candlestick_verdict", { detail: true })).content[0].text,
+    guide: (await call("list_tools_guide")).content[0].text,
+    tools_list: JSON.stringify((await rpc("tools/list")).body.result),
+    llms: await (await handle(new Request("https://x.test/llms.txt"), {})).text(),
+    openapi: JSON.stringify(await (await handle(new Request("https://x.test/openapi.json"), {})).json()),
+  };
+  for (const [k, t] of Object.entries(texts)) {
+    for (const w of [...OLD, ...BAD]) if (t.includes(w)) seen.push(`${k}: ${w}`);
+  }
+  assert.deepEqual(seen, [], "旧い判定の語・取り下げた言い方が残っている");
 });
 
 test("get_etf_decay: 12年の実測・戻り待ち・注意書きを必ず返す", async () => {

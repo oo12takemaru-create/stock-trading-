@@ -180,12 +180,15 @@ export const TOOL_DEFS = [
   },
   {
     name: "get_candlestick_verdict",
-    title: "酒田五法12本の検証結果(採用ゼロ本)",
+    title: "酒田五法12本の検証結果(採用ゼロ本・測り直し中)",
     description:
       "三尊天井・赤三兵・三空叩き込みなど酒田五法12本を東証プライム1,550銘柄・10年半で検証した結果を返す。" +
-      "取引回数・勝率・PF・平均超過収益・p値・負け年・5つの採用基準のどれで落ちたか・不採用の理由を含む。" +
+      "★この検証は測り直し中(2026-12-20)。山と谷を使う形(三山・三尊天井・三川(トリプルボトム)・逆三尊)は、" +
+      "形の成立日より先の値を使って山と谷を検出していたことが分かったため、数字を取り下げている(verdict=under_recheck、数字は返さない)。" +
+      "ほかの形の数字も、比べ方の見直しで判定が変わる見込み。最初に recheck_notice を読むこと。" +
+      "ほかの形については、取引回数・勝率・PF・平均超過収益・p値・負け年・5つの採用基準のどれで落ちたか・不採用の理由を含む。" +
       "12本すべてが採用基準を満たさなかった(採用ゼロ本)。" +
-      "最も PF の高い三空叩き込み(PF 3.04)も、期間を前半と後半に分けると符号が反転するため不採用としている。" +
+      "数字を残している形で最も PF の高い三空叩き込み(PF 3.04)も、期間を前半と後半に分けると符号が反転するため不採用としている。" +
       "pattern を渡すとその形だけに絞り込める(日本語・英語の別名可。例: 三尊, head and shoulders, 赤三兵)。" +
       "detail=true で保有日数別・相場環境別の内訳を含める。銘柄名・銘柄コード・価格は含まない。",
     inputSchema: {
@@ -245,14 +248,16 @@ export const TOOL_DEFS = [
   },
   {
     name: "get_indicator_verdict",
-    title: "テクニカル指標26種の検証結果(使える9 / 条件付き4 / 捨てろ13)",
+    title: "テクニカル指標26種の検証結果(2つの物差しで再点検した判定 ◎○▲△×)",
     description:
-      "RSI・MACD・移動平均クロス・ボリンジャーバンドなどテクニカル指標26種を、教科書どおりの買い方で TOPIX500・10年・約50万回の売買として検証した結果を返す。" +
-      "勝率・期待値・PF・ランダムな売買との超過収益を、出口2種類(20営業日で手仕舞い / 8%トレーリング)で返す。" +
-      "判定は 使える9個 / 条件付き4個 / 捨てろ13個 の3段。「使える」の基準は8区分(出口2 × 上昇/下落/前半/後半)すべてで超過収益が +0.3% を超えること。" +
-      "捨てろ13個には入門書の最初に出てくる指標が並んでいる。" +
+      "RSI・MACD・移動平均クロス・ボリンジャーバンドなどテクニカル指標26種を、教科書どおりの買い方で TOPIX500・10年の売買として検証した結果を返す。" +
+      "★判定を改めた(2026年10月の再点検。2026-12-20 反映)。以前この道具が返していた判定や、書籍21の本文の判定とは違う。" +
+      "判定は2つの物差し(①ランダムに買った場合との差 ②同じ日の全銘柄平均との差)で、差が統計的に有意か(p<0.05)を見て記号で表す: " +
+      "◎=両方の物差しで教科書の向きに差あり / ○=片方の物差しでだけ差あり / ▲=後半5年だけ差あり / △=差は確かめられず / ×=教科書と逆向きの差。" +
+      "総合の判定は、売り方2通り(出口A: 20営業日後に売る / 出口B: 高値から8%下がったら売る)の弱い方。個数は summary.by_verdict にある。" +
+      "返す数字は、出口Aの売買の数・勝率(参考値)・2つの物差しの差と、判定の根拠の文。" +
       "name を渡すとその指標だけに絞り込める(日本語・英語の別名可。例: RSI, 一目, ichimoku, 乖離率)。" +
-      "detail=true で8区分すべての内訳を含める。銘柄名・銘柄コード・価格は含まない。",
+      "銘柄名・銘柄コード・価格・出口Bの数字・時期別の成績は含まない。",
     inputSchema: {
       type: "object",
       properties: {
@@ -264,7 +269,8 @@ export const TOOL_DEFS = [
         detail: {
           type: "boolean",
           default: false,
-          description: "8区分(出口A・B × 上昇/下落/前半/後半)それぞれの超過収益を含めるか",
+          description:
+            "name を省略したときも、26種すべてについて出口A・Bそれぞれの判定・出口Aの数字・判定の根拠の文まで含めるか",
         },
       },
       additionalProperties: false,
@@ -633,9 +639,13 @@ function nameHit(x, key, extraFields = []) {
  * 酒田五法12本の検証結果。docs/candlestick_verdict.json を読むだけ。
  * 生成側は mcp/tools/build_candlestick_verdict.py(書籍32の検証出力から機械変換)。
  *
+ * ★測り直し中(2026-12-20)★
+ * 山と谷の検出を使う形は、形の成立日より先の値を使っていたため数字を取り下げた。
+ * verdict=under_recheck の形は、名前・方向・取り下げの理由だけを返す(数字は返さない)。
+ * recheck_notice を応答の先頭に置く。
+ *
  * ★このツールで最も価値があるのは「PF が高くても採用できない理由」★
- * 三空叩き込みは PF 3.04 と最も見栄えのする数字が出たが、期間を発見期と確認期に
- * 分けると符号が反転するため不採用になっている。rejection_reason を要約しないこと。
+ * rejection_reason を要約しないこと。
  */
 async function getCandlestickVerdict(args, { load }) {
   const q = typeof args.pattern === "string" ? args.pattern.trim() : "";
@@ -648,6 +658,22 @@ async function getCandlestickVerdict(args, { load }) {
   const compact = !q && !detail;
 
   const items = hits.map((p) => {
+    // ★取り下げた形は数字を1つも返さない★ detail=true でも同じ
+    if (p.verdict === "under_recheck") {
+      const w = {
+        pattern_id: p.pattern_id,
+        name: p.name,
+        direction: p.direction,
+        verdict: p.verdict,
+        status: p.status,
+        recheck_reason: p.recheck_reason,
+      };
+      if (!compact) {
+        w.aliases = p.aliases;
+        w.direction_note = p.direction_note;
+      }
+      return w;
+    }
     if (compact) {
       return {
         pattern_id: p.pattern_id,
@@ -658,7 +684,6 @@ async function getCandlestickVerdict(args, { load }) {
         trades: p.primary.trades,
         // なぜ落ちたかは一覧でも出す。「不採用」だけだと理由が伝わらない
         checks_failed: p.primary.checks_failed,
-        filter_candidate: !!p.filter_candidate,
       };
     }
     const o = {
@@ -668,7 +693,6 @@ async function getCandlestickVerdict(args, { load }) {
       direction: p.direction,
       direction_note: p.direction_note,
       verdict: p.verdict,
-      filter_candidate: !!p.filter_candidate,
       universe: p.universe,
       period: p.period,
       entry: p.entry,
@@ -676,7 +700,6 @@ async function getCandlestickVerdict(args, { load }) {
       primary: p.primary,
       rejection_reason: p.rejection_reason,
     };
-    if (p.filter_note) o.filter_note = p.filter_note;
     if (detail) {
       o.by_horizon = p.by_horizon;
       o.regime = p.regime;
@@ -688,6 +711,8 @@ async function getCandlestickVerdict(args, { load }) {
   });
 
   const out = meta({
+    // ★測り直し中の知らせを最初に置く★
+    recheck_notice: d.recheck_notice,
     source: d.source_book,
     universe: d.universe,
     period: d.period,
@@ -704,11 +729,12 @@ async function getCandlestickVerdict(args, { load }) {
     matched: hits.length,
     items,
     how_to_read: [
-      "verdict=not_adopted は「著者の採用基準(5つ)を満たさなかった」という事実で、形が必ず外れるという意味ではない",
+      "この検証は測り直し中。recheck_notice を先に読むこと",
+      "under_recheck は、数字を取り下げて測り直している形。数字は返さない",
+      "verdict=not_adopted は「著者の採用基準(5つ)を満たさなかった」という事実で、形が必ず外れるという意味ではない。数字は測り直し前のもの",
       "checks_failed にどの基準で落ちたかが入る。PF だけを見て判断しないこと",
       "mean_excess_pct は同じ期間の市場全体を引いた超過収益。単体のリターンではない",
       "sensitivity_same_sign は「規定値をずらしても符号が変わらなかった回数 / 試した回数」",
-      "filter_candidate=true は、トレードルールとしては不採用だが別枠で保持しているもの",
     ],
     note: d.disclaimer,
   });
@@ -991,12 +1017,12 @@ async function getEventReaction(args, { load }) {
 
 /**
  * テクニカル指標26種の検証結果。docs/indicator_verdict.json を読むだけ。
- * 生成側は mcp/tools/build_indicator_verdict.py（書籍21の検証出力＋原稿の判定表）。
+ * 生成側は mcp/tools/build_indicator_verdict.py（再点検の結果 results.json から機械変換）。
  *
- * ★「使える」は数字から機械的に決まる★
- * 8区分すべてで超過収益が +0.3% を超えたもの＝ちょうど9個。
- * どの区分で届かなかったかを below_bar に入れているので、
- * 「なぜ使えるでないか」が数字で見える（酒田の checks_failed と同じ）。
+ * ★判定は2つの物差しの記号（◎○▲△×）★ 2026-12-20 に改めた。
+ * 判定と数字はサイト（ruletrade.jp のテクニカル検証）と同じもの。
+ * 食い違わないことは verify_indicator_verdict.py がサイトの technical.json と突き合わせて確かめる。
+ * revision_notice を応答の先頭に置く（旧い判定を覚えている相手が、食い違いに気づけるように）。
  */
 async function getIndicatorVerdict(args, { load }) {
   const q = typeof args.name === "string" ? args.name.trim() : "";
@@ -1015,37 +1041,34 @@ async function getIndicatorVerdict(args, { load }) {
         indicator: x.indicator,
         category: x.category,
         verdict: x.verdict,
-        verdict_ja: x.verdict_ja,
-        win_rate_pct: x.exit_a.win_rate_pct,
-        excess_expectancy_pct: x.exit_a.excess_expectancy_pct,
-        pf: x.exit_b.pf,
-        // 8区分のうち基準に届かなかった数。0 なら「使える」
-        below_bar_count: x.below_bar_count,
+        verdict_label: x.verdict_label,
+        trades: x.exit_a.trades,
+        diff_vs_random_pct: x.exit_a.diff_vs_random_pct,
+        diff_vs_sameday_pct: x.exit_a.diff_vs_sameday_pct,
       };
     }
-    const o = {
+    return {
       indicator: x.indicator,
       category: x.category,
       aliases: x.aliases,
       verdict: x.verdict,
-      verdict_ja: x.verdict_ja,
+      verdict_label: x.verdict_label,
       exit_a: x.exit_a,
       exit_b: x.exit_b,
-      // ★なぜその判定なのかが数字で見える★
-      below_bar: x.below_bar,
-      below_bar_count: x.below_bar_count,
+      // ★なぜその判定なのか★ 2つの物差しの結果と、総合の決め方
+      reason: x.reason,
     };
-    if (detail) o.regimes = x.regimes;
-    return o;
   });
 
   const out = meta({
+    // ★判定を改めた知らせを最初に置く★
+    revision_notice: d.revision_notice,
     source: d.source_book,
+    book_note: d.book_note,
     universe: d.universe,
     period: d.period,
     method: d.method,
-    criteria: d.criteria,
-    benchmark: d.benchmark,
+    verdict_values: d.verdict_values,
     headline: d.headline,
     summary: d.summary,
     key_finding: d.key_finding,
@@ -1054,16 +1077,18 @@ async function getIndicatorVerdict(args, { load }) {
     matched: hits.length,
     items,
     how_to_read: [
-      "超過収益は「同じ区分でランダムに売買した場合」との差。単体のリターンではない",
-      "below_bar は8区分のうち +0.3% に届かなかった区分。「使える」はここが空になる",
-      "判定は上の基準に対するもので、指標そのものの優劣を決めるものではない",
-      "出口Aは20営業日で手仕舞い、出口Bは8%トレーリングストップ。同じ指標でも出口で成績が変わる",
+      "判定は2つの物差し(①ランダムに買った場合との差 ②同じ日の全銘柄平均との差)で、差が統計的に有意か(p<0.05)を見た記号。意味は verdict_values にある",
+      "◎=両方の物差しで教科書の向きに差あり / ○=片方の物差しでだけ差あり / ▲=後半5年だけ差あり / △=差は確かめられず / ×=教科書と逆向きの差",
+      "総合の判定(verdict)は、出口A(20営業日後に売る)と出口B(高値から8%下がったら売る)の弱い方。出口ごとの記号は exit_a.verdict / exit_b.verdict",
+      "diff_vs_random_pct・diff_vs_sameday_pct は出口Aの1回の売買あたりの差(%・往復コスト控除後)。単体のリターンではない。勝率は参考値で、判定には使っていない",
+      "片方の物差しでだけ残る差(○)は、指標が銘柄を選ぶ力ではなく、相場全体の動きを拾っている可能性がある",
+      "判定は上の物差しに対するもので、指標そのものの優劣を決めるものではない",
     ],
     note: d.disclaimer,
   });
   if (compact) {
     out.items_note =
-      "一覧のため主要な数字のみ。8区分の内訳や届かなかった区分が要るときは name に指標名を渡す(部分一致)か、detail=true を指定する";
+      "一覧のため判定と出口Aの主要な数字のみ。出口ごとの判定・勝率・判定の根拠の文が要るときは name に指標名を渡す(部分一致)か、detail=true を指定する";
   }
   if (q && hits.length === 0) {
     out.available_indicators = all.map((x) => x.indicator);
@@ -1168,11 +1193,12 @@ async function listToolsGuide() {
         "傾斜計: 平日 17:23 / 21:23。着火メーター: 平日 16:47 / 19:47 / 22:47。" +
         "ジンクス50本の検証結果は書籍の訂正版(2026-10-20)時点の固定データ(検証期間は2026年8月まで)で、日次更新はしない",
       get_candlestick_verdict:
-        "書籍刊行時点の固定データ(東証プライム1,550銘柄・2016-01〜2026-08で検証)。日次更新はしない",
+        "書籍刊行時点の固定データ(東証プライム1,550銘柄・2016-01〜2026-08で検証)。日次更新はしない。" +
+        "測り直し中(2026-12-20)で、山と谷を使う形の数字は取り下げている。新しい表ができたら差し替える",
       get_event_reaction:
         "書籍刊行時点の固定データ(出来事27種・決算後ドリフト・指数の入替の3つ)。日次更新はしない",
       get_indicator_verdict:
-        "書籍刊行時点の固定データ(TOPIX500・2016-2025で検証)。日次更新はしない",
+        "再点検の結果の固定データ(TOPIX500・2016-2025で検証。判定は2026-12-20に改めた)。日次更新はしない",
       get_etf_decay:
         "書籍刊行時点の固定データ(2014-07〜2026-09の実測)。日次更新はしない",
       note: "祝日・データ取得失敗時は前回値が残る(各レスポンスの updated / asof / stale を確認)",
@@ -1193,11 +1219,12 @@ async function listToolsGuide() {
       "着火メーターの割合は過去データでの発生率。将来の予測ではない",
       "ジンクスの judgment(◎○▲△×?)は過去データでの統計的有意性の分類で、将来そうなるという意味ではない。judgment_legend に定義がある",
       "判定が × や ? のものも含めて全50本を返す。「効かなかったこと」の検証結果も同じ重みで扱う",
-      "酒田五法12本はいずれも著者の採用基準を満たしていない(採用ゼロ本)。not_adopted は検証の結果であって、その形が必ず外れるという意味ではない",
+      "酒田五法12本はいずれも著者の採用基準を満たしていない(採用ゼロ本)。not_adopted は検証の結果であって、その形が必ず外れるという意味ではない。" +
+        "測り直し中(2026-12-20)で、under_recheck の形は数字を取り下げている",
       "出来事の判定が「初動型」のものは、前日引けから翌朝の寄り付きで反応が終わる。ニュースを見てから動くのでは間に合わないものが多い",
       "出来事・決算・指数の入替の3つは、いずれも「通過する前に動き、通過したら終わる」同じ形を示している。ニュースを見てから動くのでは間に合わないものが多い",
       "決算後のドリフトで差が出たのは好反応側ではない。最も反応の良かった分位を翌日買っても+5日の超過収益は統計的にゼロと区別できなかった",
-      "テクニカル指標の「使える9個」は、8区分すべてで超過収益が +0.3% を超えたもの。判定は基準に対するもので、指標そのものの優劣ではない",
+      "テクニカル指標の判定は2026-12-20に改めた(2つの物差しの記号 ◎○▲△×)。以前の判定とは違う。判定は物差しに対するもので、指標そのものの優劣ではない",
       "レバレッジ・インバースETFの数字は、日経が12年で約4倍になった上昇相場のもの。verification_caveats を必ず一緒に読むこと",
     ],
     roadmap: {

@@ -32,7 +32,9 @@ const TOOL_LINES_EN = {
     "p-value. Filter by `name`. Plus five crash-precursor gauges and a 7-flag ignition meter.",
   get_candlestick_verdict:
     "All 12 classic Japanese candlestick patterns (three soldiers, head-and-shoulders, three gaps and the rest) "
-    + "tested on 1,550 TSE Prime stocks over 10.5 years. None of them cleared the adoption bar - "
+    + "tested on 1,550 TSE Prime stocks over 10.5 years. Under re-check since 2026-12-20: the four patterns built on "
+    + "peak and trough detection (triple top, head-and-shoulders, triple bottom, inverse head-and-shoulders) used "
+    + "values from after the signal date, so their figures are withdrawn. None of the rest cleared the adoption bar - "
     + "the reason each one failed is the part worth reading.",
   get_event_reaction:
     "What followed an event, from three separate studies: 27 event types (earthquakes, rate decisions, tariffs, "
@@ -41,8 +43,9 @@ const TOOL_LINES_EN = {
     + "are deliberately excluded.",
   get_indicator_verdict:
     "26 technical indicators (RSI, MACD, moving-average crossover, Bollinger and the rest) traded exactly as the "
-    + "textbooks describe, across TOPIX500 over 10 years and roughly 500,000 trades. Nine cleared every regime; "
-    + "thirteen did not, and those thirteen are mostly the ones beginners learn first.",
+    + "textbooks describe, across TOPIX500 over 10 years. Verdicts were revised on 2026-12-20: each indicator is "
+    + "now judged against two yardsticks (random entry, and the same-day average of all stocks) and marked "
+    + "with one of five symbols. The counts are in the response.",
   get_etf_decay:
     "Twelve years of measured decay in leveraged and inverse ETFs on the Nikkei 225 - yearly theory against actual, "
     + "win rate by holding period, profit factor by market condition, and what happened across 305 attempts to "
@@ -92,10 +95,12 @@ twelve years of leveraged-ETF decay,
 a daily mean-reversion rule, a market-regime classifier, and crash-precursor gauges.
 The underlying research is published as books by the operator.
 
-It also returns what did **not** work. All 12 candlestick patterns were rejected, including
-the one with the highest profit factor (3.04) - it flipped sign between the first half of the
-sample and the second, which is what an artifact of hindsight looks like. Results that failed
-are kept and returned with the same weight as results that passed.
+It also returns what did **not** work. None of the 12 candlestick patterns cleared the adoption
+bar. Among those whose figures still stand, even the one with the highest profit factor (3.04)
+flipped sign between the first half of the sample and the second, which is what an artifact of
+hindsight looks like. Results that failed are kept and returned with the same weight as results
+that passed. When a result turns out to be wrong, it is withdrawn and marked as under re-check
+rather than left in place.
 
 ## Disclaimer
 
@@ -113,6 +118,8 @@ Any client:   POST JSON-RPC 2.0 to ${CANONICAL_ENDPOINT}
 - Data updates on Japan Exchange trading days; see \`list_tools_guide\` for exact times (JST).
 - The anomaly dataset is a fixed snapshot from the book's corrected edition (2026-10-20; data through 2026-08), not updated daily.
 - The candlestick, event, indicator and ETF datasets are fixed snapshots from the same research, not updated daily.
+- The indicator verdicts were revised on 2026-12-20 (a re-check with two yardsticks). The candlestick study is under
+  re-check: figures for the patterns built on peak and trough detection are withdrawn until the new tables are ready.
 - Results that failed are returned with their caveats attached. Read them: the ETF figures come from
   twelve years in which the Nikkei roughly quadrupled, and that context changes what they mean.
 - Rate limits are not enforced today; please be reasonable.
