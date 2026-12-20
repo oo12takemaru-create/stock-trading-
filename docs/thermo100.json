@@ -1,16 +1,16 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-19T03:16:34+09:00",
+ "updated": "2026-12-21T08:04:08+09:00",
  "trade_date": "2026-12-18",
- "value": 27,
+ "value": 28,
  "regime": "BEARISH",
  "regime_jp": "弱気",
  "band": {
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 51.6,
- "overall_position": 30.6,
+ "position_in_band": 54.1,
+ "overall_position": 31.8,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -19,21 +19,21 @@
    "value": 24,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 3
+   "diff": 4
   },
   "week": {
    "d": "2026-12-11",
    "value": 17,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 10
+   "diff": 11
   },
   "month": {
    "d": "2026-11-19",
    "value": 16,
    "regime": "BEARISH",
    "regime_jp": "弱気",
-   "diff": 11
+   "diff": 12
   }
  },
  "year": {
@@ -80,8 +80,8 @@
    "label": "S&P500と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -1.21,
-   "pos": 14.7,
+   "raw": -1.06,
+   "pos": 15.3,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 18.23,
-   "pos": 41.9,
+   "raw": 17.39,
+   "pos": 47.3,
    "weight": 0.2
   }
  ],
@@ -247,16 +247,16 @@
      "n_days": 310,
      "episodes": 39,
      "r5": {
-      "n": 305,
+      "n": 306,
       "avg": 0.54,
       "med": 0.81,
-      "up_pct": 65.2
+      "up_pct": 65.4
      },
      "r20": {
-      "n": 294,
+      "n": 295,
       "avg": 2.49,
       "med": 3.12,
-      "up_pct": 75.2
+      "up_pct": 75.3
      },
      "sankou": false
     }
@@ -364,16 +364,16 @@
      "n_days": 765,
      "episodes": 78,
      "r5": {
-      "n": 758,
+      "n": 759,
       "avg": 0.47,
-      "med": 0.58,
-      "up_pct": 62.7
+      "med": 0.59,
+      "up_pct": 62.6
      },
      "r20": {
-      "n": 744,
+      "n": 745,
       "avg": 1.59,
-      "med": 1.88,
-      "up_pct": 68.0
+      "med": 1.91,
+      "up_pct": 68.1
      },
      "sankou": false
     }
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.3
+      "up_pct": 53.5
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -445,13 +445,13 @@
       "n": 912,
       "avg": 0.03,
       "med": 0.03,
-      "up_pct": 50.9
+      "up_pct": 50.8
      },
      "r20": {
       "n": 912,
       "avg": 0.52,
       "med": 0.92,
-      "up_pct": 60.5
+      "up_pct": 60.3
      },
      "sankou": false
     }
@@ -481,16 +481,16 @@
      "n_days": 2442,
      "episodes": 1,
      "r5": {
-      "n": 2434,
+      "n": 2435,
       "avg": 0.19,
       "med": 0.25,
       "up_pct": 55.4
      },
      "r20": {
-      "n": 2419,
+      "n": 2420,
       "avg": 0.99,
       "med": 1.19,
-      "up_pct": 63.7
+      "up_pct": 63.6
      },
      "sankou": false
     }
@@ -1018,7 +1018,7 @@
  },
  "radar_check": {
   "radar_json_regime": "BEARISH",
-  "radar_json_day": "2026-12-18",
-  "same": true
+  "radar_json_day": "2026-12-20",
+  "same": null
  }
 }
