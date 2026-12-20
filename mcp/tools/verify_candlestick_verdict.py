@@ -9,14 +9,17 @@
 ■ 何を見るか
   1. 12本そろっているか
   2. 数字が元CSVと1つずつ合うか（取引回数・勝率・PF・平均超過・p値／3窓すべて）
-  3. **verdict が全部 not_adopted か**（採用はゼロ本。1本でも adopted なら不合格）
-  4. 別枠は逆三尊だけか
+     ── 数字を残している形だけ。測り直し中の形は数字を持たない
+  3. **verdict が not_adopted と under_recheck だけか**（採用はゼロ本）
+     **測り直し中の顔ぶれが、検出コードから決めた「山と谷を使う形」と同じか**
+     **測り直し中の形に数字が1つも無いか**（決めた欄のほかを持たない）
+  4. 「別枠で保持」の印（filter_candidate）が残っていないか
   5. **三空叩き込みの不採用理由が全文で入っているか**
-     ── PF 3.04 でも落ちた理由がこのツールで最も価値のある答えなので、
+     ── PF が最も高くても落ちた理由がこのツールで最も価値のある答えなので、
         要約されていたら不合格にする
-  6. **逆三尊の不採用理由が差し替わっているか**
-     ── 元の文には「回避フィルターの候補」という検証者の設計メモが入っている。
-        そのまま出すと行動の指示に読める
+  6. **取り下げた言い切りが残っていないか**
+     ── 逆三尊の「通説と正反対」「すべてで符号が変わらなかった」「別枠で保持」の類。
+        元の文にあった「回避フィルターの候補」という検証者の設計メモも
   7. 法務の線: 銘柄コード・銘柄名・推奨語が1つも無いか
   8. 応答サイズ（要約版と1件 detail の両方）
 
@@ -63,6 +66,15 @@ NG_WORDS = [
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from legal_check import find_codes  # noqa: E402
+import build_candlestick_verdict as B  # noqa: E402  山谷を使う形の決め方は build と同じものを使う
+
+# 測り直し中の形が持ってよい欄（これ以外＝数字が入っていたら不合格）。
+# primary（空の箱）と rejection_reason（取り下げの理由）は、旧いサーバーが読む欄
+WITHDRAWN_KEYS = {"pattern_id", "name", "aliases", "direction", "direction_note",
+                  "verdict", "status", "recheck_reason", "primary", "rejection_reason"}
+# 取り下げた言い切り。どこにも残さない
+RETRACTED = ["正反対", "すべてで符号が変わらなかった", "別枠", "回避フィルター", "買わない",
+             "ビルダー側", "filter_candidate"]
 
 fails = []
 ok = lambda m: print("OK   %s" % m)
@@ -92,10 +104,13 @@ def main():
     else:
         ng("本数が違う: %d 本（12 のはず）" % len(pats))
 
-    # ---- 2. 数字が元CSVと合うか（3窓すべて）
+    withdrawn_ids, _ = B.peak_trough_rule_ids()
+    kept = [p for p in pats if p["pattern_id"] not in withdrawn_ids]
+
+    # ---- 2. 数字が元CSVと合うか（3窓すべて。数字を残している形だけ）
     bad = 0
     checked = 0
-    for p in pats:
+    for p in kept:
         key = TO_CSV.get(p["pattern_id"])
         if not key:
             ng("%s: 元CSVとの対応が TO_CSV に無い" % p["pattern_id"])
@@ -130,7 +145,7 @@ def main():
         ok("すべての数字が元CSVと一致（%d 窓）" % checked)
 
     # primary が by_horizon のどれかと同じであること
-    for p in pats:
+    for p in kept:
         hs = {w["hold_days"]: w for w in p["by_horizon"]}
         pr = p["primary"]
         if hs.get(pr["hold_days"]) != pr:
@@ -139,18 +154,41 @@ def main():
     else:
         ok("primary が by_horizon の該当窓と一致")
 
-    # ---- 3. ★採用はゼロ本★
+    # ---- 3. ★採用はゼロ本・測り直し中の形は数字を持たない★
     verdicts = {}
     for p in pats:
         verdicts[p["verdict"]] = verdicts.get(p["verdict"], 0) + 1
-    if verdicts == {"not_adopted": 12}:
-        ok("verdict は12本すべて not_adopted（採用ゼロ本）")
+    want = {"not_adopted": len(kept), "under_recheck": len(withdrawn_ids)}
+    if verdicts == want:
+        ok("verdict の内訳: %s（採用ゼロ本）" % verdicts)
     else:
-        ng("verdict の内訳が想定と違う: %s" % verdicts)
-    if doc["summary"]["adopted"] == 0:
-        ok("summary.adopted が 0")
+        ng("verdict の内訳が想定と違う: %s（想定 %s）" % (verdicts, want))
+    got_ids = sorted(p["pattern_id"] for p in pats if p["verdict"] == "under_recheck")
+    if got_ids == withdrawn_ids:
+        ok("測り直し中は、検出コードで山と谷を使う形と同じ: %s" % got_ids)
     else:
-        ng("summary.adopted が %s（0 のはず）" % doc["summary"]["adopted"])
+        ng("測り直し中の顔ぶれが検出コードと違う: %s / %s" % (got_ids, withdrawn_ids))
+    for p in pats:
+        if p["verdict"] != "under_recheck":
+            continue
+        extra = sorted(set(p) - WITHDRAWN_KEYS)
+        if extra or p["primary"] != {} or p.get("status") != "under_recheck" or not p.get("recheck_reason"):
+            ng("%s: 測り直し中なのに数字か余分な欄がある: %s" % (p["name"], extra or p["primary"]))
+            break
+    else:
+        ok("測り直し中の形に数字が1つも無い")
+    s = doc["summary"]
+    if (s["adopted"], s["not_adopted"], s["under_recheck"], s["patterns_tested"]) == \
+            (0, len(kept), len(withdrawn_ids), len(pats)):
+        ok("summary の数え方が合う: %s" % s)
+    else:
+        ng("summary が items と合わない: %s" % s)
+    notice = doc.get("recheck_notice") or {}
+    if notice.get("message", "").startswith("この検証は測り直し中です") and \
+            all(p["name"] in notice["message"] for p in pats if p["verdict"] == "under_recheck"):
+        ok("測り直し中の知らせに、取り下げた形の名前がすべて入っている")
+    else:
+        ng("測り直し中の知らせが無いか、取り下げた形の名前が欠けている")
 
     # 元JSONの adoption が全部 rejected であることも見る（元が変わったら気づく）
     if os.path.exists(JSON_SRC):
@@ -162,12 +200,12 @@ def main():
             ng("元データの adoption が変わっている: %s → verdict を見直すこと"
                % sorted(adoptions))
 
-    # ---- 4. 別枠は逆三尊だけか
-    filters = [p["pattern_id"] for p in pats if p.get("filter_candidate")]
-    if filters == ["sakata_gyaku_sanzon"]:
-        ok("別枠で保持は逆三尊のみ")
+    # ---- 4. 「別枠で保持」の印が残っていないか
+    filters = [p["pattern_id"] for p in pats if "filter_candidate" in p or "filter_note" in p]
+    if not filters:
+        ok("別枠の印（filter_candidate）が無い")
     else:
-        ng("別枠の顔ぶれが違う: %s" % filters)
+        ng("別枠の印が残っている: %s" % filters)
 
     # ---- 5. ★三空叩き込みの理由が全文か★
     tataki = next(p for p in pats if p["pattern_id"] == "sakata_sanku_tatakikomi")
@@ -178,30 +216,27 @@ def main():
             break
     else:
         ok("三空叩き込みの不採用理由が全文で入っている（%d 文字）" % len(reason))
-    if tataki["primary"]["pf"] == 3.036:
-        ok("三空叩き込みの PF 3.036 が出ている（高PFでも不採用の例）")
+    if tataki["pattern_id"] in withdrawn_ids:
+        ng("三空叩き込みが山と谷を使う形に入っている（key_finding を見直す）")
     else:
-        ng("三空叩き込みの PF が %s" % tataki["primary"]["pf"])
+        ok("三空叩き込みは山と谷を使わない形（数字を残してよい）")
+    top = max(kept, key=lambda p: p["primary"]["pf"])
+    if top is tataki and ("PF %.2f" % tataki["primary"]["pf"]) in doc["key_finding"]:
+        ok("三空叩き込みの PF %.2f が、数字を残す形で最も高く、key_finding と合う"
+           % tataki["primary"]["pf"])
+    else:
+        ng("三空叩き込みの PF が最も高くないか、key_finding の数字と違う")
     if tataki["primary"]["checks_failed"]:
         ok("どの基準で落ちたかが出ている: %s" % tataki["primary"]["checks_failed"])
     else:
         ng("三空叩き込みの checks_failed が空")
 
-    # ---- 6. ★逆三尊の理由が差し替わっているか★
-    gyaku = next(p for p in pats if p["pattern_id"] == "sakata_gyaku_sanzon")
-    g_reason = gyaku["rejection_reason"]
-    if os.path.exists(JSON_SRC):
-        orig = next(r for r in src["rules"] if r["rule_id"] == "sakata_gyaku_sanzon")
-        if g_reason == orig["rejection_reason"]:
-            ng("逆三尊の理由が元のまま（設計メモを含むので差し替えること）")
-        else:
-            ok("逆三尊の理由は差し替え済み")
-    for word in ("回避フィルター", "買わない", "ビルダー側"):
-        if word in g_reason:
-            ng("逆三尊の理由に社内向けの語が残っている: %s" % word)
-            break
+    # ---- 6. ★取り下げた言い切りが残っていないか★
+    left = [w for w in RETRACTED if w in json.dumps(doc, ensure_ascii=False)]
+    if left:
+        ng("取り下げた言い切り・社内向けの語が残っている: %s" % left)
     else:
-        ok("逆三尊の理由に社内向けの語が無い")
+        ok("取り下げた言い切り・社内向けの語が無い（%d 語と照合）" % len(RETRACTED))
 
     # ---- 7. ★法務の線★
     blob = json.dumps(doc, ensure_ascii=False)
@@ -238,7 +273,8 @@ def main():
     # ---- 8. 返すべきものが揃っているか
     for key, label in (("disclaimer", "免責"), ("source_book", "出所の書籍"),
                        ("headline", "結論の1行"), ("key_finding", "高PFでも不採用の理由"),
-                       ("criteria", "採用基準"), ("policy", "不採用も開示する方針")):
+                       ("criteria", "採用基準"), ("policy", "不採用も開示する方針"),
+                       ("recheck_notice", "測り直し中の知らせ")):
         if doc.get(key):
             ok("%s がある" % label)
         else:
@@ -255,7 +291,7 @@ def main():
                           if k not in ("by_horizon", "regime", "size_reference",
                                        "params_tested")} for p in doc["patterns"]]
     n_light = len(json.dumps(light, ensure_ascii=False).encode("utf-8"))
-    n_one = len(json.dumps(doc["patterns"][0], ensure_ascii=False).encode("utf-8"))
+    n_one = max(len(json.dumps(p, ensure_ascii=False).encode("utf-8")) for p in doc["patterns"])
     for label, n in (("一覧（既定）", n_light), ("1件の詳細", n_one)):
         if n <= 51200:
             ok("%s %s バイト（50KB 以内）" % (label, f"{n:,}"))

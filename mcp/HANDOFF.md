@@ -129,9 +129,9 @@ workers.dev を案内していないか。
 | `get_daily_signals` | `docs/free_scanner.json` | `strategy`(bnfのみ), `include_watch` | judge=signal→`rule_hit`、watch→`watch` に言い換え。価格・株数は元JSONに無い |
 | `get_market_regime` | `docs/radar.json`, `docs/market_jiai.json`, `docs/radar_history.json` | `history_days`(0〜60) | 銘柄名なし・件数のみ |
 | `get_anomaly_summary` | `docs/anomaly_results.json`, `docs/gauge.json`, `docs/crash.json` | `name`, `detail` | ジンクス50本の検証結果 + 『暴落は、減衰する』5前兆 + 着火メーター7フラグ |
-| `get_candlestick_verdict` | `docs/candlestick_verdict.json` | `pattern`, `detail` | 酒田五法12本。**採用ゼロ本**。落ちた基準と不採用理由を返す |
+| `get_candlestick_verdict` | `docs/candlestick_verdict.json` | `pattern`, `detail` | 酒田五法12本。**採用ゼロ本**。落ちた基準と不採用理由を返す。**測り直し中(2026-12-20)**: 山と谷を使う4本は数字を取り下げ |
 | `get_event_reaction` | `docs/event_reaction.json`, `earnings_drift.json`, `supply_demand_events.json` | `event`, `detail` | **3つの検証を統合**。出来事27種 / 決算後ドリフト / 指数の入替 |
-| `get_indicator_verdict` | `docs/indicator_verdict.json` | `name`, `detail` | テクニカル指標26種。**使える9 / 条件付き4 / 捨てろ13** |
+| `get_indicator_verdict` | `docs/indicator_verdict.json` | `name`, `detail` | テクニカル指標26種。**2つの物差しの記号 ◎○▲△×**(2026-12-20 に改めた判定) |
 | `get_etf_decay` | `docs/etf_decay.json` | `code`, `detail` | レバレッジ・インバースETFの減価12年。戻り待ち305回 |
 | `list_tools_guide` | なし(静的) | なし | 更新時刻・遅延・制限・免責・ロードマップ |
 
@@ -149,16 +149,18 @@ workers.dev を案内していないか。
 
 **★酒田は採用ゼロ本★**(2026-09-17 Fable 判断)
 
-- 元データ12本すべてが `adoption: "rejected"`。`verdict` は `not_adopted` の1値だけを使う。
-  **`adopted` は使わない**。起動文には「採用2本」とあったが、実データが正。
-- 逆三尊のみ `filter_candidate: true` を併記(元データの `status` が `candidate`)。
-  ただし verdict は `not_adopted`。採用ではない。
-- **三空叩き込み(PF 3.04)の不採用理由は要約せず全文で返す。**
+- 元データ12本すべてが `adoption: "rejected"`。**`adopted` は使わない**。
+- **★測り直し中(2026-12-20)★** 書籍の担当が検証コードに先読みを見つけた(山と谷を決めるのに、
+  形の成立日より先の値を使っていた)。山と谷の検出(`detectors_sakata.py` の `_peaks` / `_troughs`
+  → `common.py` の `find_peaks_simple`)を使う形は、`verdict: "under_recheck"` にして**数字を1つも返さない**。
+  どの形が当たるかは `build_candlestick_verdict.py` の `peak_trough_rule_ids()` が検出コードを読んで決める
+  (今は 三山・三尊天井・三川(トリプルボトム)・逆三尊)。応答の先頭に `recheck_notice` を置く。
+  ほかの形の数字は残すが、比べ方の見直しで判定が変わる見込み。**新しい表が来たら元 JSON ごと差し替える。**
+- 逆三尊の「別枠で保持」(`filter_candidate`)は、測り直しで言えなくなったので外した。
+- **三空叩き込みの不採用理由は要約せず全文で返す。**
   「発見期と確認期に分けると符号が反転する」— PF が高くても採用できない理由は
   他のどこにも書いていない。このツールで最も価値のある答えなので、test で固定している。
-- **逆三尊の不採用理由だけは元の文を使わない。** 元には「『この形が出た直後は買わない』という
-  回避フィルターの候補」という検証者の設計メモが入っており、そのまま出すと行動の指示に読める。
-  `build_candlestick_verdict.py` の `REASON_OVERRIDE` で差し替え、verify が差し替え済みかを確かめる。
+  三空叩き込みは山と谷を使わない形(窓の数え方だけ)なので、数字を残している。
 
 **★連想は銘柄バスケットを読み込まない★**
 
@@ -286,29 +288,21 @@ test は **配列で銘柄を返すキーが1つも無いこと** と **counts �
 
 ### 4-0-2. 指標26種とETF減価(2026-09-17 追加・v0.2 Step2)
 
-- 実体: `docs/indicator_verdict.json`(26種・43KB)、`docs/etf_decay.json`(26KB)。固定データ。
+- 実体: `docs/indicator_verdict.json`(26種)、`docs/etf_decay.json`(26KB)。固定データ。
 - 生成: `build_indicator_verdict.py` / `build_etf_decay.py`。検証: `verify_*.py`。
 
-**★指標26種は「判定の正本」が2つある★**
+**★指標26種の判定は 2026-12-20 に改めた★**
 
-| | 出どころ | 中身 |
-|---|---|---|
-| 統計 | `physics_dex/results/summary.csv` | 勝率・期待値・PF・8区分の超過 |
-| **3段判定** | **書籍21の原稿 `結合原稿_第3稿.md` の「全判定早見表」** | 使える9 / 条件付き4 / 捨てろ13 |
-
-CSV にも `判定(下書き)` 列があるが**古い**(下書きでは「使える」が17個)。
-起動文の指示どおり**書籍の判定を正**とする。
-
-**ただし「使える9個」は数字から再現できる。**
-8区分すべてで超過が +0.3% 超＝ちょうど9個で、書籍の「使える」と完全一致する。
-`verify_indicator_verdict.py` が毎回検算しており、基準と判定がずれたら落ちる。
-「条件付き」と「捨てろ」の境目は数字だけでは決まらない(同じ2区分落ちでも両方に分かれる)ので、
-ここは原稿を正本として読む。
-
-**書籍本文の「一言」は取り込まない。**
-『衰弱進行中。新規学習は非推奨』のように推奨語を含み、そもそも統計ではなく著者の評価。
-代わりに `below_bar`(+0.3% に届かなかった区分)を計算で出し、
-**なぜその判定なのかを数字で示す**(酒田の `checks_failed` と同じ)。
+- 出どころは再点検の結果 `株式投資開発/physics_dex_recheck_2026-10/results_v2/results.json` の1か所。
+  物差しは2本(①ランダムに買った場合との差 ②同じ日の全銘柄平均との差)。決まりは
+  `株関係全体の統括/検証の物差し_統括決定_2026-10-21.md`。記号は ◎○▲△×、総合は出口A・Bの弱い方。
+- **サイト(ruletrade-site の `_tools/technical_source.py`・`build_technical.py` → `assets/data/technical.json`)と
+  同じ決まりで作る。** `verify_indicator_verdict.py --site <technical.json>` が判定26件と返す数字の全部・
+  根拠の文・記号の意味を突き合わせる。
+- 返す数字はサイトの公開の線と同じ(出口Aの売買の数・勝率(参考値)・2つの差)。
+  出口Bの数字・相場環境別や時期別の成績・p値は返さない。
+- 書籍21の原稿の判定(旧い3段)と一言は読まない。原稿から読むのは検証の方法(期間・対象・買いの決まり・コスト)だけ。
+  本は訂正版を準備中なので、応答の `book_note` でそう知らせる。
 
 **★ETFのコードは返す★**
 `1357` / `1570` は起動文 §4-4 が `code` 引数で明示している。

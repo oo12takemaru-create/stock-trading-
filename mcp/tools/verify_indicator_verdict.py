@@ -1,48 +1,50 @@
 # -*- coding: utf-8 -*-
-"""`docs/indicator_verdict.json` を元CSVと書籍の原稿の両方と突き合わせる。
+"""`docs/indicator_verdict.json` を、再点検の結果 results.json と、
+サイトの `assets/data/technical.json` の両方と突き合わせる。
 
 ■ 何を見るか
-  1. 26種そろっているか
-  2. 数字が元CSVと1つずつ合うか（出口A・B の全項目 × 8区分）
-  3. **「使える9個」が「8区分すべてで +0.3% 超」と一致するか**
-     ── 判定と基準がずれたらここで落ちる。書籍の判定を正としつつ、
-        その判定が数字で裏づけられていることを毎回確かめる
-  4. 3段の内訳が 9 / 4 / 13 か、原稿の早見表と1つずつ一致するか
-  5. `below_bar`（+0.3% に届かなかった区分）が正しいか
-     ── 「使える」は空、それ以外は1つ以上
-  6. **書籍本文の「一言」が混ざっていないか**
-     ── 『新規学習は非推奨』のように推奨語を含み、統計でもない
-  7. 銘柄コード・推奨語が無いか / 応答サイズ
+  1. 26種そろっているか（results.json と同じ並び・同じ名前）
+  2. **判定が results.json から組み直したものと一致するか**
+     ── 差の向きと p<0.05 から符号を組み、符号から記号（◎○▲△×）を組み、
+        出口A・Bの弱い方を総合とする。3段とも results.json の値と照合する
+  3. 数字（出口Aの売買の数・勝率・2つの差）が results.json と1つずつ一致するか
+  4. **サイトの technical.json と、判定26件と返す数字の全部が一致するか**
+     ── 記号・名前・出口A/Bの記号・売買の数・勝率・2つの差・根拠の文、
+        記号の名前と意味。MCP とサイトが食い違わないことをここで止める
+  5. 集計（by_verdict）が items と合うか
+  6. 旧い判定の語（使える／条件付き／捨てろ）が残っていないか
+  7. 出さない数字（出口Bの数字・時期別の成績・p値）が入っていないか
+  8. 銘柄コード・推奨語が無いか / 応答サイズ
 
     python mcp/tools/verify_indicator_verdict.py
+    python mcp/tools/verify_indicator_verdict.py --site <ruletrade-site>/assets/data/technical.json
+
+--site を省略したときは、集客サイト企画の site/ の technical.json を読む。
 """
 from __future__ import annotations
 
-import csv
+import argparse
 import io
 import json
 import os
-import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-BOOK = os.path.join(r"C:\Users\kawamura takeshi\書籍販売",
-                    "21_本当に使えるテクニカル指標", "結合原稿_第3稿.md")
-SRC = os.path.join(r"D:\マイドキュメント\Claude\Projects\株式投資開発",
-                   "physics_dex", "results", "summary.csv")
 DOC = os.path.join(ROOT, "docs", "indicator_verdict.json")
+SITE_DEFAULT = os.path.join(r"D:\マイドキュメント\Claude\Projects\集客サイト企画",
+                            "site", "assets", "data", "technical.json")
 
-BENCH = "ランダム(ベンチマーク)"
-BAR = 0.3
-REGIME_COLS = ["A_上昇局面超過%", "A_下落局面超過%", "A_前半超過%", "A_後半超過%",
-               "B_上昇局面超過%", "B_下落局面超過%", "B_前半超過%", "B_後半超過%"]
+sys.path.insert(0, HERE)
+import build_indicator_verdict as B  # noqa: E402  決まり（符号・記号）は build と同じものを使う
+from legal_check import find_codes  # noqa: E402
 
 NG_WORDS = ["推奨", "おすすめ", "お勧め", "買うべき", "売るべき", "買い時", "売り時",
-            "儲か", "必勝", "狙い目", "勝てる"]
-
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from legal_check import find_codes  # noqa: E402
+            "儲か", "必勝", "狙い目", "勝てる", "買え", "注目"]
+OLD_WORDS = ["使える", "条件付き", "捨てろ", "usable", "conditional", "not_usable"]
+# 出さない数字の欄（旧い版にあったもの）
+DROPPED_KEYS = ["regimes", "below_bar", "below_bar_count", "pf", "payoff", "expectancy_pct",
+                "excess_expectancy_pct", "p_value", "benchmark"]
 
 fails = []
 ok = lambda m: print("OK   %s" % m)
@@ -53,182 +55,162 @@ def ng(m):
     fails.append(m)
 
 
-def num(v):
-    s = str(v).replace("%", "").strip()
-    try:
-        return float(s)
-    except ValueError:
-        return None
+def keys_of(v, acc):
+    if isinstance(v, dict):
+        for k, x in v.items():
+            acc.add(k)
+            keys_of(x, acc)
+    elif isinstance(v, list):
+        for x in v:
+            keys_of(x, acc)
+    return acc
 
 
 def main():
-    for p in (BOOK, SRC):
-        if not os.path.exists(p):
-            print("元データが見つかりません（別の端末では検証をとばします）: %s" % p)
-            return 0
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--site", default=SITE_DEFAULT, help="サイトの assets/data/technical.json")
+    args = ap.parse_args()
+
+    if not os.path.exists(B.RESULTS):
+        print("results.json が見つかりません（別の端末では検証をとばします）: %s" % B.RESULTS)
+        return 0
     doc = json.load(io.open(DOC, encoding="utf-8"))
     items = doc["items"]
-    rows = {r["指標"]: r for r in csv.DictReader(io.open(SRC, encoding="utf-8-sig"))}
-    bench = rows.pop(BENCH)
+    src = B.load_items(B.load_results())   # ここで符号・記号の照合（assert）も走る
+    by_name = {d["name"]: d for d in src}
 
-    # 原稿の早見表（判定の正本）と、そこに書かれた「一言」
-    book = {}
-    phrases = []
-    s = io.open(BOOK, encoding="utf-8").read()
-    blk = s[s.index("# 全判定早見表"):][:4000]
-    for m in re.finditer(
-            r"^\|\s*[◎△×](使える|条件付き|捨てろ)\s*\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$",
-            blk, re.M):
-        book[m.group(2)] = m.group(1)
-        if m.group(4).strip():
-            phrases.append(m.group(4).strip())
-
-    # ---- 1. 本数
-    if len(items) == 26 == len(rows) == len(book):
-        ok("26種そろっている（JSON / 元CSV / 原稿の早見表）")
+    # ---- 1. 本数と並び
+    if [it["indicator"] for it in items] == [d["name"] for d in src] and len(items) == 26:
+        ok("26種が results.json と同じ並びでそろっている")
     else:
-        ng("本数が違う: JSON %d / CSV %d / 原稿 %d" % (len(items), len(rows), len(book)))
+        ng("指標の顔ぶれか並びが results.json と違う")
 
-    # ---- 2. 数字が元CSVと合うか
+    # ---- 2・3. 判定と数字が results.json と一致するか
     bad = 0
     for it in items:
-        r = rows.get(it["indicator"])
-        if not r:
-            ng("元CSVに無い指標: %s" % it["indicator"])
+        d = by_name.get(it["indicator"])
+        if not d:
+            ng("%s: results.json に無い" % it["indicator"])
+            bad += 1
             continue
-        if it["category"] != r["カテゴリ"]:
-            ng("%s: カテゴリが違う" % it["indicator"]); bad += 1
-        pairs = [
-            (it["exit_a"]["trades"], r["A_トレード数"], "A取引数"),
-            (it["exit_a"]["win_rate_pct"], r["A_勝率%"], "A勝率"),
-            (it["exit_a"]["payoff"], r["A_ペイオフ"], "Aペイオフ"),
-            (it["exit_a"]["expectancy_pct"], r["A_期待値%"], "A期待値"),
-            (it["exit_a"]["excess_expectancy_pct"], r["A_超過期待値%"], "A超過"),
-            (it["exit_b"]["trades"], r["B_トレード数"], "B取引数"),
-            (it["exit_b"]["win_rate_pct"], r["B_勝率%"], "B勝率"),
-            (it["exit_b"]["payoff"], r["B_ペイオフ"], "Bペイオフ"),
-            (it["exit_b"]["expectancy_pct"], r["B_期待値%"], "B期待値"),
-            (it["exit_b"]["excess_expectancy_pct"], r["B_超過期待値%"], "B超過"),
-            (it["exit_b"]["pf"], r["B_PF"], "B_PF"),
-        ]
-        for got, want, label in pairs:
-            w = num(want)
-            if w is None or abs(w - got) > 0.005:
-                ng("%s %s: %s ≠ CSV %s" % (it["indicator"], label, got, want)); bad += 1
-        # 8区分
-        for reg, col in zip(it["regimes"], REGIME_COLS):
-            w = num(r[col])
-            if w is None or abs(w - reg["excess_pct"]) > 0.005:
-                ng("%s %s: 区分の超過が違う" % (it["indicator"], col)); bad += 1
+        pairs = [("総合の判定", it["verdict"], d["mark"]),
+                 ("出口Aの判定", it["exit_a"]["verdict"], d["judge_a"]),
+                 ("出口Bの判定", it["exit_b"]["verdict"], d["judge_b"]),
+                 ("記号の名前", it["verdict_label"], B.LABEL[d["mark"]]),
+                 ("売買の数", it["exit_a"]["trades"], d["trades_a"]),
+                 ("勝率", it["exit_a"]["win_rate_pct"], d["winrate_a"]),
+                 ("ランダムとの差", it["exit_a"]["diff_vs_random_pct"], d["diff_random_a"]),
+                 ("同じ日の全銘柄平均との差", it["exit_a"]["diff_vs_sameday_pct"], d["diff_sameday_a"]),
+                 ("分類", it["category"], d["category"])]
+        for label, a, b in pairs:
+            if a != b:
+                ng("%s: %s %r ≠ results.json %r" % (it["indicator"], label, a, b))
+                bad += 1
+        if max(it["exit_a"]["verdict"], it["exit_b"]["verdict"], key=B.MARKS.index) != it["verdict"]:
+            ng("%s: 総合が出口A・Bの弱い方になっていない" % it["indicator"])
+            bad += 1
     if bad == 0:
-        ok("すべての数字が元CSVと一致（%d 種 × 19項目）" % len(items))
+        ok("判定26件と数字（売買の数・勝率・2つの差）が results.json と一致")
 
-    # ベンチマークも元CSVと合っているか（超過収益の基準点なので外せない）
-    b = doc["benchmark"]
-    if (abs(num(bench["A_勝率%"]) - b["exit_a_win_rate_pct"]) < 0.005
-            and abs(num(bench["B_PF"]) - b["exit_b_pf"]) < 0.005):
-        ok("ベンチマーク（ランダムな売買）の数字も一致")
+    # ---- 4. ★サイトの technical.json と突き合わせる★
+    if not os.path.exists(args.site):
+        ng("サイトの technical.json が見つからない: %s（--site で渡す）" % args.site)
     else:
-        ng("ベンチマークの数字が元CSVと違う")
+        site = json.load(io.open(args.site, encoding="utf-8"))
+        if "legend" not in site or "indicators" not in site:
+            ng("サイトの technical.json が旧い形（再点検の判定がまだ入っていない版？）: %s" % args.site)
+        else:
+            sind = {x["name"]: x for x in site["indicators"]}
+            if set(sind) != {it["indicator"] for it in items}:
+                ng("サイトと MCP で指標の顔ぶれが違う: %s"
+                   % sorted(set(sind) ^ {it["indicator"] for it in items}))
+            n_verdict = n_num = 0
+            sbad = 0
+            for it in items:
+                x = sind.get(it["indicator"])
+                if not x:
+                    continue
+                checks = [("order", it["order"], x["order"]),
+                          ("category", it["category"], x["category"]),
+                          ("mark", it["verdict"], x["mark"]),
+                          ("label", it["verdict_label"], x["label"]),
+                          ("judge_a", it["exit_a"]["verdict"], x["judge_a"]),
+                          ("judge_b", it["exit_b"]["verdict"], x["judge_b"]),
+                          ("trades_a", it["exit_a"]["trades"], x["trades_a"]),
+                          ("winrate_a", it["exit_a"]["win_rate_pct"], x["winrate_a"]),
+                          ("diff_random_a", it["exit_a"]["diff_vs_random_pct"], x["diff_random_a"]),
+                          ("diff_sameday_a", it["exit_a"]["diff_vs_sameday_pct"], x["diff_sameday_a"]),
+                          ("reason", it["reason"], x["reason"])]
+                for label, a, b in checks:
+                    if a != b:
+                        ng("%s: %s が サイト %r ≠ MCP %r" % (it["indicator"], label, b, a))
+                        sbad += 1
+                    elif label == "mark":
+                        n_verdict += 1
+                    elif label in ("trades_a", "winrate_a", "diff_random_a", "diff_sameday_a"):
+                        n_num += 1
+            leg = {x["mark"]: x for x in site["legend"]}
+            for k, v in doc["verdict_values"].items():
+                if leg.get(k, {}).get("label") != v["label"] or leg.get(k, {}).get("meaning") != v["meaning"]:
+                    ng("記号 %s の名前か意味がサイトと違う" % k)
+                    sbad += 1
+            if site.get("meta", {}).get("revised") != doc["revision_notice"]["date"]:
+                ng("判定を改めた日がサイトと違う: サイト %s / MCP %s"
+                   % (site.get("meta", {}).get("revised"), doc["revision_notice"]["date"]))
+                sbad += 1
+            if sbad == 0:
+                ok("サイトの technical.json と一致（判定 %d 件・数字 %d 個・根拠の文・記号の名前と意味）"
+                   % (n_verdict, n_num))
+            print("     照合したファイル: %s" % args.site)
 
-    # ---- 3. ★「使える9個」が数字から再現できるか★
-    calc = sorted(n for n, r in rows.items()
-                  if all((num(r[c]) or -99) > BAR for c in REGIME_COLS))
-    said = sorted(it["indicator"] for it in items if it["verdict"] == "usable")
-    if calc == said and len(calc) == 9:
-        ok("「使える」9個が「8区分すべて +%.1f%% 超」と完全に一致" % BAR)
-    else:
-        ng("使えるの顔ぶれが基準と合わない: 計算のみ %s / 判定のみ %s"
-           % (sorted(set(calc) - set(said)), sorted(set(said) - set(calc))))
-
-    # ---- 4. 3段の内訳と、原稿との一致
-    want = {"使える": "usable", "条件付き": "conditional", "捨てろ": "not_usable"}
-    miss = [it["indicator"] for it in items
-            if want.get(book.get(it["indicator"], "")) != it["verdict"]]
-    if miss:
-        ng("原稿の判定と食い違う指標: %s" % miss)
-    else:
-        ok("26種すべての判定が原稿の早見表と一致")
-    s2 = doc["summary"]
-    if (s2["usable"], s2["conditional"], s2["not_usable"]) == (9, 4, 13):
-        ok("内訳は 使える9 / 条件付き4 / 捨てろ13（書籍と一致）")
-    else:
-        ng("内訳が違う: %s" % s2)
-
-    # ---- 5. below_bar（なぜ「使える」でないか）
-    bad = 0
+    # ---- 5. 集計
+    c = {k: 0 for k in B.MARKS}
     for it in items:
-        weak = [reg for reg in it["regimes"] if (reg["excess_pct"] or -99) <= BAR]
-        if len(weak) != it["below_bar_count"] or len(weak) != len(it["below_bar"]):
-            ng("%s: below_bar の数が合わない" % it["indicator"]); bad += 1
-        if it["verdict"] == "usable" and weak:
-            ng("%s: 「使える」なのに基準未達の区分がある" % it["indicator"]); bad += 1
-        if it["verdict"] != "usable" and not weak:
-            ng("%s: 基準は全部通っているのに「使える」でない" % it["indicator"]); bad += 1
-    if bad == 0:
-        ok("below_bar（+%.1f%% に届かなかった区分）が全26種で正しい" % BAR)
-
-    # ---- 6. ★書籍本文の「一言」が混ざっていないか★
-    blob = json.dumps(doc, ensure_ascii=False)
-    leaked = [p for p in phrases if p and p in blob]
-    if leaked:
-        ng("書籍の一言が入っている（推奨語を含み統計でもない）: %s" % leaked[:3])
+        c[it["verdict"]] += 1
+    if doc["summary"]["by_verdict"] == c and doc["summary"]["indicators_tested"] == len(items):
+        ok("集計が items と合う: %s" % "・".join("%s%d" % (k, c[k]) for k in B.MARKS))
     else:
-        ok("書籍の「一言」が1つも入っていない（%d 件と照合）" % len(phrases))
+        ng("集計が items と合わない: %s / %s" % (doc["summary"], c))
+    text_all = json.dumps(doc, ensure_ascii=False)
+    if "・".join("%s%d" % (k, c[k]) for k in B.MARKS) in doc["headline"]:
+        ok("見出しの個数が集計と同じ")
+    else:
+        ng("見出しの個数が集計と違う")
 
-    # ---- 7. 法務の線
-    texts = []
+    # ---- 6. 旧い判定の語
+    hit = [w for w in OLD_WORDS if w in text_all]
+    if hit:
+        ng("旧い判定の語が残っている: %s" % hit)
+    else:
+        ok("旧い判定の語（使える／条件付き／捨てろ）が無い")
+    if doc.get("revision_notice", {}).get("message", "").startswith("判定を改めました"):
+        ok("判定を改めた知らせがある")
+    else:
+        ng("判定を改めた知らせが無い")
 
-    def walk(v):
-        if isinstance(v, str):
-            texts.append(v)
-        elif isinstance(v, dict):
-            for k, x in v.items():
-                texts.append(k)
-                walk(x)
-        elif isinstance(v, list):
-            for x in v:
-                walk(x)
+    # ---- 7. 出さない数字
+    leaked = sorted(keys_of(doc, set()) & set(DROPPED_KEYS))
+    if leaked:
+        ng("出さない欄が入っている: %s" % leaked)
+    else:
+        ok("出口Bの数字・時期別の成績・p値の欄が無い")
 
-    walk(doc)
-    joined = " ".join(texts)
-    # ★数値の中は見ない★（期待値 0.0045 のような小数が4桁コードに見える）
-    codes = find_codes(doc)   # 共通の検査（legal_check.py）
-    # TOPIX500 は指数名、490銘柄は母集団の数。4桁ではないので当たらない
+    # ---- 8. 法務の線
+    codes = find_codes(doc)
     if codes:
-        ng("銘柄コードらしき4桁が文字列に混ざっている: %s" % sorted(set(codes))[:10])
+        ng("銘柄コードらしき4桁が文字列に混ざっている: %s" % codes[:10])
     else:
         ok("銘柄コードが無い（文字列中の4桁はすべて年号）")
-
-    hit = [w for w in NG_WORDS if w in joined]
+    hit = [w for w in NG_WORDS if w in text_all]
     if hit:
         ng("投資助言に読める語が入っている: %s" % hit)
     else:
         ok("推奨語が1つも無い（%d 語と照合）" % len(NG_WORDS))
-
-    for key, label in (("disclaimer", "免責"), ("source_book", "出所の書籍"),
-                       ("headline", "結論の1行"), ("criteria", "判定の基準"),
-                       ("benchmark", "ランダムとの比較基準")):
-        if doc.get(key):
-            ok("%s がある" % label)
-        else:
-            ng("%s が無い" % label)
-
-    # ---- 8. 応答サイズ
-    size = len(blob.encode("utf-8"))
-    print("")
-    print("参考: ファイル全体 %s バイト" % format(size, ","))
-    light = dict(doc)
-    light["items"] = [{k: v for k, v in it.items()
-                       if k not in ("regimes", "below_bar", "aliases")}
-                      for it in doc["items"]]
-    n_light = len(json.dumps(light, ensure_ascii=False).encode("utf-8"))
-    n_one = len(json.dumps(doc["items"][0], ensure_ascii=False).encode("utf-8"))
-    for label, n in (("一覧（既定）", n_light), ("1件の詳細", n_one)):
-        if n <= 51200:
-            ok("%s %s バイト（50KB 以内）" % (label, format(n, ",")))
-        else:
-            ng("%s %s バイト。50KB を超える" % (label, format(n, ",")))
+    size = len(text_all.encode("utf-8"))
+    if size <= 51200:
+        ok("ファイル全体 %s バイト（50KB 以内）" % format(size, ","))
+    else:
+        ng("ファイル全体 %s バイト。50KB を超える" % format(size, ","))
 
     print("")
     print("判定: %s" % ("合格" if not fails else "不合格（%d 件）" % len(fails)))

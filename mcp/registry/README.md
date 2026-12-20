@@ -126,9 +126,10 @@
 > describe, 27 event types with post-earnings drift and index rebalancing, and twelve years of
 > measured decay in leveraged and inverse ETFs.
 >
-> Results that failed are returned with the same weight as results that passed. All 12 candlestick
-> patterns were rejected, including the one with the highest profit factor (3.04) — it flipped sign
-> between the first half of the sample and the second.
+> Results that failed are returned with the same weight as results that passed. None of the 12
+> candlestick patterns cleared the adoption bar; the study is under re-check, and the figures for the
+> four patterns built on peak and trough detection are withdrawn. Among the rest, the one with the
+> highest profit factor (3.04) flipped sign between the first half of the sample and the second.
 >
 > Statistics and verdicts only: no price series, no financial statements, no stock lists, no
 > recommendations. Every response carries a disclaimer. Not investment advice.
@@ -139,11 +140,12 @@
 >
 > ツール8本: 公開ルールの該当銘柄（1件・1営業日遅れ）／地合いの機械判定と3軸スコア／
 > ジンクス50本を61年分で検証した結果／酒田五法12本（東証プライム・10年半）／
-> テクニカル指標26種（TOPIX500・約50万回の売買）／出来事27種と決算後ドリフト・指数の入替／
+> テクニカル指標26種（TOPIX500・10年の売買）／出来事27種と決算後ドリフト・指数の入替／
 > レバレッジ・インバースETFの減価12年。
 >
 > **効かなかったものも同じ重みで返します。** 酒田五法は12本すべてが採用基準を満たしませんでした
-> （最もPFの高い三空叩き込み 3.04 も、期間を前半と後半に分けると符号が反転するため不採用）。
+> （測り直し中で、山と谷を使う4本は数字を取り下げています。数字を残している形で最もPFの高い
+> 三空叩き込み 3.04 も、期間を前半と後半に分けると符号が反転するため不採用）。
 >
 > 返すのは判定結果と統計値のみで、価格系列・財務値・銘柄リスト・売買推奨は含みません。
 > 全レスポンスに免責を付けています。投資助言ではありません。
