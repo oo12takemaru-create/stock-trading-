@@ -413,7 +413,15 @@
     "hi50": 63829,
     "deep_line": 58346,
     "deep_pct_prng": 48,
-    "deep_pct_vix": 43
+    "deep_pct_vix": 43,
+    "result": {
+     "close": 60482.35,
+     "close_date": "2026-12-18",
+     "in80": true,
+     "in50": true,
+     "low": 56803.63,
+     "deep": true
+    }
    },
    "day1": {
     "close": 59623.36,
@@ -595,7 +603,15 @@
     "hi50": 60723,
     "deep_line": 56813,
     "deep_pct_prng": 36,
-    "deep_pct_vix": 27
+    "deep_pct_vix": 27,
+    "result": {
+     "close": 60482.35,
+     "close_date": "2026-12-18",
+     "in80": true,
+     "in50": true,
+     "low": 56803.63,
+     "deep": true
+    }
    },
    "10": {
     "end_date": "2026-12-25",
@@ -734,25 +750,57 @@
     "deep_line": 59306,
     "deep_pct_prng": 48,
     "deep_pct_vix": 43
+   },
+   "day1": {
+    "close": 60482.35,
+    "same_dir": true
+   }
+  },
+  {
+   "date": "2026-12-21",
+   "start": 61465,
+   "start_kind": "朝の先物の水準",
+   "sample": false,
+   "fut_gap": 1.62,
+   "prev_close": 60482.35,
+   "5": {
+    "end_date": "2026-12-25",
+    "lo80": 57448,
+    "hi80": 65419,
+    "lo50": 59634,
+    "hi50": 63701,
+    "deep_line": 59621,
+    "deep_pct_prng": 36,
+    "deep_pct_vix": 22
+   },
+   "10": {
+    "end_date": "2027-01-05",
+    "lo80": 55504,
+    "hi80": 67464,
+    "lo50": 58996,
+    "hi50": 64805,
+    "deep_line": 59621,
+    "deep_pct_prng": 48,
+    "deep_pct_vix": 36
    }
   }
  ],
  "summary": {
   "5": {
-   "n": 9,
-   "in50": 7,
-   "in80": 9,
-   "deep": 6
+   "n": 10,
+   "in50": 8,
+   "in80": 10,
+   "deep": 7
   },
   "10": {
-   "n": 4,
-   "in50": 2,
-   "in80": 4,
-   "deep": 4
+   "n": 5,
+   "in50": 3,
+   "in80": 5,
+   "deep": 5
   },
   "day1": {
-   "n": 13,
-   "same": 9
+   "n": 14,
+   "same": 10
   }
  },
  "note": "AI朝刊の新しい形（試し）の答え合わせの控え。貯めるだけで、成績のページには出していない。sample=true は手元で作った見本で、集計に入れない"
