@@ -436,5 +436,41 @@ ok(P2.yotei is None and all("相場の予定" not in r[0] for r in N.market_rows
 P3 = N.Facts(date(2026, 12, 9)); P3.build()
 ok(P3.yotei is None and N.compose(P3, [], "p" * 64)["subject"] == "【株レーダー】様子見の朝｜12/9 朝の1通", "予定表が壊れていても1通は今までどおり")
 
+# ── 前の営業日の答え合わせの1行（2026-12-20・ai_record.json の call.rows が正本）
+CR = {"call": {"n": 3, "arthur": {"win": 2, "lose": 1}, "rows": [
+    {"d": "2026-12-16", "a": "down", "f": "down", "ret": -0.28},
+    {"d": "2026-12-17", "a": "up", "f": "up", "ret": 2.99},
+    {"d": "2026-12-18", "a": "up", "f": "up", "ret": -1.2}]}}
+PC = N.prev_call_line
+eq(PC(CR, date(2026, 12, 21)), "12/18（金）の問い: 日経平均は前日の終値より上で引ける → × 外れ（日経平均 −1.20%・通算 2勝1敗）", "答え合わせ: 月曜の朝は金曜の分・外れも同じ形")
+eq(PC(CR, date(2026, 12, 18)), "12/17（木）の問い: 日経平均は前日の終値より上で引ける → ○ 当たり（日経平均 +2.99%）", "答え合わせ: 表の最新が前の営業日でないときは通算を付けない")
+eq(PC(CR, date(2026, 12, 17)), "12/16（水）の問い: 日経平均は前日の終値より下で引ける → ○ 当たり（日経平均 −0.28%）", "答え合わせ: 下の予想")
+eq(PC(CR, date(2026, 12, 22)), None, "答え合わせ: 前の営業日の行が無い日は出さない")
+eq(PC({"call": {"rows": [{"d": "2026-12-18", "a": "up", "ret": 0.0}], "arthur": {"win": 0, "lose": 1}}}, date(2026, 12, 21)),
+   "12/18（金）の問い: 日経平均は前日の終値より上で引ける → × 外れ（日経平均 ±0.00%・通算 0勝1敗）", "答え合わせ: 同じ値は外れ（ai_record.call_hit と同じ）")
+eq(PC({"call": {"rows": [{"d": "2026-12-18", "a": "up", "ret": None}]}}, date(2026, 12, 21)), None, "答え合わせ: 騰落が無い日は出さない")
+eq(PC({"call": {"rows": [{"d": "2026-12-18", "a": None, "ret": 1.0}]}}, date(2026, 12, 21)), None, "答え合わせ: 向きが無い日は出さない")
+eq(PC(None, date(2026, 12, 21)), None, "答え合わせ: ai_record.json が無い")
+eq(PC({"call": {"rows": "x"}}, date(2026, 12, 21)), None, "答え合わせ: 形が違う")
+put("ai_analysis.json", {"latest": {"date": "2026-12-21", "updated": "2026-12-21T06:18:00+09:00", "stance": "defense", "headline": "様子見の朝",
+                                    "today_call": {"side": "down", "line": 60482.35}}})
+put("ai_record.json", CR)
+Q = N.Facts(date(2026, 12, 21)); Q.build()
+qr = N.market_rows(Q)
+ql = [r[0] for r in qr]
+eq(ql[ql.index("アーサーの今日の予想") - 1], "前の営業日の答え合わせ", "答え合わせは今日の予想の直前（月曜は「前の営業日」）")
+qm = N.compose(Q, [], "p" * 64)
+ok(f"・{Q.prev_call}" in qm["text"] and N.escape(Q.prev_call) in qm["html"] and "record-ai.html?utm_source=notify" in qm["html"], "答え合わせ: 文面のテキストと HTML")
+eq(qm["subject"], "【株レーダー】様子見の朝｜12/21 朝の1通", "答え合わせ: 件名は変えない")
+put("ai_record.json", dict(CR, call=dict(CR["call"], rows=CR["call"]["rows"] + [{"d": "2026-12-21", "a": "down", "ret": -0.5}])))
+Q2 = N.Facts(date(2026, 12, 22)); Q2.build()
+ok(Q2.prev_call.startswith("12/21（月）の問い") and "昨日の答え合わせ" in [r[0] for r in N.market_rows(Q2)], "火曜の朝は「昨日の答え合わせ」")
+(tmp / "ai_record.json").write_text("{壊れた", encoding="utf-8")
+Q3 = N.Facts(date(2026, 12, 21)); Q3.build()
+ok(Q3.prev_call is None and all("答え合わせ" not in r[0] for r in N.market_rows(Q3)), "ai_record.json が壊れていたら行を出さない")
+Q3.regime = Q3.ai = None
+Q3.prev_call = "x"
+eq(N.compose(Q3, [], "p" * 64), None, "答え合わせだけの日は送らない（今までどおり）")
+
 print("OK" if not NG else f"{NG} 件 NG")
 sys.exit(1 if NG else 0)

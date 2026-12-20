@@ -239,6 +239,7 @@ class Facts:
         self.hakken = None     # 今日の発見の日付（前営業日のものがあるときだけ）
         self.ai = None         # 今朝の AI朝刊の結論 (見立て, 1行, 生成時刻)。今日の号があるときだけ（2026-11-13）
         self.call = None       # アーサーの今日の予想の1行（today_call から機械で組む・AI の文は入れない・2026-12-09）
+        self.prev_call = None  # 前の営業日の今日の予想の答え合わせ1行（ai_record.json の call.rows・2026-12-20）
         self.scheduled = set() # 今日以降の決算の予定が kessan.json にある銘柄（2026-12-12）
         self.yotei = None      # 今日・次の営業日の相場の予定の1行（event_score.json の schedule・2026-12-13）
         self._ato = {}         # 決算またぎ帳（docs/kessan_ato/コード.json）を銘柄ごとに1回だけ読む
@@ -402,6 +403,12 @@ class Facts:
             hd = (L.get("headline") or "").strip()
             self.ai = (L["stance"], "" if (not hd or BANNED.search(hd) or len(hd) > 80) else hd, (L.get("updated") or "")[:16])
             self.call = call_line(L.get("today_call"), self.today)
+        # 前の営業日の今日の予想の答え合わせ（2026-12-20）。ai_record.json の call.rows が正本。無い日は行を出さない
+        try:
+            self.prev_call = prev_call_line(load("ai_record.json"), self.today)
+        except Exception as e:  # 答え合わせの1行で全員の配信を止めない
+            print(f"  ai_record.json: 答え合わせの行を作れない {e}（この行は出さない）", file=sys.stderr)
+            self.prev_call = None
         # 相場の予定（2026-12-13）。読めない・古い・形が違うときは行を出さないだけ（朝の1通は今までどおり）
         try:
             self.yotei = yotei_line(load("event_score.json"), self.today)
@@ -473,6 +480,36 @@ def call_line(tc, today):
         return None
     w = "上" if tc["side"] == "up" else "下"
     return f"{w}（{md(prev_biz(today).isoformat())} の終値{int(line):,}円より{w}で引ける）"
+
+
+def prev_call_line(rec, today):
+    """前の営業日の「アーサーの今日の予想」の答え合わせ1行（2026-12-20・毎日の問い→採点→記録をつなぐ）。
+    正本は ai_record.json の call.rows（19:00 の正式採点。7:30 には前の営業日の分が入っている）。
+    例「12/18（金）の問い: 日経平均は前日の終値より上で引ける → ○ 当たり（日経平均 +1.20%・通算 7勝1敗）」
+    採点は ai_record.call_hit と同じ（上＝前日の終値より上で当たり・同じ値は外れ）。外れも同じ形で出す。
+    通算は call.arthur（公開を始めた日からの全部）。表のいちばん新しい行が前の営業日のときだけ付ける。
+    前の営業日の行が無い・騰落が無い・形が違う日は None（行を出さない）"""
+    c = (rec or {}).get("call") if isinstance(rec, dict) else None
+    rows = (c or {}).get("rows") if isinstance(c, dict) else None
+    if not isinstance(rows, list):
+        return None
+    p = prev_biz(today).isoformat()
+    r = next((x for x in rows if isinstance(x, dict) and x.get("d") == p), None)
+    if not r or r.get("a") not in ("up", "down"):
+        return None
+    try:
+        ret = float(r.get("ret"))
+    except (TypeError, ValueError):
+        return None
+    w = "上" if r["a"] == "up" else "下"
+    hit = ret > 0 if r["a"] == "up" else ret < 0
+    tot = ""
+    a = c.get("arthur") if isinstance(c.get("arthur"), dict) else {}
+    last = max((str(x.get("d") or "") for x in rows if isinstance(x, dict)), default="")
+    if last == p and isinstance(a.get("win"), int) and isinstance(a.get("lose"), int):
+        tot = f"・通算 {a['win']}勝{a['lose']}敗"
+    return (f"{mdw(p)}の問い: 日経平均は前日の終値より{w}で引ける → {'○ 当たり' if hit else '× 外れ'}"
+            f"（日経平均 {'+' if ret > 0 else ('−' if ret < 0 else '±')}{abs(ret):.2f}%{tot}）")
 
 
 def _jst_dt(iso):
@@ -561,6 +598,11 @@ def market_rows(F):
         st, hd, upd = F.ai
         rows.append((f"AI朝刊（{md(upd) + ' ' + upd[11:16] if len(upd) >= 16 else '今朝'}）", f"見立て「{AI_JP[st]}」" + (f"：{hd}" if hd else ""), ai,
                      "AI による一般的な市況の要約です"))
+    # 前の営業日の答え合わせ（2026-12-20）: 今日の予想の直前に1行。地合いも AI朝刊も無い日は足さない（送る・送らないの判断を変えない）
+    if rows and getattr(F, "prev_call", None):
+        lab = "昨日の答え合わせ" if (F.today - prev_biz(F.today)).days == 1 else "前の営業日の答え合わせ"
+        rows.append((lab, F.prev_call, f"{SITE}/record-ai.html?{UTM}#call",
+                     "アーサーの今日の予想を、引けのあと機械が採点した結果です（採点に AI は関わりません）。外れも同じ形で残します"))
     if F.ai and getattr(F, "call", None):
         rows.append(("アーサーの今日の予想", F.call, ai,
                      "相場全体の向きの予想で、売買のすすめではありません。夕方に機械が当たり外れを採点し、外れも残します"))
