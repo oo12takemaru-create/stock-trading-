@@ -2,7 +2,7 @@
  "date": "2026-12-22",
  "made_at": "2026-12-22 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-21",
  "missing": [],
@@ -15,41 +15,54 @@
      "name": "米生活必需XLP",
      "move": "米生活必需XLP −2.1%",
      "ratio": "ふだんの2.3倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "月曜の米市場で生活必需品が業種の中で唯一弱く、ハイテクへ資金が移ったと報じられている",
+     "url": "https://www.benzinga.com/etfs/sector-etfs/26/12/64344714/consumer-staples-only-sector-lower-in-monday-trading-as-consumer-staples-falls-102",
+     "urls": [
+      "https://www.benzinga.com/etfs/sector-etfs/26/12/64344714/consumer-staples-only-sector-lower-in-monday-trading-as-consumer-staples-falls-102"
+     ],
      "related": [
       "繊維製品（市場平均より安く始まった朝が65回のうち41回）",
       "銀行業（市場平均より高く始まった朝が65回のうち41回）"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 1
     },
     {
-     "name": "銅",
-     "move": "銅 +2.0%",
-     "ratio": "ふだんの1.5倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "SOX",
+     "move": "SOX −0.7%",
+     "ratio": "ふだんの0.2倍",
+     "what": "中国向け半導体装置の輸出規制法案を米下院が採決へ、装置メーカーが下げたと報じられている",
+     "url": "https://finance.yahoo.com/technology/articles/chip-equipment-stocks-slide-house-153554075.html",
+     "urls": [
+      "https://finance.yahoo.com/technology/articles/chip-equipment-stocks-slide-house-153554075.html"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 17
     },
     {
-     "name": "香港ハンセン(前日)",
-     "move": "香港ハンセン（前日） +0.9%",
-     "ratio": "ふだんの1.0倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     "name": null,
+     "move": null,
+     "ratio": null,
+     "related": [],
+     "trace": "値段の跡は小さい（夜の動きの一覧に、はっきり結び付く大きな動きはありません）",
+     "what": "クリスマス前の短い週の初日、ハイテク・AI関連が主導し主要指数が続伸したと報じられている",
+     "urls": [
+      "https://seattletimes.com/business/how-major-us-stock-indexes-fared-monday-12-21-2026"
+     ],
+     "url": "https://seattletimes.com/business/how-major-us-stock-indexes-fared-monday-12-21-2026",
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": null
     }
    ],
-   "mode": "machine",
-   "few": "ふだんの2倍以上動いたものは1つです。残りは、その次に大きかった動きです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米生活必需XLP −2.1%（2.3倍）・銅 +2.0%（1.5倍）・香港ハンセン（前日） +0.9%（1.0倍）・米不動産XLRE −0.8%（1.0倍）・金 −1.2%（0.9倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。"
   },
   {
    "key": "open",
@@ -136,5 +149,8 @@
   "items": [],
   "note": "大きく動いたものが無いので取らない"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-22 06:27",
+ "answer_searched": 6,
+ "answer_sha": "c402acc736295c8c"
 }
