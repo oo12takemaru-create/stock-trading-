@@ -1,0 +1,1442 @@
+{
+ "v": 1,
+ "updated": "2026-12-18",
+ "what": "月次売上（既存店の前年比）を毎月 TDnet に出している外食・小売・サービスの会社 30社と、その PDF の読み方。読み方の型は getsuji_parse.py の説明を参照",
+ "how_picked": "TDnet の一覧の記録（docs/tdnet_hist・2026-10-30〜12-17 の38営業日）の表題から月次らしき開示を数え直し（183社・348件）、外食・小売・サービスで既存店の前年比を毎月出している会社から、時価総額が小さめ〜中くらいで1つの業態が会社の大半を占める会社を優先して30社。3547 は本人の指定で入れる。大きな会社（マクドナルド・イオン・パンパシ・ABCマート・スギ等）は外した",
+ "title_re": "月次|売上.{0,4}速報|既存店|月度.*(売上|概況|速報|業績|情報)|前年(同月)?(比|対比)|昨年対比|昨対|営業速報|月次報告|売上推移",
+ "title_not": "訂正|追記|過去値|発電|自己株|開示(の)?(終了|開始)|動画|説明会",
+ "companies": [
+  {
+   "code": "3547",
+   "name": "ユニシアHD（串カツ田中・ピソラ）",
+   "kind": "外食",
+   "business": "串カツ田中（直営・既存店）。2026年からピソラを別の表で開示",
+   "title_re": "月次(報告|速報)",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価／店舗数（業態別の表あり）",
+   "read": [
+    {
+     "type": "grid",
+     "page_has": "串カツ田中グループ|串カツ田中",
+     "page_not": "ご参考|ピソラグループ",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 1
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 1
+      },
+      "stores": {
+       "label": "^合計$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "page_not": "ご参考",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "note": "串カツ田中（単独）時代の古い書式（店舗数の表のあとに全店・既存店の表）",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 1
+      }
+     }
+    }
+   ],
+   "segments": [
+    {
+     "name": "ピソラ（PISOLA）",
+     "read": [
+      {
+       "type": "grid",
+       "page_has": "ピソラグループ",
+       "page_not": "ご参考",
+       "fields": {
+        "zen_sales": {
+         "label": "売上高",
+         "nth": 0,
+         "block": 1
+        },
+        "zen_cust": {
+         "label": "客数",
+         "nth": 0,
+         "block": 1
+        },
+        "zen_price": {
+         "label": "客単価",
+         "nth": 0,
+         "block": 1
+        },
+        "kizon_sales": {
+         "label": "売上高",
+         "nth": 1,
+         "block": 1
+        },
+        "kizon_cust": {
+         "label": "客数",
+         "nth": 1,
+         "block": 1
+        },
+        "kizon_price": {
+         "label": "客単価",
+         "nth": 1,
+         "block": 1
+        },
+        "stores": {
+         "label": "^合計$",
+         "nth": 0,
+         "block": 0
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "3193",
+   "name": "エターナルホスピタリティG（鳥貴族）",
+   "kind": "外食",
+   "business": "国内「鳥貴族」直営店",
+   "title_re": "月次報告",
+   "items": "既存店売上・客数・客単価／全店売上／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "全店売上高",
+       "block": 1
+      },
+      "kizon_sales": {
+       "label": "既存店売上高",
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "^客数",
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "block": 1
+      },
+      "stores": {
+       "label": "鳥貴族小計",
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "全店売上高",
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "既存店売上高",
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "^客数",
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "note": "2016〜2017ごろの古い書式（店舗数の表のあとに既存店の表）",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3097",
+   "name": "物語コーポレーション",
+   "kind": "外食",
+   "business": "焼肉きんぐ・丸源ラーメン・ゆず庵ほか（国内直営＋FC）",
+   "items": "既存店売上・客数／全店売上・客数／店舗数（業態別の表あり）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^売上高$",
+       "nth": 0
+      },
+      "zen_cust": {
+       "label": "^客数$",
+       "nth": 0
+      },
+      "stores": {
+       "label": "期末店舗数",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "^売上高$",
+       "nth": 1
+      },
+      "kizon_cust": {
+       "label": "既存店客数",
+       "nth": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3399",
+   "name": "丸千代山岡家",
+   "kind": "外食",
+   "business": "ラーメン山岡家",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^売上高",
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "^客数",
+       "block": 0
+      },
+      "zen_price": {
+       "label": "^客単価",
+       "block": 0
+      },
+      "stores": {
+       "label": "^当期$",
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "^売上高",
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "^客数",
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9936",
+   "name": "王将フードサービス",
+   "kind": "外食",
+   "business": "餃子の王将（直営）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価（表。表が無い月は本文の文から）",
+   "read": [
+    {
+     "type": "rows",
+     "month_re": "^(\\d{4}年)?{m}月$",
+     "fields": {
+      "zen_sales": 1,
+      "zen_cust": 3,
+      "zen_price": 5,
+      "kizon_sales": 7,
+      "kizon_cust": 9,
+      "kizon_price": 11
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "zen_sales": "直営全店売上高は[^。]{0,30}?前年同月比(\\d{2,3}\\.\\d)%",
+      "zen_cust": "直営全店売上高は[^。]{0,40}?客数は(?:前年同月比|同)(\\d{2,3}\\.\\d)%",
+      "zen_price": "直営全店売上高は[^。]{0,70}?客単価は[^。]{0,12}?(?:前年同月比|同)(\\d{2,3}\\.\\d)%",
+      "kizon_sales": "直営既存店売上高は[^。]{0,30}?\\((?:前年同月比|同)(\\d{2,3}\\.\\d)%",
+      "kizon_cust": "直営既存店売上高は[^。]{0,50}?客数は同(\\d{2,3}\\.\\d)%",
+      "kizon_price": "直営既存店売上高は[^。]{0,70}?客単価は同(\\d{2,3}\\.\\d)%"
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "zen_sales": "直営全店売上高は[^。]{0,30}?前年同月比(\\d{2,3}\\.\\d)%",
+      "kizon_sales": "既存店売上高は[^。]{0,30}?(?:前年同月比|同)(\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "8200",
+   "name": "リンガーハット",
+   "kind": "外食",
+   "business": "長崎ちゃんぽんリンガーハット・濵かつ",
+   "items": "純既存店売上・客数・客単価／全店売上・客数・客単価／店舗数（業態別あり）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1
+      },
+      "stores": {
+       "label": "^全店$",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ],
+   "segments": [
+    {
+     "name": "リンガーハット業態",
+     "read": [
+      {
+       "type": "grid",
+       "fields": {
+        "kizon_sales": {
+         "label": "売上高",
+         "nth": 2
+        },
+        "kizon_cust": {
+         "label": "客数",
+         "nth": 2
+        },
+        "kizon_price": {
+         "label": "客単価",
+         "nth": 2
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "2705",
+   "name": "大戸屋ホールディングス",
+   "kind": "外食",
+   "business": "大戸屋ごはん処",
+   "items": "既存店売上・客数・客単価／全店売上（昨対増減率で出る）",
+   "read": [
+    {
+     "type": "grid",
+     "delta": true,
+     "fields": {
+      "zen_sales": {
+       "label": "^昨対増減率$",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "^既存店売上高"
+      },
+      "kizon_cust": {
+       "label": "^既存店客数"
+      },
+      "kizon_price": {
+       "label": "^既存店客単価"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7611",
+   "name": "ハイデイ日高",
+   "kind": "外食",
+   "business": "日高屋",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^売上高",
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "^客数",
+       "block": 0
+      },
+      "zen_price": {
+       "label": "^客単価",
+       "block": 0
+      },
+      "stores": {
+       "label": "^当期$",
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "^売上高",
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "^客数",
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7554",
+   "name": "幸楽苑",
+   "kind": "外食",
+   "business": "幸楽苑（直営・国内）",
+   "items": "既存店売上・客数・客単価（全店の表は今回は読まない）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^売上高",
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "^客数",
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3178",
+   "name": "チムニー",
+   "kind": "外食",
+   "business": "はなの舞・さかなや道場ほか（直営）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価（文の形の表）",
+   "read": [
+    {
+     "type": "text",
+     "fields": {
+      "zen_sales": "直営店全店合計売上客数客単価\\d{4}年\\d{1,2}月度(\\d{2,3}\\.\\d)%",
+      "zen_cust": "直営店全店合計売上客数客単価\\d{4}年\\d{1,2}月度[\\d.]+%(\\d{2,3}\\.\\d)%",
+      "zen_price": "直営店全店合計売上客数客単価\\d{4}年\\d{1,2}月度[\\d.]+%[\\d.]+%(\\d{2,3}\\.\\d)%",
+      "kizon_sales": "直営店既存店合計売上客数客単価\\d{4}年\\d{1,2}月度(\\d{2,3}\\.\\d)%",
+      "kizon_cust": "直営店既存店合計売上客数客単価\\d{4}年\\d{1,2}月度[\\d.]+%(\\d{2,3}\\.\\d)%",
+      "kizon_price": "直営店既存店合計売上客数客単価\\d{4}年\\d{1,2}月度[\\d.]+%[\\d.]+%(\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "9279",
+   "name": "ギフトホールディングス",
+   "kind": "外食",
+   "business": "町田商店ほか家系ラーメン（国内直営）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^全全売上高"
+      },
+      "zen_cust": {
+       "label": "客数$",
+       "nth": 0
+      },
+      "zen_price": {
+       "label": "客単価$",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "^既+全売上高"
+      },
+      "kizon_cust": {
+       "label": "客数$",
+       "nth": 1
+      },
+      "kizon_price": {
+       "label": "客単価$",
+       "nth": 1
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "until": "2020-10-31",
+     "note": "〜2020年10月期の書式（全店の表のあとに既存店の表）。2020年11月以降の開示は前年の表が混ざるので使わない",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3082",
+   "name": "きちりホールディングス",
+   "kind": "外食",
+   "business": "KICHIRI ほか",
+   "items": "既存店売上・客数・客単価／全店売上・客数／店舗数（業態別あり）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0
+      },
+      "stores": {
+       "label": "^店舗数$",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3329",
+   "name": "東和フードサービス",
+   "kind": "外食",
+   "business": "椿屋珈琲・ダッキーダックほか",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^売(上)?$",
+       "nth": 1
+      },
+      "zen_cust": {
+       "label": "^客(数)?$",
+       "nth": 0
+      },
+      "zen_price": {
+       "label": "^客単価",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "^売(上)?$",
+       "nth": 2
+      },
+      "kizon_cust": {
+       "label": "^客(数)?$",
+       "nth": 1
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "nth": 1
+      },
+      "stores": {
+       "label": "総店舗数"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7625",
+   "name": "グローバルダイニング",
+   "kind": "外食",
+   "business": "ラ・ボエム・ゼスト・モンスーンカフェ・権八（国内直営）",
+   "items": "既存店売上・客数・客単価（増減率）／全店売上／店舗数／業態別の既存店",
+   "read": [
+    {
+     "type": "grid",
+     "delta": true,
+     "fields": {
+      "zen_sales": {
+       "label": "^前年対比$",
+       "block": 0
+      },
+      "stores": {
+       "label": "^月末店舗数$",
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "^売上高$",
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "^客数$",
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "^客単価$",
+       "block": 1
+      }
+     }
+    }
+   ],
+   "segments": [
+    {
+     "name": "ラ・ボエム",
+     "read": [
+      {
+       "type": "grid",
+       "delta": true,
+       "fields": {
+        "kizon_sales": {
+         "label": "ラ・ボエム",
+         "block": 1
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "ゼスト",
+     "read": [
+      {
+       "type": "grid",
+       "delta": true,
+       "fields": {
+        "kizon_sales": {
+         "label": "ゼスト",
+         "block": 1
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "モンスーンカフェ",
+     "read": [
+      {
+       "type": "grid",
+       "delta": true,
+       "fields": {
+        "kizon_sales": {
+         "label": "モンスーン",
+         "block": 1
+        }
+       }
+      }
+     ]
+    },
+    {
+     "name": "権八",
+     "read": [
+      {
+       "type": "grid",
+       "delta": true,
+       "fields": {
+        "kizon_sales": {
+         "label": "権八",
+         "block": 1
+        }
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "code": "7678",
+   "name": "あさくま",
+   "kind": "外食",
+   "business": "ステーキのあさくま（直営）",
+   "items": "既存店売上／全店売上／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "stores": {
+       "label": "^全店$",
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全店$",
+       "block": 1
+      },
+      "kizon_sales": {
+       "label": "^既存店$",
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3221",
+   "name": "ヨシックスホールディングス",
+   "kind": "外食",
+   "business": "や台ずし・ニパチほか",
+   "items": "既存店売上／全店売上／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "stores": {
+       "label": "^全店$",
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全店$",
+       "block": 1
+      },
+      "kizon_sales": {
+       "label": "^既存店$",
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "2782",
+   "name": "セリア",
+   "kind": "小売",
+   "business": "100円ショップ Seria",
+   "items": "既存店売上・客数・客単価／全社売上／店舗数",
+   "read": [
+    {
+     "type": "rows",
+     "fields": {
+      "zen_sales": 0,
+      "kizon_sales": 2,
+      "kizon_cust": 4,
+      "kizon_price": 5
+     }
+    }
+   ]
+  },
+  {
+   "code": "2698",
+   "name": "キャンドゥ",
+   "kind": "小売",
+   "business": "100円ショップ Can★Do",
+   "items": "既存直営店売上／全社売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^全社$"
+      },
+      "kizon_sales": {
+       "label": "既存直営店"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3046",
+   "name": "ジンズホールディングス",
+   "kind": "小売",
+   "business": "国内アイウエアショップ JINS",
+   "items": "既存店売上／全店売上（増減率）／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "delta": true,
+     "fields": {
+      "zen_sales": {
+       "label": "^売$"
+      },
+      "kizon_sales": {
+       "label": "^高$"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3093",
+   "name": "トレジャー・ファクトリー",
+   "kind": "小売",
+   "business": "リユース店（単体）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "rows",
+     "page_has": "当期",
+     "fields": {
+      "zen_sales": 0,
+      "kizon_sales": 2
+     }
+    },
+    {
+     "type": "rows",
+     "page_not": "当期",
+     "fields": {
+      "zen_sales": 0,
+      "kizon_sales": 1
+     }
+    }
+   ]
+  },
+  {
+   "code": "3333",
+   "name": "あさひ",
+   "kind": "小売",
+   "business": "自転車専門店（月度は前月21日〜当月20日）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "rows",
+     "offset": -1,
+     "skip_words": "単月",
+     "fields": {
+      "zen_sales": 0,
+      "zen_cust": 1,
+      "zen_price": 2,
+      "kizon_sales": 3,
+      "kizon_cust": 4,
+      "kizon_price": 5
+     }
+    }
+   ]
+  },
+  {
+   "code": "9278",
+   "name": "ブックオフグループHD",
+   "kind": "小売",
+   "business": "国内ブックオフ事業（直営）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店$"
+      },
+      "zen_sales": {
+       "label": "^全店$"
+      }
+     }
+    },
+    {
+     "type": "text",
+     "note": "文の「既存店売上高前年比は◯%」（表の書式が年で変わるため）",
+     "fields": {
+      "kizon_sales": "既存店売上高前年比は(\\d{2,3}\\.\\d)[%％]"
+     }
+    }
+   ]
+  },
+  {
+   "code": "2674",
+   "name": "ハードオフコーポレーション",
+   "kind": "小売",
+   "business": "ハードオフ・オフハウスほか（国内直営）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^前年同月比$",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "^既存店売上高$"
+      }
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "既存店売上高は[^。]{0,90}?前期比(\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "7679",
+   "name": "薬王堂ホールディングス",
+   "kind": "小売",
+   "business": "ドラッグストア薬王堂",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^売上高$",
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "^客数$",
+       "block": 0
+      },
+      "zen_price": {
+       "label": "^客単価$",
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "^売上高$",
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "^客数$",
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "^客単価$",
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3181",
+   "name": "買取王国",
+   "kind": "小売",
+   "business": "リユース店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "rows",
+     "fields": {
+      "zen_sales": 0,
+      "kizon_sales": 1
+     }
+    },
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店$"
+      },
+      "zen_sales": {
+       "label": "^全店$"
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7134",
+   "name": "アップガレージグループ",
+   "kind": "小売",
+   "business": "カー・バイク用品のリユース店（直営）",
+   "items": "既存店売上／全店売上（直営）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^前年比$",
+       "nth": 0
+      },
+      "kizon_sales": {
+       "label": "^前年比$",
+       "nth": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3549",
+   "name": "クスリのアオキHD",
+   "kind": "小売",
+   "business": "ドラッグストア",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^売上高全店$"
+      },
+      "kizon_sales": {
+       "label": "^既存店$",
+       "nth": 0
+      },
+      "zen_cust": {
+       "label": "^客数全店$"
+      },
+      "kizon_cust": {
+       "label": "^既存店$",
+       "nth": 1
+      },
+      "zen_price": {
+       "label": "^客単価全店$"
+      },
+      "kizon_price": {
+       "label": "^既存店$",
+       "nth": 2
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "6571",
+   "name": "キュービーネットHD",
+   "kind": "サービス",
+   "business": "QB HOUSE（国内店舗）",
+   "items": "既存店売上／全店売上／店舗数（2023年ごろは既存店の来店客数も）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存店税抜売上高"
+      },
+      "zen_sales": {
+       "label": "^税抜売上高$"
+      },
+      "stores": {
+       "label": "国内店舗数"
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店$",
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全体$",
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "^既存店$",
+       "block": 1
+      },
+      "zen_cust": {
+       "label": "^全体$",
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9251",
+   "name": "AB&Company",
+   "kind": "サービス",
+   "business": "美容室 Agu・Ash ほか（国内店舗）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "^\\d{4}年\\d{1,2}月期$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "^\\d{4}年\\d{1,2}月期$",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "4343",
+   "name": "イオンファンタジー",
+   "kind": "サービス",
+   "business": "モーリーファンタジーほか（国内の既存店）",
+   "items": "既存店売上（曜日調整前）",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^曜日調整前$",
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "text",
+     "note": "古い書式（営業の概況の文）",
+     "fields": {
+      "kizon_sales": "既存店前年比は(\\d{2,3}\\.\\d)[%％]となりました"
+     }
+    }
+   ]
+  },
+  {
+   "code": "7564",
+   "name": "ワークマン",
+   "kind": "小売",
+   "added": "2026-12-18（材料カルテ・設計書の10銘柄）",
+   "business": "ワークマン全店（全業態・加盟店を含むチェーン）の既存店売上高の前年比",
+   "title_re": "月次前年比速報",
+   "month_from": "prev",
+   "items": "全店・既存店の売上高・客数・客単価／店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "rows",
+     "month_re": "^{m}月度?$",
+     "fields": {
+      "zen_sales": 0,
+      "zen_cust": 1,
+      "zen_price": 2,
+      "kizon_sales": 3,
+      "kizon_cust": 4,
+      "kizon_price": 5
+     }
+    }
+   ]
+  },
+  {
+   "code": "7532",
+   "name": "パン・パシフィック・インターナショナルHD",
+   "kind": "小売",
+   "added": "2026-12-18（材料カルテ・設計書の10銘柄）",
+   "business": "国内リテール（ドン・キホーテ・ユニー等の国内主要子会社の合計）の既存店売上高の前年比。古い年はドン・キホーテ単体（表の注で確かめる）",
+   "title_re": "月次販売高",
+   "month_from": "prev",
+   "items": "既存店の売上高・客数・客単価／全店売上高（法人・事業別の表あり）",
+   "read": [
+    {
+     "type": "grid",
+     "measure": "国内リテール合計の既存店（PDF の最初の表）",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "text",
+     "measure": "ドン・キホーテ単体の既存店（古い書式）",
+     "fields": {
+      "zen_sales": "(?<!\\d){m}月(\\d{2,3}\\.\\d)%\\d+店",
+      "kizon_sales": "(?<!\\d){m}月\\d{2,3}\\.\\d%\\d+店(\\d{2,3}\\.\\d)%",
+      "kizon_cust": "(?<!\\d){m}月\\d{2,3}\\.\\d%\\d+店\\d{2,3}\\.\\d%(\\d{2,3}\\.\\d)%",
+      "kizon_price": "(?<!\\d){m}月\\d{2,3}\\.\\d%\\d+店\\d{2,3}\\.\\d%\\d{2,3}\\.\\d%(\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "2702",
+   "name": "日本マクドナルドHD",
+   "kind": "外食",
+   "added": "2026-12-18（材料カルテ・設計書の10銘柄）",
+   "business": "国内マクドナルド（直営店＋フランチャイズ店）の既存店売上高の前年同月比（13か月以上開店の店）",
+   "title_re": "月次(IR|ＩＲ)ニュース",
+   "month_from": "prev",
+   "items": "既存店・全店の売上高（増減率）／客数・客単価（年により）",
+   "read": [
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "既存店売上高[はがも]?(?:、)?(?:対)?前年同月比(?:で)?([+\\-▲]?\\d{1,3}\\.\\d)[%％](の?(?:増加|増|減少|減)?)",
+      "zen_sales": "全店売上高[はがも]?(?:、)?(?:対)?前年同月比(?:で)?([+\\-▲]?\\d{1,3}\\.\\d)[%％](の?(?:増加|増|減少|減)?)"
+     },
+     "delta": true
+    }
+   ]
+  },
+  {
+   "code": "3197",
+   "name": "すかいらーくHD",
+   "kind": "外食",
+   "added": "2026-12-18（材料カルテ・設計書の10銘柄）",
+   "business": "すかいらーくグループ合計（国内連結・海外を含まない）の既存店売上高の前年比",
+   "title_re": "月度.*(IR|ＩＲ)レポート",
+   "items": "全店・既存店の売上高・客数・客単価／業態別店舗数",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高前年比",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "売上高前年比",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数前年比",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価前年比",
+       "nth": 0,
+       "block": 0
+      }
+     },
+     "since": "2022-03-01",
+     "note": "2022年2月分〜（前年比の%。例 104.9%）"
+    },
+    {
+     "type": "grid",
+     "fields": {
+      "zen_sales": {
+       "label": "売上高前年比",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "売上高前年比",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数前年比",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価前年比",
+       "nth": 0,
+       "block": 0
+      }
+     },
+     "note": "〜2022年1月分（増減率の%。例 -7.1%）",
+     "until": "2022-02-28",
+     "delta": true
+    },
+    {
+     "type": "grid",
+     "delta": true,
+     "note": "2017〜の古い書式（行の名前が「既存店売上高」・増減率）",
+     "fields": {
+      "zen_sales": {
+       "label": "^総売上高$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_sales": {
+       "label": "^既存店売上高$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "^既存店客数$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "^既存店客単価$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "グループ合計の既存店売上高は、?前年比(\\d{1,3}\\.\\d)[%％](増|減)"
+     },
+     "delta": true
+    }
+   ]
+  }
+ ],
+ "added_1218": "材料カルテ（材料カルテ・設計書 v1 2026-12-18）の月次の対象10銘柄のうち、月次を TDnet に出している4社（7564・7532・2702・3197）を足した。残り6社（9983・9843・7453・8227・7550・3397）は月次を自社の IR サイトにだけ載せており、発表日の出どころが無い・自動の取得を断っている等で今は入れない（zairyo_ledger.json の not_included に理由）"
+}
