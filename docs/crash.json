@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-21T18:07:02+09:00",
+ "updated": "2026-12-21T21:07:37+09:00",
  "trade_date": "2026-12-21",
  "n225": 61438.76,
  "horizon": 20,
@@ -36,9 +36,9 @@
    "key": "gold_chg20",
    "label": "金が20営業日で5%以上上昇",
    "on": false,
-   "value": "+4.16%",
+   "value": "+4.13%",
    "threshold": "5%以上",
-   "distance": "あと0.84%",
+   "distance": "あと0.87%",
    "ratio": 1.24,
    "why": "株を持ちながら保険を買う動き。資金が逃げ場を探しているサイン"
   },
@@ -46,9 +46,9 @@
    "key": "vix_high",
    "label": "VIXが20以上",
    "on": false,
-   "value": "17.73",
+   "value": "17.58",
    "threshold": "20以上",
-   "distance": "あと2.27",
+   "distance": "あと2.42",
    "ratio": 1.39,
    "why": "市場が平常時より不安定と見ている水準"
   },
@@ -56,9 +56,9 @@
    "key": "usdjpy_chg20",
    "label": "20営業日で3%以上の円高",
    "on": false,
-   "value": "+1.20%",
+   "value": "+1.16%",
    "threshold": "-3%未満",
-   "distance": "あと4.20%",
+   "distance": "あと4.16%",
    "ratio": 1.92,
    "why": "急な円高は輸出企業の採算と指数を直接押し下げる"
   },
@@ -76,9 +76,9 @@
    "key": "vix_chg5",
    "label": "VIXが5日で15%以上上昇",
    "on": false,
-   "value": "-27.96%",
+   "value": "-28.57%",
    "threshold": "15%以上",
-   "distance": "あと42.96%",
+   "distance": "あと43.57%",
    "ratio": 1.81,
    "why": "恐怖指数の急な立ち上がり。水準より変化のほうが効く"
   }
