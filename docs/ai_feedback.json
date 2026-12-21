@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-22",
+   "issue": 52,
+   "title": "高値61,609円の手前、今日も上で引けるとみます",
+   "stance": "defense",
+   "machine": "defense",
+   "first": "今日は守りの構え。",
+   "watch": "9:00の寄りで前日終値61,438.76円を保てれば上げの持続、割れれば5日で+4.7%上げた反動と読みます。",
+   "chars": 1663,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-21",
    "issue": 51,
    "title": "先物は+1.6%、今日は高く始まり上で引けるとみます",
@@ -1187,5 +1207,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-21T06:18:56+09:00"
+ "updated": "2026-12-22T06:21:16+09:00"
 }
