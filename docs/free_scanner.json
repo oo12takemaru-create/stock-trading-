@@ -1,6 +1,6 @@
 {
  "target_date": "2026-12-21",
- "generated_at": "2026-12-22T18:03:40+09:00",
+ "generated_at": "2026-12-22T21:04:10+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
   {
@@ -29,12 +29,21 @@
  "stale": false,
  "signals_today_date": "2026-12-22",
  "is_halt": false,
- "signals_today_count": 0,
+ "signals_today_count": 1,
  "signals_today_by_strategy": {
   "MOMENTUM": 0,
-  "BNF-LITE": 0,
+  "BNF-LITE": 1,
   "MINERVINI": 0
  },
- "signal_of_day": null,
+ "signal_of_day": {
+  "scan_date": "2026-12-22",
+  "strategy": "BNF-LITE",
+  "strategy_label": "逆張り（乖離）",
+  "code": "3656",
+  "name": "KLab",
+  "sector": "ゲーム",
+  "reason": "移動平均からの下方乖離(規定値の条件)",
+  "carried_over": true
+ },
  "note": "target_date は乖離率上位3件(rows)の対象日で、終値確定を待つため1営業日前になります。signals_today_date は当日シグナルの日付で、両者は別の日付になり得ます。signal_of_day.carried_over が true の銘柄は、前営業日以前にも条件を満たしていたものです。"
 }
