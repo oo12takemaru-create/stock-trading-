@@ -472,5 +472,33 @@ Q3.regime = Q3.ai = None
 Q3.prev_call = "x"
 eq(N.compose(Q3, [], "p" * 64), None, "答え合わせだけの日は送らない（今までどおり）")
 
+# 届くメールの実例（2026-12-22）: 停止のリンク・token を外す・14日ぶんだけ残す・送らない日は書かない
+sd = Path(tempfile.mkdtemp())
+eq(N.write_sample(Q3, docs=sd), 0, "実例: 地合いも AI朝刊も無い日は書かない")
+ok(not (sd / N.SAMPLE_DIR).exists(), "実例: 送らない日はフォルダも作らない")
+put("ai_record.json", CR)
+Q4 = N.Facts(date(2026, 12, 21)); Q4.build()
+for k in range(16):   # 古い日付の版を先に16個
+    p = sd / N.SAMPLE_DIR / f"2026-11-{k + 1:02d}.html"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("old", encoding="utf-8")
+eq(N.write_sample(Q4, docs=sd), 3, "実例: 3ファイル")
+lt = (sd / N.SAMPLE_DIR / "latest.html").read_text(encoding="utf-8")
+ok(lt.startswith("<!doctype html>") and "nstop" not in lt and "0" * 64 not in lt and "配信を止める" in lt, "実例: 停止のリンクと token を外す（文字は残す）")
+ok("今日の地合い" in lt and "前の営業日の答え合わせ" in lt and "noindex" in lt, "実例: 地合いと答え合わせの行が実物どおり・noindex")
+eq(lt, (sd / N.SAMPLE_DIR / "2026-12-21.html").read_text(encoding="utf-8"), "実例: 日付つきの版と latest は同じ")
+ix = json.loads((sd / N.SAMPLE_DIR / "index.json").read_text(encoding="utf-8"))
+eq(ix, {"d": "2026-12-21", "s": "【株レーダー】様子見の朝｜12/21 朝の1通"}, "実例: index.json は日付と件名だけ")
+eq(len(list((sd / N.SAMPLE_DIR).glob("????-??-??.html"))), N.SAMPLE_KEEP, "実例: 日付つきの版は14日ぶん")
+ok((sd / N.SAMPLE_DIR / "2026-12-21.html").exists() and not (sd / N.SAMPLE_DIR / "2026-11-01.html").exists(), "実例: 古い順に消す")
+try:
+    N.compose_market, _cm = (lambda F, t: {"subject": "x", "html": '<p>to a@b.jp</p>', "text": ""}), N.compose_market
+    N.sample_doc(Q4)
+    ok(False, "実例: メールアドレスらしきものがあれば書かない")
+except ValueError:
+    pass
+finally:
+    N.compose_market = _cm
+
 print("OK" if not NG else f"{NG} 件 NG")
 sys.exit(1 if NG else 0)
