@@ -725,6 +725,49 @@ def compose_market(F, token):
     return {"subject": subject, "text": "\n".join(text), "html": "\n".join(h), "n": 0, "stop": stop}
 
 
+# ─────────────────────────────── 届くメールの実例（2026-12-22）
+# 株レーダーの登録の枠（kaburadar の mailbox.js）の「📩 届くメールの実例を見る」が読むファイル。本番の送信の回だけ書く。
+#   docs/mail_sample/latest.html …… その朝の「地合いだけ」の1通（compose_market）の本文。停止のリンク（token）を外し、宛先・銘柄は元から入らない
+#   docs/mail_sample/YYYY-MM-DD.html …… 同じものの日付つきの版（SAMPLE_KEEP 日ぶんだけ残す）
+#   docs/mail_sample/index.json …… {"d": 日付, "s": 件名}（サイトは枠が見えたときにこれだけ読み、本文は開いたときに読む）
+# 書けなくても送信は止めない（呼び出し側で例外を握る）
+SAMPLE_DIR = "mail_sample"
+SAMPLE_KEEP = 14
+_STOP_A = re.compile(r'<a href="[^"]*[?&]a=nstop[^"]*"[^>]*>(.*?)</a>', re.S)
+
+
+def sample_doc(F):
+    """実例の (件名, HTML 文書)。送らない日（地合いも AI朝刊も無い日）は None"""
+    m = compose_market(F, "0" * 64)
+    if not m:
+        return None
+    body = _STOP_A.sub(r"\1", m["html"])
+    if "nstop" in body or "0" * 64 in body or "@" in body:
+        raise ValueError("実例に停止のリンク・メールアドレスらしきものが残っている")
+    doc = ('<!doctype html><html lang="ja"><head><meta charset="utf-8">'
+           '<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">'
+           f'<title>{escape(m["subject"])}</title></head><body style="margin:0;background:#fff">' + body + "</body></html>")
+    return m["subject"], doc
+
+
+def write_sample(F, docs=None):
+    """実例を docs/mail_sample/ に書く。書いたファイルの数（送らない日は 0）"""
+    r = sample_doc(F)
+    if not r:
+        return 0
+    subject, doc = r
+    d = Path(docs or DOCS) / SAMPLE_DIR
+    d.mkdir(parents=True, exist_ok=True)
+    day = F.today.isoformat()
+    (d / f"{day}.html").write_text(doc, encoding="utf-8")
+    (d / "latest.html").write_text(doc, encoding="utf-8")
+    (d / "index.json").write_text(json.dumps({"d": day, "s": subject}, ensure_ascii=False), encoding="utf-8")
+    olds = sorted(p for p in d.glob("????-??-??.html"))
+    for p in olds[:-SAMPLE_KEEP]:
+        p.unlink()
+    return 3
+
+
 def _jst_date(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone(JST).date()
 
@@ -1081,6 +1124,13 @@ def main():
         # 古いデータで届けない（前営業日の株価が出来ていない＝夕方の収集が遅れた・落ちた）
         print(f"::error::prices.json の日付が {F.price_date}（前営業日 {F.p1} ではない）。今日は誰にも送らない")
         return 1
+
+    # 届くメールの実例（2026-12-22）: 本番の送信の回だけ（試し・下見では書かない）。失敗しても送信は止めない
+    if not a.dry_run and not a.only:
+        try:
+            print(f"届くメールの実例: {write_sample(F)} ファイル（docs/{SAMPLE_DIR}/）")
+        except Exception as e:
+            print(f"::warning::届くメールの実例を書けなかった（{type(e).__name__}）。送信は続ける")
 
     try:
         rows = read_confirmed()
