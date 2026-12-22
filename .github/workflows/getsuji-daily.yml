@@ -10,6 +10,7 @@ name: Getsuji Daily (kaburadar.jp)
 #   zairyo_build.py ledger : 材料カルテの出来事台帳 docs/zairyo_ledger.json（1出来事1行・発表日時・出典）を作り直し、
 #                          docs/zairyo_getsuji.json の出来事の一覧に新しい月次を「まだ数えていない」として足す（2026-12-18）。
 #                          集計・反応の一行は全銘柄の日足10年分が要るので手元の zairyo_build.py verify で作る。
+#   zairyo_build.py fill   : 出来事の「発表の日」「20営業日後」の値が空のものだけ、その銘柄と 1306 の日足（yfinance）で埋める（2026-12-22）。
 #
 # 平日 19:43 JST（= 10:43 UTC）。株式分割（19:23）のあと、サイトの再生成（20:30 JST）より前。
 on:
@@ -60,6 +61,11 @@ jobs:
 
       - name: Build zairyo ledger
         run: python -X utf8 zairyo_build.py ledger
+
+      - name: Fill zairyo reactions
+        # 発表の日・20営業日後の値が空の出来事だけを、その銘柄と 1306 の日足で埋める（集計は手元の verify のまま）。
+        # 取れない・様式が崩れたときは書かずに前のファイルを残し、ここで止めない。
+        run: python -X utf8 zairyo_build.py fill || echo "fill を飛ばした（前のファイルのまま）"
 
       - name: Commit
         run: |

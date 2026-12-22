@@ -4,12 +4,15 @@
 設計書 v1（運営者 2026-12-18）の着手順1〜2。定義は数える前に文書
 （kaburadar/_検証_材料カルテ_月次売上_2026-12-18.md の0章）に書いて固定したもの。ここで線は動かさない。
 
-■ 2つの使い方
+■ 3つの使い方
   ledger : 毎日（getsuji-daily.yml）。data/getsuji/records.json（getsuji_fetch.py が読んだ月次）から
            docs/zairyo_ledger.json（1出来事1行・発表日時・出典 URL）を作り直す。株価は使わない。
            docs/zairyo_getsuji.json があれば、その「出来事の一覧」に新しい出来事を足す（集計は前回の verify のまま）。
   verify : 手元（全銘柄の日足 10年分が要る。yochou_px5y.py --period 10y の出力を --px に）。
            「発表」と「その後20営業日」を数え、銘柄ごとの集計・反応の一行・型の合算を docs/zairyo_getsuji.json に書く。
+  fill   : 毎日（getsuji-daily.yml・ledger のあと）。docs/zairyo_getsuji.json の出来事のうち、発表の日・20営業日後の値が空で
+           その足がもう出ているものだけを、その銘柄と 1306 の日足（yfinance・9か月）で埋める。集計はさわらない。
+           様式が崩れたら書かずに前のファイルを残す（2026-12-22）。
 
 ■ 発表の日（D）の決め方（0-2）
   時刻あり（TDnet の一覧の記録）: 立会の終わり（〜2024-11-04 は 15:00・2024-11-05〜は 15:30）より前なら開示日、以降なら翌取引日。
@@ -19,6 +22,7 @@
 使い方:
   python -X utf8 zairyo_build.py ledger
   python -X utf8 zairyo_build.py verify --px .cache/px10y
+  python -X utf8 zairyo_build.py fill
 """
 import argparse
 import gzip
@@ -523,15 +527,186 @@ def refresh_events_only(led):
         log(f"zairyo_getsuji.json に新しい出来事 {len(add)} を足した（集計は {cur.get('counted')} のまま）")
 
 
+# ---------- 毎日の穴埋め（fill・2026-12-22） ----------
+# verify は全銘柄の日足10年分が要るので手元でしか回せない。そのあいだに出た出来事は「発表」と「その後20営業日」が
+# 空のままになる。fill はその出来事だけを、その銘柄と ETF 1306 の日足（yfinance・getsuji_build.py と同じ取り方）で埋める。
+# 数え方は verify の本線と同じ（D の決め方・1306 の飛びを外す・銘柄の飛びを外す・小数3桁）。
+# 「でたらめ」と会社ごと・型の合算はさわらない（前回の verify のまま。counted の日付も変えない）。
+FILL_WINDOW_DAYS = 150      # 発表日がこれより古い出来事は見ない（日足は9か月取る）
+FILL_MAX_ABS = 80.0         # 市場との差（%）がこれを超えたら様式の崩れとみなして書かない
+FILL_NOTE = "集計には入っていない（発表の日と20営業日後の値は毎日の fill で数えた）"
+
+
+def _clean_etf(series):
+    """1306 の1日だけ桁の違う日（前後5日の中央値の半分未満・2倍超）を外す。series=[(date, close)] 日付順"""
+    vals = [v for _, v in series]
+    out = []
+    for k, (d, v) in enumerate(series):
+        w = sorted(vals[max(0, k - 2):k + 3])
+        n = len(w)
+        med = w[n // 2] if n % 2 else (w[n // 2 - 1] + w[n // 2]) / 2
+        if med and 0.5 <= v / med <= 2:
+            out.append((d, v))
+    return out
+
+
+def fill_events(events, px, info, last_day, today):
+    """反応が空の出来事を埋める（ネットにつながない部品。テストはここを見る）。
+    events: zairyo_getsuji.json の events（その場で書き換える）
+    px: {"1306": {"YYYY-MM-DD": 終値}, "コード": {...}}（分割調整済みの終値）
+    info: {id: {"time": ..., "habit": ...}}（台帳から。無ければ出来事の time と habit=none）
+    last_day: これより後の日の足は使わない（立会中の途中の足を避ける）
+    返り値: (発表を埋めた数, 20営業日後を埋めた数)"""
+    from bisect import bisect_left, bisect_right
+    etf_raw = sorted((d, float(v)) for d, v in (px.get(ETF) or {}).items() if v and d <= last_day)
+    etf = _clean_etf(etf_raw)
+    days = [d for d, _ in etf]
+    ev_ = dict(etf)
+    if len(days) < H_AFTER + 2:
+        return 0, 0
+    since = (date.fromisoformat(today) - timedelta(days=FILL_WINDOW_DAYS)).isoformat()
+
+    def jumped(s, i0, i1):
+        """verify と同じ: 前の取引日からの比が 2.5倍超・0.4倍未満の日が区間 (i0, i1] にあるか"""
+        for k in range(i0 + 1, i1 + 1):
+            v, p = s.get(days[k]), s.get(days[k - 1])
+            if v and p and (v / p > 2.5 or v / p < 0.4):
+                return True
+        return False
+
+    n_ann = n_aft = 0
+    for e in events:
+        if e.get("ann_vs_1306") is not None and e.get("after20_vs_1306") is not None:
+            continue
+        if not e.get("announced") or e["announced"] < since:
+            continue
+        s = px.get(e["code"]) or {}
+        if not s:
+            continue
+        inf = info.get(e["id"]) or {}
+        t = inf.get("time", e.get("time"))
+        habit = inf.get("habit", "none")
+        same = bool((t and is_intraday(e["announced"], t)) or (not t and habit == "intraday"))
+        i = (bisect_left if same else bisect_right)(days, e["announced"])
+        if i <= 0 or i >= len(days):
+            continue          # 発表の日の足がまだ無い（あすの fill で）
+        filled = False
+        if e.get("ann_vs_1306") is None:
+            a, b = s.get(days[i - 1]), s.get(days[i])
+            if a and b and a > 0 and not jumped(s, i - 1, i):
+                e["ann_vs_1306"] = round((b / a - 1 - (ev_[days[i]] / ev_[days[i - 1]] - 1)) * 100, 3)
+                n_ann += 1
+                filled = True
+        if e.get("after20_vs_1306") is None and i + H_AFTER < len(days):
+            a2, b2 = s.get(days[i]), s.get(days[i + H_AFTER])
+            if a2 and b2 and a2 > 0 and not jumped(s, i, i + H_AFTER):
+                e["after20_vs_1306"] = round((b2 / a2 - 1 - (ev_[days[i + H_AFTER]] / ev_[days[i]] - 1)) * 100, 3)
+                n_aft += 1
+                filled = True
+        if filled:
+            e["D"] = days[i]
+            if "not_counted" in e:
+                e["not_counted"] = FILL_NOTE
+    return n_ann, n_aft
+
+
+EVENT_KEYS = ("id", "code", "announced", "ann_vs_1306", "after20_vs_1306")
+
+
+def fill_shape_ok(before_ids, cur):
+    """書く前の様式の確かめ。崩れていたら理由の文字、よければ None"""
+    import math
+    if not isinstance(cur, dict) or not isinstance(cur.get("events"), list):
+        return "events が無い"
+    if [e.get("id") for e in cur["events"]] != before_ids:
+        return "出来事の並びが変わった"
+    for e in cur["events"]:
+        if not all(k in e for k in EVENT_KEYS):
+            return f"欄が足りない {e.get('id')}"
+        for k in ("ann_vs_1306", "after20_vs_1306"):
+            v = e[k]
+            if v is None:
+                continue
+            if not isinstance(v, (int, float)) or not math.isfinite(v) or abs(v) > FILL_MAX_ABS:
+                return f"値がおかしい {e['id']} {k}={v}"
+    return None
+
+
+def fetch_px(codes):
+    """銘柄と 1306 の終値（9か月・分割調整済み・配当は未調整）。getsuji_build.prices と同じ yfinance の取り方"""
+    import yfinance as yf
+    tick = [f"{c}.T" for c in codes] + [f"{ETF}.T"]
+    df = yf.download(tick, period="9mo", interval="1d", auto_adjust=False, progress=False, group_by="ticker", threads=True)
+    out = {}
+    for c in list(codes) + [ETF]:
+        try:
+            s = df[f"{c}.T"]["Close"].dropna()
+        except Exception:
+            continue
+        out[c] = {str(d.date()): float(v) for d, v in s.items() if v == v}
+    return out
+
+
+def fill():
+    cur = load(OUT, None)
+    if not cur or not isinstance(cur.get("events"), list):
+        log("fill: zairyo_getsuji.json が無い・読めない（何もしない）")
+        return 0
+    now = datetime.now(JST)
+    today = now.date().isoformat()
+    since = (now.date() - timedelta(days=FILL_WINDOW_DAYS)).isoformat()
+    todo = [e for e in cur["events"]
+            if (e.get("ann_vs_1306") is None or e.get("after20_vs_1306") is None) and (e.get("announced") or "") >= since]
+    if not todo:
+        log("fill: 埋める出来事は無い")
+        return 0
+    codes = sorted({e["code"] for e in todo})
+    try:
+        px = fetch_px(codes)
+    except Exception as ex:
+        log(f"fill: 株価が取れない（前のファイルのまま）: {ex}")
+        return 1
+    if ETF not in px:
+        log("fill: 1306 の値が無い（前のファイルのまま）")
+        return 1
+    # 立会の終わり（15:30）の少しあとまでは、きょうの足は途中の値なので使わない
+    last_day = today if now.strftime("%H:%M") >= "16:00" else (now.date() - timedelta(days=1)).isoformat()
+    led = load(LEDGER, {})
+    info = {e["id"]: {"time": e.get("time"), "habit": e.get("habit", "none")} for e in led.get("events", []) if "id" in e}
+    before_ids = [e.get("id") for e in cur["events"]]
+    n_ann, n_aft = fill_events(cur["events"], px, info, last_day, today)
+    if not (n_ann or n_aft):
+        log(f"fill: 対象 {len(todo)} 件・まだ埋められる足が無い（書かない）")
+        return 0
+    bad = fill_shape_ok(before_ids, cur)
+    if bad:
+        log(f"fill: 様式が崩れたので書かない（前のファイルのまま）: {bad}")
+        return 1
+    cur["updated"] = now.isoformat(timespec="seconds")
+    cur["filled"] = {"at": cur["updated"], "price_source": "yfinance の日足（銘柄と 1306 だけ・9か月）",
+                     "note": "集計（会社ごと・型の合算・でたらめ）は counted の日の verify のまま"}
+    tmp = OUT.with_suffix(".json.tmp")
+    dump(tmp, cur)
+    if fill_shape_ok(before_ids, load(tmp, None)):
+        tmp.unlink(missing_ok=True)
+        log("fill: 書いたものが読み戻せない（前のファイルのまま）")
+        return 1
+    tmp.replace(OUT)
+    log(f"fill: 発表の日 {n_ann} 件・20営業日後 {n_aft} 件を埋めた（対象 {len(todo)} 件）→ {OUT}")
+    return 0
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("mode", choices=["ledger", "verify"])
+    ap.add_argument("mode", choices=["ledger", "verify", "fill"])
     ap.add_argument("--px", default=str(ROOT / ".cache" / "px10y"))
     a = ap.parse_args()
     T = load(TARGETS, {})
     if a.mode == "ledger":
         led = ledger(T, load(RECORDS, {}))
         refresh_events_only(led)
+    elif a.mode == "fill":
+        return fill()
     else:
         verify(T, a.px)
     return 0
