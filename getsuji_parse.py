@@ -12,8 +12,14 @@
               block … 対象月を見出しに持つ表のうち何番目か（0 から。全店の表と既存店の表が別にある会社用）
   "rows"  : 月が縦に並ぶ表（行＝月）。対象月で始まる行の数字を左から数えて cols の番号で取る。
             fields: {"kizon_sales": 2, ...}
+  "seq"   : 表の見出しの月が文字として取れない会社用（"26/3月" "Nov." など）。全文（空白は1つに）で label の直後に続く
+            数字の並びを取り、"order"（決算期の月と小計の並び。例 [3,4,5,6,7,8,"H",9,10,11,12,1,2,"H","Y"]）での
+            対象月の位置の数字を取る。並びが対象月の位置まで届かなければ読まない（2026-12-22）。
+            決算期を変えた会社は "order_if": [{"re": "16/4月", "order": [4, 5, …]}] で、本文に re が見つかる年だけ別の並びを使う。
+            fields: {"kizon_sales": "既存店売上高"}
   "text"  : 文の中から正規表現で取る（表が画像・崩れる会社の予備）。
             fields: {"kizon_sales": "既存店[^。]{0,30}?(\\d{2,3}\\.\\d)\\s*[%％]"}
+  "grid" で同じ月が見出しに2つある表（前年の同じ月から13か月並べる会社）は "month_col": "last" で右側（今年）の列を読む。
   どの型も "delta": true なら「増減率（+12.0%）」なので 100 を足して前年比（112.0%）にする。
   "page_has" / "page_not" でページを絞る（業態別のページがある会社用）。
 
@@ -122,7 +128,7 @@ def row_label(row, first_x):
     return re.sub(r"\s+", "", nz("".join(w[4] for w in row["w"] if (w[0] + w[2]) / 2 < first_x)))
 
 
-def grid_value(block, row, month):
+def grid_value(block, row, month, last=False):
     cols = block["cols"] + block["others"]
     tgt = [c for c in block["cols"] if c[0] == month]
     if not tgt:
@@ -130,7 +136,7 @@ def grid_value(block, row, month):
     xs = sorted(c[1] for c in cols)
     gaps = [b - a for a, b in zip(xs, xs[1:]) if b - a > 3]
     sp = min(gaps) if gaps else 40
-    tx = tgt[0][1]
+    tx = (tgt[-1] if last else tgt[0])[1]
     best = None
     for w in row["w"]:
         v = num_of(w[4])
@@ -158,6 +164,7 @@ def pick_pages(pages_words, texts, spec):
 
 def read_grid(pages_words, month, spec):
     blocks = [b for b in header_blocks(pages_words) if any(c[0] == month for c in b["cols"])]
+    last = spec.get("month_col") == "last"
     out = {}
     for f, rule in spec["fields"].items():
         bi = rule.get("block", 0)
@@ -174,14 +181,14 @@ def read_grid(pages_words, month, spec):
             if lab and re.search(rule["label"], lab):
                 n += 1
                 if n == rule.get("nth", 0):
-                    v = grid_value(b, row, month)
+                    v = grid_value(b, row, month, last)
                     # ラベルの行に数字が無く、次の行（ラベルが空か「前年比」の類）に数字が来る書式
                     k = ri + 1
                     while v is None and k < len(rows) and k <= ri + rule.get("next", 2):
                         lab2 = row_label(rows[k], first_x)
                         if lab2 and not re.fullmatch(r"(前年同月比|昨対増減率|前年比|前期比|%|\(%\))", lab2):
                             break
-                        v = grid_value(b, rows[k], month)
+                        v = grid_value(b, rows[k], month, last)
                         k += 1
                     out[f] = v
                     break
@@ -234,6 +241,37 @@ def read_text(texts, month, spec):
     return out
 
 
+def read_seq(texts, month, spec):
+    """label の直後の数字の並びから、order での対象月の位置の数字（最初に見つかった並び）"""
+    t = re.sub(r"\s+", " ", nz(" ".join(texts)))
+    order = spec["order"]
+    for alt in spec.get("order_if", []):
+        if re.search(alt["re"], t):
+            order = alt["order"]
+            break
+    if month not in order:
+        return {}
+    k = order.index(month)
+    out = {}
+    for f, label in spec["fields"].items():
+        for m in re.finditer(label, t):
+            toks = t[m.end():].split(" ")
+            nums = []
+            for tok in toks:
+                if not tok:
+                    continue
+                if not re.fullmatch(r"[+\-▲△−]?[\d,]+(\.\d+)?%?", nz(tok)):
+                    break                          # 「・5」のような注の番号は数字に数えない
+                v = num_of(tok)
+                if v is None:
+                    break
+                nums.append(v)
+            if len(nums) > k:
+                out[f] = nums[k]
+                break
+    return out
+
+
 def read_one(pages_words, texts, month, spec):
     pw, _ = pick_pages(pages_words, texts, spec)
     kind = spec["type"]
@@ -243,6 +281,8 @@ def read_one(pages_words, texts, month, spec):
         got = read_rows(pw, month, spec)
     elif kind == "text":
         got = read_text([texts[i] for i in range(len(texts)) if pw[i]], month, spec)
+    elif kind == "seq":
+        got = read_seq([texts[i] for i in range(len(texts)) if pw[i]], month, spec)
     else:
         raise ValueError(kind)
     if spec.get("delta"):
@@ -275,7 +315,8 @@ def target_month(title, disclosed):
     if m and 1 <= int(m.group(2)) <= 12:
         y, mo = int(m.group(1)), int(m.group(2))
         # 「2027年3月期11月度」の 2027年3月 は決算期。後ろに「◯月度」があればそちらを優先
-        m2 = re.search(r"期\s*(\d{1,2})\s*月", t)
+        # 「2027年2月期売上高前年比速報（12月度）」「2027年3月期 月次動向（11月度）」のように間に語が入る書き方も（2026-12-22）
+        m2 = re.search(r"期\D{0,20}?(?:\d{4}\s*[年.]\s*)?(\d{1,2})\s*月", t)
         if m2:
             mo = int(m2.group(1))
             y = y0 if mo <= m0 else y0 - 1

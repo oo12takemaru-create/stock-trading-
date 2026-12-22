@@ -5,7 +5,7 @@ data/getsuji/records.json（getsuji_fetch.py が読んだ月次）から、会�
 PDF の URL をまとめ、株価の3か月（63営業日）の騰落を ETF 1306（TOPIX の代わり）と比べて並べる。
 
 ■ 載せないもの（PUBLIC リポジトリ）: メールアドレス・登録者数・鍵・サイトのアクセス数。PDF の本文（URL だけ）。
-■ 株価: yfinance の日足（30社＋1306.T・半年分・1回のまとめ取り）。取れなければ株価の欄を空にして数字は出す。
+■ 株価: yfinance の日足（対象の会社＋1306.T・半年分・1回のまとめ取り）。取れなければ株価の欄を空にして数字は出す。
 
 使い方:
   python -X utf8 getsuji_build.py [--no-price]
@@ -146,7 +146,7 @@ def main():
     out = {
         "v": 1,
         "updated": datetime.now(JST).isoformat(timespec="seconds"),
-        "what": "月次売上（既存店の前年比）と株価の3か月の動きを並べたもの（30社）。月次は会社が TDnet に出した PDF から機械で読んだ値",
+        "what": f"月次売上（既存店の前年比）と株価の3か月の動きを並べたもの（{len(comps)}社）。月次は会社が TDnet に出した PDF から機械で読んだ値",
         "legend": LEGEND,
         "price_note": "price_3m は直近63営業日の終値の騰落。etf1306_pct は TOPIX の代わりに ETF 1306 の騰落。diff_pt はその差（ポイント）",
         "gap_rule": "並び順: 既存店の前年比が3か月以上続けて100%超で、株価の3か月が 1306 より下の会社を先に（事実を並べただけ。この先の値動きは言っていない）",
