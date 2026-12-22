@@ -1,0 +1,85 @@
+name: Getsuji Daily (kaburadar.jp)
+
+# 月次売上 × 株価（世の中の動きと株価のずれ 第1弾・2026-12-17）
+#   getsuji_fetch.py daily : 決算速報（kessan-flash.yml・18:30 JST の回）が貯めた TDnet の一覧（docs/tdnet_hist/）の表題から
+#                            30社（getsuji_targets.json）の月次を拾い、まだ取っていない PDF だけを取って読む。
+#                            1本ごとに 2.5秒空ける・取った PDF は data/getsuji/fetched.json に控えて二度取らない。
+#                            TDnet から消えていれば JPX 上場会社情報サービスの同じ ID の PDF を1回だけ。
+#   getsuji_build.py       : docs/getsuji.json（会社ごとの直近12か月・なぜの材料・株価の3か月の 1306 比）
+#   検証（docs/getsuji_stats.json）は全銘柄の日足（数年分）が要るので、ここでは走らせない（手元で getsuji_verify.py）。
+#   zairyo_build.py ledger : 材料カルテの出来事台帳 docs/zairyo_ledger.json（1出来事1行・発表日時・出典）を作り直し、
+#                          docs/zairyo_getsuji.json の出来事の一覧に新しい月次を「まだ数えていない」として足す（2026-12-18）。
+#                          集計・反応の一行は全銘柄の日足10年分が要るので手元の zairyo_build.py verify で作る。
+#   zairyo_build.py fill   : 出来事の「発表の日」「20営業日後」の値が空のものだけ、その銘柄と 1306 の日足（yfinance）で埋める（2026-12-22）。
+#
+# 平日 19:43 JST（= 10:43 UTC）。株式分割（19:23）のあと、サイトの再生成（20:30 JST）より前。
+on:
+  schedule:
+    - cron: '43 10 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: getsuji-daily
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する（buyback-daily.yml の注記参照）★
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -q pymupdf yfinance pandas
+
+      - name: Test getsuji parts
+        run: |
+          python -X utf8 tests/test_getsuji.py
+          python -X utf8 tests/test_zairyo.py
+
+      - name: Fetch monthly sales PDFs
+        run: |
+          git pull --rebase origin main   # 決算速報が貯めた最新の tdnet_hist を使う
+          python -X utf8 getsuji_fetch.py daily
+
+      - name: Build getsuji.json
+        run: python -X utf8 getsuji_build.py || python -X utf8 getsuji_build.py --no-price
+
+      - name: Build zairyo ledger
+        run: python -X utf8 zairyo_build.py ledger
+
+      - name: Fill zairyo reactions
+        # 発表の日・20営業日後の値が空の出来事だけを、その銘柄と 1306 の日足で埋める（集計は手元の verify のまま）。
+        # 取れない・様式が崩れたときは書かずに前のファイルを残し、ここで止めない。
+        run: python -X utf8 zairyo_build.py fill || echo "fill を飛ばした（前のファイルのまま）"
+
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f data/getsuji/fetched.json data/getsuji/records.json docs/getsuji.json docs/zairyo_ledger.json docs/zairyo_getsuji.json data/getsuji/kessan_days.json
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "🧾 月次売上と株価を更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && exit 0
+            echo "push 再試行 $i"
+            sleep $((i * 5))
+          done
+          exit 1
