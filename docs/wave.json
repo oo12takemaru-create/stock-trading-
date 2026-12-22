@@ -1,61 +1,61 @@
 {
- "updated": "2026-12-21T21:06:49+09:00",
- "asof": "2026-12-21",
+ "updated": "2026-12-22T18:06:06+09:00",
+ "asof": "2026-12-22",
  "position": {
   "regime": "BEARISH",
-  "streak": 32,
-  "streak_radar": 35,
-  "streak_replay": 20,
+  "streak": 33,
+  "streak_radar": 36,
+  "streak_replay": 21,
   "regime_replay": "BEARISH",
-  "regime_asof": "2026-12-21",
+  "regime_asof": "2026-12-22",
   "n225": {
-   "close": 61438.76,
+   "close": 61013.6,
    "high": 61609.9,
    "high_d": "2026-12-03",
-   "dist": -0.28,
-   "asof": "2026-12-21",
+   "dist": -0.97,
+   "asof": "2026-12-22",
    "radar_n225": 61438.76
   },
   "topix": {
    "name": "TOPIX（1306.T で代用）",
-   "close": 411.1,
+   "close": 412.3,
    "high": 418.8,
    "high_d": "2026-12-03",
-   "dist": -1.84,
-   "asof": "2026-12-21"
+   "dist": -1.55,
+   "asof": "2026-12-22"
   },
-  "vix": 17.78,
+  "vix": 17.0,
   "gauge": {
    "lit": 3,
    "total": 5,
-   "asof": "2026-12-21"
+   "asof": "2026-12-22"
   },
   "shinyo": {
-   "buy_oku": 55045.0,
-   "chg_oku": 1636.0,
-   "chg_pct": 3.06,
-   "asof": "2026-12-11"
+   "buy_oku": 53420.0,
+   "chg_oku": -1625.0,
+   "chg_pct": -2.95,
+   "asof": "2026-12-18"
   },
   "next_event": {
    "t": "米雇用統計（12月分）",
    "iso": "2027-01-08T22:30:00+09:00",
    "time": "22:30",
-   "days": 18
+   "days": 17
   },
   "fushime": [
    {
     "label": "直近20営業日の高値",
     "level": 61609.9,
     "d": "2026-12-03",
-    "gap": 171.14,
-    "gap_pct": 0.28
+    "gap": 596.3,
+    "gap_pct": 0.98
    },
    {
     "label": "52週高値",
     "level": 72366.34,
     "d": "2026-06-25",
-    "gap": 10927.58,
-    "gap_pct": 17.79
+    "gap": 11352.74,
+    "gap_pct": 18.61
    }
   ]
  },
@@ -65,10 +65,10 @@
    "label": "上抜け",
    "triggers": [
     {
-     "text": "日経平均の終値が 64,511円（今日の終値の+5%）以上",
-     "level": 64510.7,
-     "today": 61438.76,
-     "gap": 3071.94,
+     "text": "日経平均の終値が 64,064円（今日の終値の+5%）以上",
+     "level": 64064.28,
+     "today": 61013.6,
+     "gap": 3050.68,
      "unit": "円",
      "gap_pct": 5.0,
      "met": false
@@ -85,7 +85,7 @@
    "label": "横ばい",
    "triggers": [
     {
-     "text": "20営業日のうちに、上抜けも崩れも起きない（終値が 58,367〜64,511円の帯の中）",
+     "text": "20営業日のうちに、上抜けも崩れも起きない（終値が 57,963〜64,064円の帯の中）",
      "level": null,
      "today": null,
      "gap": null,
@@ -111,10 +111,10 @@
      "met": true
     },
     {
-     "text": "日経平均の終値が 58,367円（今日の終値の-5%）以下",
-     "level": 58366.82,
-     "today": 61438.76,
-     "gap": 3071.94,
+     "text": "日経平均の終値が 57,963円（今日の終値の-5%）以下",
+     "level": 57962.92,
+     "today": 61013.6,
+     "gap": 3050.68,
      "unit": "円",
      "gap_pct": -5.0,
      "met": false
@@ -183,10 +183,10 @@
    "enough": true,
    "sankou": false,
    "up": 26.2,
-   "flat": 19.7,
-   "down": 54.1,
-   "ret20_med": 1.1,
-   "dd20_med": -2.59,
+   "flat": 21.3,
+   "down": 52.5,
+   "ret20_med": 0.95,
+   "dd20_med": -2.18,
    "major": "down"
   },
   "cases": [
@@ -233,8 +233,8 @@
     "up": 0.0,
     "flat": 0.0,
     "down": 100.0,
-    "ret20_med": 1.1,
-    "dd20_med": -2.59,
+    "ret20_med": 0.95,
+    "dd20_med": -2.18,
     "major": "down"
    },
    "whole": {
@@ -270,17 +270,17 @@
     "n": 61,
     "enough": true,
     "sankou": false,
-    "up": 45.9,
-    "flat": 1.6,
-    "down": 52.5,
-    "ret20_med": 1.1,
-    "dd20_med": -2.59,
+    "up": 42.6,
+    "flat": 3.3,
+    "down": 54.1,
+    "ret20_med": 0.95,
+    "dd20_med": -2.18,
     "major": "down"
    }
   },
   "period": [
-   "2021-12-21",
-   "2026-12-21"
+   "2021-12-22",
+   "2026-12-22"
   ]
  },
  "record": {
@@ -290,8 +290,8 @@
    "scored": 1
   },
   "bt_dup": 1,
-  "days": 45,
-  "scored": 25,
+  "days": 46,
+  "scored": 26,
   "judged": 0,
   "hits": 0,
   "pct": null,
@@ -312,7 +312,7 @@
   "res_count": {
    "up": 0,
    "flat": 0,
-   "down": 25
+   "down": 26
   },
   "rows": [
    {
@@ -513,6 +513,14 @@
     "n": 0,
     "res": "down",
     "res_d": "2026-11-24",
+    "hit": null
+   },
+   {
+    "d": "2026-11-24",
+    "major": null,
+    "n": 9,
+    "res": "down",
+    "res_d": "2026-11-25",
     "hit": null
    }
   ]
