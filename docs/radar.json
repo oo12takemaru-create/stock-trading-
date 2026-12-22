@@ -1,11 +1,11 @@
 {
- "updated": "2026-12-22T22:12:14+09:00",
- "scanner_timestamp": "2026-12-22T13:09:34.628690",
+ "updated": "2026-12-23T08:03:43+09:00",
+ "scanner_timestamp": "2026-12-22T23:01:36.627385",
  "regime": "BEARISH",
  "is_halt": false,
  "halt_reason": "",
- "vix": 17.8,
- "n225": 61013.6,
+ "vix": 17.35,
+ "n225": null,
  "signal_count": 1,
  "rule": "bt-2026-10-24"
 }
