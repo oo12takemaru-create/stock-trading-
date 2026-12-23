@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-24",
+   "issue": 54,
+   "title": "今日は反発、61,000円に届くかが分かれ目",
+   "stance": "lean_defense",
+   "machine": "lean_defense",
+   "first": "今日はやや守りの構え。",
+   "watch": "9:00の寄りで61,000円に乗せて始まれるかが最初の分かれ目で、乗せれば昨日の-2.0%を取り返す形、届かなければ戻りは鈍いと読みます。",
+   "chars": 1449,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-23",
    "issue": 53,
    "title": "61,000円の攻防、今日は下で引けるとみます",
@@ -1227,5 +1247,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-23T06:19:07+09:00"
+ "updated": "2026-12-24T06:19:08+09:00"
 }
