@@ -19,6 +19,9 @@ on:
       - 'precompute/config.py'
       - 'tests/test_regime_parity.py'
       - 'tests/test_market_filter.py'
+      - 'realtime_notifier.py'
+      - 'signal_logger.py'
+      - 'tests/test_signal_mail_once.py'
       - 'tests/test_regime_parity_precompute.py'
       - '.github/workflows/regime-parity.yml'
   push:
@@ -31,6 +34,9 @@ on:
       - 'precompute/config.py'
       - 'tests/test_regime_parity.py'
       - 'tests/test_market_filter.py'
+      - 'realtime_notifier.py'
+      - 'signal_logger.py'
+      - 'tests/test_signal_mail_once.py'
       - 'tests/test_regime_parity_precompute.py'
   workflow_dispatch:
 
@@ -59,3 +65,7 @@ jobs:
       #   買いシグナルを消す仕組みなので、条件の取り違えをここで止める(作り物のデータ・通信なし)。
       - name: Test market filter (BEARISH/PANIC × 売りシグナル本数)
         run: python -X utf8 tests/test_market_filter.py
+
+      # 2026-12-23: 引け後に初めて点いた銘柄のメールが一度も出なかった件と、時刻のUTC混在の再発を止める。
+      - name: Test signal mail once per run & JST timestamps
+        run: python -X utf8 tests/test_signal_mail_once.py

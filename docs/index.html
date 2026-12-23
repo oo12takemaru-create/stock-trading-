@@ -424,6 +424,9 @@ body{
     <div class="updated" id="last-updated">読み込み中...</div>
   </div>
 
+  <!-- 🔑 非公開の記録(価格入り)を読めていないときの案内。読めていれば空のまま(2026-12-23) -->
+  <div id="private-data-warning"></div>
+
   <!-- 🆕 v2.7.5: 口座残高 常時表示カード(全タブ共通) -->
   <div class="card" id="account-balance-card" style="background: linear-gradient(135deg, #1a3d2a 0%, #1d4d2e 100%); border-color: #2ea043;">
     <div style="display:grid;grid-template-columns: 1fr 1fr;gap:10px;align-items:center;">
@@ -1275,6 +1278,7 @@ let allSignals = [];
 // PAT が無い・読めないときは公開側を読む(銘柄と戦略は出るが、価格の欄は空になる)。
 const SIGNALS_PRIV_REPO = 'stock-trading-private';
 let signalsFromPrivate = false;
+let privateFailReason = '';   // 読めなかった理由: 'nopat' / 'auth'(期限切れ・無効) / 'scope'(権限不足) / 'net'
 async function fetchSignalsLog(opt) {
   const o = opt || {};
   const pat = localStorage.getItem(PAT_KEY);
@@ -1288,13 +1292,41 @@ async function fetchSignalsLog(opt) {
           headers: { 'Authorization': `Bearer ${pat}`, 'Accept': 'application/vnd.github.raw' }
         }
       );
-      if (res.ok) { signalsFromPrivate = true; return res; }
+      if (res.ok) { signalsFromPrivate = true; privateFailReason = ''; return res; }
+      // 401=PATが無効・期限切れ / 403・404=このPATでは非公開リポジトリを読めない
+      privateFailReason = res.status === 401 ? 'auth'
+        : (res.status === 403 || res.status === 404) ? 'scope' : 'net';
     } catch (e) {
       if (e && e.name === 'AbortError') throw e;
+      privateFailReason = 'net';
     }
+  } else {
+    privateFailReason = 'nopat';
   }
   signalsFromPrivate = false;
   return fetchRepoFile('signals_log.csv', o);
+}
+
+// 価格の欄が空になる理由を画面の上に出す(2026-12-23)。
+// 以前は黙って公開側を読んでいたので、買値も損切りも「-」のカードだけが出て、故障に見えた。
+function renderPrivateWarning() {
+  const el = document.getElementById('private-data-warning');
+  if (!el) return;
+  if (signalsFromPrivate) { el.innerHTML = ''; return; }
+  const why = {
+    nopat: 'この端末に PAT(鍵)が登録されていません。',
+    auth:  '登録されている PAT(鍵)が無効か、期限切れです。',
+    scope: '登録されている PAT(鍵)では非公開の記録を読めません(権限不足)。',
+  }[privateFailReason];
+  const body = why
+    ? `${why}<br>「🔑 PAT 設定」で、stock-trading-private を読める鍵を入れ直してください。<br>
+       <button class="btn" style="margin-top:8px;background:#9e6a03;" onclick="openPATModal()">🔑 PAT 設定を開く</button>`
+    : `非公開の記録に一時的につながりませんでした。5分ごとに自動で読み直します。<br>
+       <button class="btn" style="margin-top:8px;background:#1f6feb;" onclick="loadSignals()">🔄 今すぐ読み直す</button>`;
+  el.innerHTML = `<div class="card" style="background:#3d2b00;border-color:#9e6a03;font-size:13px;line-height:1.7;">
+      <strong>⚠️ 買値・損切り・目標・株数を表示できません</strong><br>${body}
+      <div style="font-size:11px;opacity:0.8;margin-top:6px;">銘柄と戦略だけは表示しています。数字が空のカードでは発注しないでください。</div>
+    </div>`;
 }
 
 let _signalRetry = 0;
@@ -1310,6 +1342,7 @@ async function loadSignals() {
     const text = await res.text();
     allSignals = parseCSV(text);
     _signalRetry = 0;
+    renderPrivateWarning();
     render();
   } catch (e) {
     const msg = (e && e.name === 'AbortError') ? '読み込みタイムアウト(8秒)'
@@ -1352,12 +1385,17 @@ const REGIME_JA = {BULLISH:'強気相場', NEUTRAL:'中立相場', BEARISH:'弱�
 const STRATEGY_JA = {MOMENTUM:'モメンタム', 'BNF-LITE':'BNF逆張り', MINERVINI:'ミネルヴィニ'};
 const SLOT_JA = {morning:'朝', midday:'昼', evening:'夕'};
 
+// 日本時間の今日 'YYYY-MM-DD'。toISOString() は UTC なので、朝9時より前は前日になってしまう
+function jstToday() {
+  return new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
 function regimeJa(r) { return REGIME_JA[r] || r; }
 function strategyJa(s) { return STRATEGY_JA[s] || s; }
 
 function renderToday() {
   // 最新スキャンの結果を表示
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jstToday();
   // signals は scan_date が新しい順にソート
   const sorted = [...allSignals].sort((a, b) =>
     (b.scan_timestamp || '').localeCompare(a.scan_timestamp || ''));
@@ -1573,7 +1611,7 @@ function addToPending(idx) {
 
   // 既存PENDINGと重複チェック(同銘柄×同戦略×同日のシグナルは1回のみ)
   const trades = loadTrades();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jstToday();
   const dupKey = `${s.ticker}__${s.strategy}__${today}`;
   const existing = trades.find(t => t.status === 'PENDING' &&
     `${t.ticker}__${t.strategy}__${t.signal_date || ''}` === dupKey);
@@ -1629,7 +1667,7 @@ function openConfirmPendingModal(id) {
     `<strong>${escapeHtml(trade.name)}</strong> (${trade.ticker.replace('.T','')})<br>` +
     `戦略: ${trade.strategy} / シグナル価格: ¥${trade.signal_price.toLocaleString()}<br>` +
     `想定株数: ${trade.shares} 株 / 想定損切り: ¥${trade.stop_price}`;
-  document.getElementById('cp-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('cp-date').value = jstToday();
   document.getElementById('cp-price').value = trade.signal_price || '';
   document.getElementById('cp-shares').value = trade.shares || '';
   // 自動再計算プレビュー
@@ -2408,7 +2446,7 @@ function openEntryModal(prefill = null) {
   document.getElementById('entry-modal').style.display = 'flex';
 
   // 今日の日付をデフォルトに
-  document.getElementById('m-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('m-date').value = jstToday();
 
   if (prefill) {
     document.getElementById('m-ticker').value = (prefill.ticker || '').replace('.T', '');
@@ -2533,7 +2571,7 @@ function openExitModal(id) {
     `<strong>${escapeHtml(trade.name)}</strong> (${trade.ticker.replace('.T','')})<br>` +
     `取得 ¥${trade.entry_price.toLocaleString()} × ${trade.shares}株`;
 
-  document.getElementById('x-date').value = new Date().toISOString().slice(0, 10);
+  document.getElementById('x-date').value = jstToday();
   document.getElementById('x-price').value = '';
   document.getElementById('x-reason').value = '利確';
   document.getElementById('x-notes').value = '';
@@ -2955,7 +2993,7 @@ function exportTrades() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `trades_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `trades_${jstToday()}.json`;
   a.click();
   URL.revokeObjectURL(url);
 }
@@ -3015,7 +3053,7 @@ async function importSBICSV(event) {
       let addedH = 0, skippedH = 0;
       const newH = [...existingH];
       let idH = nextTradeId(existingH);
-      const todayH = new Date().toISOString().slice(0, 10);
+      const todayH = jstToday();
       for (const h of holdings) {
         if (openTickers.has(h.ticker)) { skippedH++; continue; }
         newH.push({
@@ -3084,7 +3122,7 @@ async function importSBICSV(event) {
         pnl_pct: row.pnl_pct || 0,
         holding_days: 0,
         status: 'CLOSED',
-        notes: `SBI CSVから自動インポート(${new Date().toISOString().slice(0,10)})`,
+        notes: `SBI CSVから自動インポート(${jstToday()})`,
         entry_regime: 'UNKNOWN',
         entry_vix: null,
         entry_n225: null,
@@ -3415,13 +3453,15 @@ function renderCalendar() {
     return;
   }
 
-  // 日付ごとにシグナル数を集計
+  // 日付ごとにシグナル数を集計(同じ銘柄×戦略は、朝・昼・ザラ場と何回記録されても1件)
   const byDate = {};
+  const counted = new Set();
   realSignals.forEach(s => {
     const d = s.scan_date || '';
     if (!d) return;
     if (!byDate[d]) byDate[d] = { count: 0, halt: false, regimes: new Set(), strategies: new Set() };
-    byDate[d].count++;
+    const key = `${d}|${s.ticker}|${s.strategy}`;
+    if (!counted.has(key)) { counted.add(key); byDate[d].count++; }
     if (s.is_halt === 'Y') byDate[d].halt = true;
     if (s.regime) byDate[d].regimes.add(s.regime);
     if (s.strategy) byDate[d].strategies.add(s.strategy);
@@ -3464,7 +3504,7 @@ function renderCalendar() {
         dot = `🟢${data.count}`;
       }
     }
-    const isToday = (new Date().toISOString().slice(0,10) === dateStr);
+    const isToday = (jstToday() === dateStr);
     const border = isToday ? 'border:2px solid #58a6ff;' : 'border:1px solid #30363d;';
     html += `
       <div style="${border}background:${bg};padding:6px 2px;border-radius:4px;text-align:center;font-size:11px;">
@@ -3937,6 +3977,7 @@ function savePATModal() {
   }
   localStorage.setItem(PAT_KEY, pat);
   closePATModal();
+  loadSignals();   // 価格入りの記録をその場で読み直す(以前はページの再読み込みが要った)
   // 保存後すぐにクラウド同期/復元を有効化
   if (typeof cloudAutoRestore === 'function') cloudAutoRestore();
   if (typeof loadStops === 'function') loadStops().then(() => { try { renderTrades(); } catch (e) {} });
@@ -3947,6 +3988,7 @@ function deletePATModal() {
   if (!confirm('保存されているPATを削除しますか?\nスキャン実行・クラウド同期が無効になります。')) return;
   localStorage.removeItem(PAT_KEY);
   closePATModal();
+  loadSignals();
   if (typeof setSyncStatus === 'function') setSyncStatus('🔒 PAT削除済み。同期は無効です。');
   alert('PATを削除しました');
 }
@@ -4593,7 +4635,7 @@ function saveMorningLog(log) {
   try { localStorage.setItem(MORNING_LOG_KEY, JSON.stringify(log)); } catch (e) {}
 }
 function toggleMorningItem(key) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jstToday();
   const log = morningLog();
   log[today] = log[today] || {};
   log[today][key] = !log[today][key];
@@ -4637,7 +4679,7 @@ function priceChip(label, val) {
 function renderMorningOrders() {
   const el = document.getElementById('morning-orders');
   if (!el) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = jstToday();
   const done = morningLog()[today] || {};
   let html = '';
   let total = 0, checked = 0;
