@@ -140,20 +140,60 @@ def save_seen_json(keys):
         log(f"⚠ seen保存失敗: {e}")
 
 
-def load_seen_csv(csv_path):
-    """signals_log.csv から「本日分の 日付_銘柄_戦略」を集合で返す(再通知防止)"""
-    today = date.today().isoformat()
-    seen = set()
-    if not os.path.exists(csv_path):
-        return seen
+ZARABA_SLOT = "ザラ場"   # この通知が signals_log.csv に書く scan_slot
+
+
+def _signal_rows(csv_path):
+    """signals_log.csv の銘柄がある行と日付だけの行。無い・読めなければ空（通知を止める側に倒さない）"""
+    if not csv_path or not os.path.exists(csv_path):
+        return []
     try:
-        with open(csv_path, "r", encoding="utf-8-sig") as f:
-            for row in csv.DictReader(f):
-                if row.get("scan_date") == today and row.get("ticker"):
-                    seen.add(f"{row['scan_date']}_{row['ticker']}_{row['strategy']}")
+        with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
+            return [{k: (r.get(k) or "").strip()
+                     for k in ("scan_date", "scan_slot", "ticker", "strategy")}
+                    for r in csv.DictReader(f)]
     except Exception as e:
         log(f"⚠ CSV読込失敗: {e}")
-    return seen
+        return []
+
+
+def load_zaraba_seen(csv_path, today):
+    """今日のザラ場の回がもう記録したもの {日付_銘柄_戦略}。
+
+    ★2026-12-23★ 以前は朝昼夕の回の行も「通知済み」に数えていた。朝昼夕の回は Issue しか出さず
+    メールは送らないので、そちらが先に見つけた銘柄は**メールが一度も出なかった**。
+    数えるのはザラ場の行だけにする。
+    """
+    return {f"{today}_{r['ticker']}_{r['strategy']}" for r in _signal_rows(csv_path)
+            if r["scan_date"] == today and r["scan_slot"] == ZARABA_SLOT}
+
+
+def split_by_mail(new_signals, csv_path, today):
+    """(メールで知らせるもの, 継続として添えるだけのもの) に分ける。
+
+    決まり: 点灯が続いている間に、メールは1回だけ。
+      ・今日初めて点いた                          → 知らせる
+      ・前から続いているが、まだ一度もメールしていない → 知らせる（late_mail=True）
+      ・前から続いていて、ザラ場の回が記録済み         → 知らせない
+    ザラ場の回が初めて記録したときに必ずメールするので、「続いている間にザラ場の行があるか」で分かる。
+    continuing / run_day は daily_scanner.annotate_continuation が付けたもの（継続の定義は変えない）。
+    """
+    rows = _signal_rows(csv_path)
+    dates = sorted({r["scan_date"] for r in rows if r["scan_date"] and r["scan_date"] < today})
+    zaraba = {(r["scan_date"], r["ticker"], r["strategy"]) for r in rows
+              if r["scan_slot"] == ZARABA_SLOT}
+    fresh, continuing = [], []
+    for s in new_signals:
+        if not s.get("continuing"):
+            fresh.append(s)
+            continue
+        run = dates[-(s["run_day"] - 1):]
+        if any((d, s["ticker"], s["strategy"]) in zaraba for d in run):
+            continuing.append(s)
+        else:
+            s["late_mail"] = True
+            fresh.append(s)
+    return fresh, continuing
 
 
 def append_signals_csv(csv_path, new_signals, result, full_csv_path=None):
@@ -168,7 +208,7 @@ def append_signals_csv(csv_path, new_signals, result, full_csv_path=None):
         rows.append({
             "scan_timestamp": ts,
             "scan_date": scan_date,
-            "scan_slot": "ザラ場",
+            "scan_slot": ZARABA_SLOT,
             "regime": result.get("regime", ""),
             "is_halt": "Y" if result.get("is_halt") else "N",
             "halt_reason": result.get("halt_reason", "") or "",
@@ -185,7 +225,7 @@ def append_signals_csv(csv_path, new_signals, result, full_csv_path=None):
             "cost": s["cost"],
             "hold_days": s["hold_days"],
             "info": s["info"],
-            "signal_id": f"{scan_date}_{s['ticker']}_{s['strategy']}_ザラ場",
+            "signal_id": f"{scan_date}_{s['ticker']}_{s['strategy']}_{ZARABA_SLOT}",
         })
     if rows:
         sl.append_split(csv_path, full_csv_path, rows)
@@ -302,6 +342,9 @@ def format_body(new_signals, result, continuing=None):
         order = ENTRY_ORDER.get(s["strategy"], "買い")
         lines.append("")
         lines.append(f"{em} {s['name']} ({s['ticker']}) [{s['strategy']}]")
+        if s.get("late_mail"):
+            lines.append(f"  ※{s['run_day']}日目(前の営業日までに点灯・メールは今回が初めて)。"
+                         "すでに持っているなら何もしない")
         lines.append(f"  ① {order}   : ¥{s['entry_price']:,.1f}")
         lines.append(f"  ② 損切り(逆指値): ¥{s['stop_price']:,.1f}")
         if s["strategy"] == "MOMENTUM":
@@ -970,7 +1013,8 @@ def run_once(capital, risk_pct, dry_run=False, force=False, log_csv=None, prices
         dump_prices(prices_json, balance_linked=balance_linked)
 
     use_csv = bool(log_csv)
-    seen = load_seen_csv(log_csv) if use_csv else load_seen_json()
+    seen = (load_zaraba_seen(log_csv, date.today().isoformat())
+            if use_csv else load_seen_json())
     log(f"スキャン開始 …(重複排除: {'CSV ' + log_csv if use_csv else 'JSON'} / 既通知{len(seen)}件)")
 
     def progress(n, total, name):
@@ -998,13 +1042,16 @@ def run_once(capital, risk_pct, dry_run=False, force=False, log_csv=None, prices
     # ★2026-09-30: その中で、前営業日から続いているものを「継続」に分ける。
     #   継続は記録はするが、それ単独では通知しない(新規の顔で毎日届くのを止める)。
     #   判定は daily_scanner と共通の関数(ログ自体から計算・ログに列は足さない)。
+    # ★2026-12-23: 継続でも、まだ一度もメールしていないものは1回だけ知らせる
+    #   (引け後の夕の回で初めて点いた銘柄は、翌朝もう「継続」なので、メールが一度も出なかった)。
     if use_csv:
         ds.annotate_continuation(new_signals, log_csv, scan_date)
-    fresh = [s for s in new_signals if not s.get("continuing")]
-    continuing = [s for s in new_signals if s.get("continuing")]
+        fresh, continuing = split_by_mail(new_signals, log_csv, scan_date)
+    else:
+        fresh, continuing = list(new_signals), []
     log(f"スキャン完了: 地合い={result.get('regime')} "
         f"全{len(signals)}件 / 未記録{len(new_signals)}件"
-        f"(新規{len(fresh)}・継続{len(continuing)})")
+        f"(知らせる{len(fresh)}・継続{len(continuing)})")
 
     if not new_signals:
         return

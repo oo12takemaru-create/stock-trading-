@@ -39,7 +39,7 @@ import os
 import sys
 import json
 import warnings
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 try:
@@ -1222,6 +1222,18 @@ def load_delisted_last_days():
 # メインスキャン
 # ============================================================================
 
+def jst_now():
+    """今の日本時間（タイムゾーン印なし）。
+
+    ★2026-12-23★ 記録の時刻は、動かす場所の時計に関係なく必ず日本時間にする。
+    朝昼夕の回(GitHub Actions)は UTC の時計で動いていて、記録が9時間ずれていた。
+    ・朝8時の回が「前日の夕」、昼12時と夕18時の回が「朝」と記録される
+    ・ダッシュボードが「データ 9時間前」と出す／最新の回を取り違える
+    ザラ場の回は TZ=Asia/Tokyo で動くので、この関数でも値は変わらない。
+    """
+    return datetime.now(timezone(timedelta(hours=9))).replace(tzinfo=None)
+
+
 def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked=True):
     """全銘柄スキャン。
 
@@ -1235,7 +1247,8 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
     欠落は気づけないが、過剰は見れば分かる。だから欠落ではなく過剰に倒す。
     縮退していることは呼び出し側が必ず印字し、出力にも balance_linked で残す。
     """
-    now = datetime.now()
+    now = datetime.now()      # 地合い・HALT 判定に渡す日付（今までどおり。株価の取得範囲も変えない）
+    stamp = jst_now().isoformat()   # 記録・報告に書く時刻（日本時間）
     # 足切りの下限。縮退時は 0 にして「資金が足りない」を理由に落とさない
     min_shares = 100 if balance_linked else 0
 
@@ -1244,7 +1257,7 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
     if not global_data:
         return {
             "error": "グローバルデータ取得失敗",
-            "timestamp": now.isoformat(),
+            "timestamp": stamp,
         }
 
     # マーケット環境判定
@@ -1393,7 +1406,7 @@ def scan(capital=1_000_000, risk_pct=1.0, progress_callback=None, balance_linked
         signals, regime, short_sig_count, enabled=mf_enabled)
 
     return {
-        "timestamp": now.isoformat(),
+        "timestamp": stamp,
         "regime": regime,
         "regime_reason": regime_reason,
         "is_halt": is_halt,

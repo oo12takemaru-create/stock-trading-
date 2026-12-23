@@ -84,7 +84,7 @@ def merge(ours_path, target_path):
         merged, added, n_remote = [head] + r_rows + extra, len(extra), len(remote)
         print(f"[merge] 列の形式が違うため {len(fields)} 列に寄せました")
 
-    # 先頭にBOM(utf-8-sig)を維持: ダッシュボード/load_seen_csvは utf-8-sig で読む
+    # 先頭にBOM(utf-8-sig)を維持: ダッシュボード/realtime_notifierは utf-8-sig で読む
     with open(target_path, "w", encoding="utf-8-sig", newline="") as f:
         f.write("\n".join(merged) + "\n")
 
