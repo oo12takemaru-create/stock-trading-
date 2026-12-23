@@ -509,7 +509,15 @@
     "hi50": 63003,
     "deep_line": 57870,
     "deep_pct_prng": 48,
-    "deep_pct_vix": 43
+    "deep_pct_vix": 43,
+    "result": {
+     "close": 61013.6,
+     "close_date": "2026-12-22",
+     "in80": true,
+     "in50": true,
+     "low": 56803.63,
+     "deep": true
+    }
    },
    "day1": {
     "close": 59354.99,
@@ -691,7 +699,15 @@
     "hi50": 59778,
     "deep_line": 56003,
     "deep_pct_prng": 36,
-    "deep_pct_vix": 27
+    "deep_pct_vix": 27,
+    "result": {
+     "close": 61013.6,
+     "close_date": "2026-12-22",
+     "in80": true,
+     "in50": false,
+     "low": 56803.63,
+     "deep": false
+    }
    },
    "10": {
     "end_date": "2026-12-29",
@@ -830,24 +846,56 @@
     "deep_line": 59679,
     "deep_pct_prng": 48,
     "deep_pct_vix": 36
+   },
+   "day1": {
+    "close": 61013.6,
+    "same_dir": false
+   }
+  },
+  {
+   "date": "2026-12-23",
+   "start": 60800,
+   "start_kind": "朝の先物の水準",
+   "sample": false,
+   "fut_gap": -0.35,
+   "prev_close": 61013.6,
+   "5": {
+    "end_date": "2026-12-29",
+    "lo80": 57316,
+    "hi80": 64229,
+    "lo50": 59212,
+    "hi50": 62739,
+    "deep_line": 58976,
+    "deep_pct_prng": 36,
+    "deep_pct_vix": 22
+   },
+   "10": {
+    "end_date": "2027-01-07",
+    "lo80": 55630,
+    "hi80": 66003,
+    "lo50": 58658,
+    "hi50": 63697,
+    "deep_line": 58976,
+    "deep_pct_prng": 48,
+    "deep_pct_vix": 36
    }
   }
  ],
  "summary": {
   "5": {
-   "n": 11,
+   "n": 12,
    "in50": 8,
-   "in80": 11,
+   "in80": 12,
    "deep": 7
   },
   "10": {
-   "n": 6,
-   "in50": 4,
-   "in80": 6,
-   "deep": 6
+   "n": 7,
+   "in50": 5,
+   "in80": 7,
+   "deep": 7
   },
   "day1": {
-   "n": 15,
+   "n": 16,
    "same": 11
   }
  },

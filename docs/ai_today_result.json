@@ -1,55 +1,55 @@
 {
- "date": "2026-12-22",
- "updated": "2026-12-22T15:47:25+09:00",
- "issue": 52,
- "headline": "高値61,609円の手前、今日も上で引けるとみます",
- "stance": "defense",
- "stance_jp": "守り",
- "machine_stance": "defense",
+ "date": "2026-12-23",
+ "updated": "2026-12-23T15:47:32+09:00",
+ "issue": 53,
+ "headline": "61,000円の攻防、今日は下で引けるとみます",
+ "stance": "neutral",
+ "stance_jp": "中立",
+ "machine_stance": "neutral",
  "n225_prev_close": 61438.76,
- "n225_close": 61013.6,
- "n225_ret": -0.69,
- "hit": true,
- "result_jp": "当たり",
- "machine_hit": true,
+ "n225_close": 60196.63,
+ "n225_ret": -2.02,
+ "hit": null,
+ "result_jp": "中立の日（勝敗に数えない）",
+ "machine_hit": null,
  "month": {
   "month": "2026-12",
-  "win": 7,
+  "win": 6,
   "lose": 9,
-  "neutral": 0
+  "neutral": 1
  },
  "total": {
   "win": 35,
   "lose": 35
  },
- "streak": 1,
- "streak_jp": "1連勝",
+ "streak": -3,
+ "streak_jp": "3連敗",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
  "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
  "call": {
-  "side": "up",
-  "side_jp": "上",
-  "line": 61438.76,
-  "hit": false,
-  "result_jp": "外れ",
-  "vs_stance": true,
+  "side": "down",
+  "side_jp": "下",
+  "line": 61013.6,
+  "hit": true,
+  "result_jp": "当たり",
+  "vs_stance": false,
   "vs_futures": false,
-  "fut_side": "up",
-  "fut_hit": false,
+  "fut_side": "down",
+  "fut_hit": true,
   "month": {
-   "win": 8,
+   "win": 9,
    "lose": 2
   },
   "total": {
-   "win": 8,
+   "win": 9,
    "lose": 2
   },
   "fut_month": {
-   "win": 9,
+   "win": 10,
    "lose": 1
   },
   "fut_total": {
-   "win": 9,
+   "win": 10,
    "lose": 1
   },
   "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
