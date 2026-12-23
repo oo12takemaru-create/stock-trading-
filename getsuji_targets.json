@@ -1,7 +1,7 @@
 {
  "v": 1,
- "updated": "2026-12-18",
- "what": "月次売上（既存店の前年比）を毎月 TDnet に出している外食・小売・サービスの会社 30社と、その PDF の読み方。読み方の型は getsuji_parse.py の説明を参照",
+ "updated": "2026-12-22",
+ "what": "月次売上（既存店の前年比）を毎月 TDnet に出している外食・小売・サービスの会社 72社と、その PDF の読み方。読み方の型は getsuji_parse.py の説明を参照",
  "how_picked": "TDnet の一覧の記録（docs/tdnet_hist・2026-10-30〜12-17 の38営業日）の表題から月次らしき開示を数え直し（183社・348件）、外食・小売・サービスで既存店の前年比を毎月出している会社から、時価総額が小さめ〜中くらいで1つの業態が会社の大半を占める会社を優先して30社。3547 は本人の指定で入れる。大きな会社（マクドナルド・イオン・パンパシ・ABCマート・スギ等）は外した",
  "title_re": "月次|売上.{0,4}速報|既存店|月度.*(売上|概況|速報|業績|情報)|前年(同月)?(比|対比)|昨年対比|昨対|営業速報|月次報告|売上推移",
  "title_not": "訂正|追記|過去値|発電|自己株|開示(の)?(終了|開始)|動画|説明会",
@@ -1436,7 +1436,1336 @@
      "delta": true
     }
    ]
+  },
+  {
+   "code": "2670",
+   "name": "ABCマート",
+   "kind": "小売",
+   "business": "国内の靴店（ABC-MART）の既存店。前年同月比の増減率（%）を前年比に直したもの",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "delta": true,
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "2735",
+   "name": "ワッツ",
+   "kind": "小売",
+   "business": "100円ショップの直営既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存店$",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全店$|直営店全店",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "2789",
+   "name": "カルラ",
+   "kind": "外食",
+   "business": "全業態の既存店（まるまつ等）",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存店売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 2,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 2,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全社計売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3058",
+   "name": "三洋堂ホールディングス",
+   "kind": "小売",
+   "business": "書店・複合店の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存店売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全店売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3199",
+   "name": "綿半ホールディングス",
+   "kind": "小売",
+   "business": "小売（ホームセンター等）の既存店。表は前の期・今の期の順に2つ並ぶので2つ目を読む",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^売上",
+       "nth": 1,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 1
+      },
+      "zen_sales": {
+       "label": "^売上",
+       "nth": 0,
+       "block": 1
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 1
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3608",
+   "name": "TSIホールディングス",
+   "kind": "小売",
+   "business": "アパレルの既存店（小売店＋オンライン）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "計$",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "計$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7506",
+   "name": "ハウス オブ ローゼ",
+   "kind": "小売",
+   "business": "化粧品・雑貨店（単体）の全社既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "全社既存店売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全社総売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "全社既存店売上高[\\d,]+同上前年同月比\\((\\d{2,3}\\.\\d)%",
+      "zen_sales": "全社総売上高[\\d,]+同上前年同月比\\((\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "7636",
+   "name": "ハンズマン",
+   "kind": "小売",
+   "business": "ホームセンターの既存店",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "^既存店$",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "^既存店$",
+       "nth": 2,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全店$",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "^全店$",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "^全店$",
+       "nth": 2,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "rows",
+     "fields": {
+      "zen_sales": 0,
+      "zen_cust": 1,
+      "zen_price": 2,
+      "kizon_sales": 3,
+      "kizon_cust": 4,
+      "kizon_price": 5
+     }
+    }
+   ]
+  },
+  {
+   "code": "7918",
+   "name": "ヴィア・ホールディングス",
+   "kind": "外食",
+   "business": "全業態（備長扇屋・魚や一丁など）の既存店",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 1
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "8016",
+   "name": "オンワードホールディングス",
+   "kind": "小売",
+   "business": "国内アパレルの既存店（店舗＋Eコマース）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "既存店売上\\(合計\\)(?:が|は)?前年同月比(\\d{2,3}\\.\\d)%",
+      "zen_sales": "全店売上\\(合計\\)(?:が|は)?(?:前年同月比|同)(\\d{2,3}\\.\\d)%"
+     }
+    },
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店$",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全店$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "8166",
+   "name": "タカキュー",
+   "kind": "小売",
+   "business": "紳士服・衣料の既存店（小売＋ネット通販）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "8198",
+   "name": "マックスバリュ東海",
+   "kind": "小売",
+   "business": "スーパーの既存店（会社の呼び方は「同規模」）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "同規模",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "同規模",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "同規模",
+       "nth": 2,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全店",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "全店",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "全店",
+       "nth": 2,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "8219",
+   "name": "青山商事",
+   "kind": "小売",
+   "business": "ビジネスウェア事業（洋服の青山など）の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "ビジネスウェア売上高|既存店売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全店売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "2685",
+   "name": "アンドエスティHD",
+   "kind": "小売",
+   "business": "国内アパレル（グローバルワーク等）の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "全店売上高前年比は? ?\\d{2,3}\\.\\d%、既存店(?:前年比)?は? ?(\\d{2,3}\\.\\d)%",
+      "zen_sales": "全店売上高前年比は? ?(\\d{2,3}\\.\\d)%、既存店"
+     }
+    }
+   ]
+  },
+  {
+   "code": "2778",
+   "name": "パレモ・ホールディングス",
+   "kind": "小売",
+   "business": "衣料・雑貨店（パレモ）の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3175",
+   "name": "エー・ピーHD",
+   "kind": "外食",
+   "business": "国内の飲食店（塚田農場など）の既存店。客数はディナーだけの数え方なので読まない",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高前年比",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高前年比",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3415",
+   "name": "TOKYO BASE",
+   "kind": "小売",
+   "business": "アパレルの既存店（実店舗＋EC）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店合計$|^合計$",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^売上高(全社)?合計$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "3557",
+   "name": "ユナイテッド&コレクティブ",
+   "kind": "外食",
+   "business": "全業態（てけてけ等）の既存店",
+   "items": "既存店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "^客数",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "^客単価",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7127",
+   "name": "一家ホールディングス",
+   "kind": "外食",
+   "business": "飲食事業部の既存店（全業態）",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高前年比",
+       "nth": 0,
+       "block": 2
+      },
+      "kizon_cust": {
+       "label": "客数前年比",
+       "nth": 0,
+       "block": 2
+      },
+      "kizon_price": {
+       "label": "客単価前年比",
+       "nth": 0,
+       "block": 2
+      },
+      "zen_sales": {
+       "label": "売上高前年比",
+       "nth": 0,
+       "block": 1
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7606",
+   "name": "TABAYA HD（ユナイテッドアローズ）",
+   "kind": "小売",
+   "business": "ユナイテッドアローズの既存店（小売＋ネット通販）",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "小売\\+ネット通販既存店",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "小売\\+ネット通販既存店",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "小売\\+ネット通販既存店",
+       "nth": 2,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全社$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "小売\\+ネット通販既存店(?:売上高)?(?:前期比)?(\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "8203",
+   "name": "MrMax Holdings",
+   "kind": "小売",
+   "business": "ディスカウントストア（MrMax）の既存店",
+   "items": "既存店売上・客数／全店売上",
+   "read": [
+    {
+     "type": "seq",
+     "order": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      "H",
+      9,
+      10,
+      11,
+      12,
+      1,
+      2,
+      "H",
+      "Y"
+     ],
+     "order_if": [
+      {
+       "re": "\\d{2}/4月",
+       "order": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        "H",
+        10,
+        11,
+        12,
+        1,
+        2,
+        3,
+        "H",
+        "Y"
+       ]
+      }
+     ],
+     "fields": {
+      "kizon_sales": "既存店売上高",
+      "kizon_cust": "客数",
+      "zen_sales": "全店 売上高"
+     }
+    }
+   ]
+  },
+  {
+   "code": "7643",
+   "name": "ダイイチ",
+   "kind": "小売",
+   "business": "北海道の食品スーパーの既存店（内既存店計）",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "rows",
+     "fields": {
+      "zen_sales": 2,
+      "kizon_sales": 3
+     }
+    }
+   ]
+  },
+  {
+   "code": "7640",
+   "name": "トップカルチャー",
+   "kind": "小売",
+   "business": "書店・複合店（蔦屋書店）の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^既存店$",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^全店計$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "seq",
+     "order": [
+      11,
+      12,
+      1,
+      "Q",
+      2,
+      3,
+      4,
+      "H",
+      5,
+      6,
+      7,
+      "Q",
+      8,
+      9,
+      10,
+      "Y"
+     ],
+     "fields": {
+      "kizon_sales": "既存店",
+      "zen_sales": "全店計"
+     }
+    }
+   ]
+  },
+  {
+   "code": "3612",
+   "name": "ワールド",
+   "kind": "小売",
+   "business": "国内小売事業（アパレル）の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "seq",
+     "order": [
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      "H",
+      9,
+      10,
+      11,
+      12,
+      1,
+      2,
+      "H",
+      "Y"
+     ],
+     "order_if": [
+      {
+       "re": "Apr\\. May",
+       "order": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        "H",
+        10,
+        11,
+        12,
+        1,
+        2,
+        3,
+        "H",
+        "Y"
+       ]
+      }
+     ],
+     "fields": {
+      "kizon_sales": "既存店売上 ※[\\d・]+|既存店売上",
+      "zen_sales": "店舗売上 ※[\\d・]+|店舗売上"
+     }
+    }
+   ]
+  },
+  {
+   "code": "2669",
+   "name": "カネ美食品",
+   "kind": "小売",
+   "business": "テナント事業（スーパーの中の惣菜・弁当の売場）の既存店舗",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "既存店舗合計\\d{1,3}(?:,\\d{3})+(\\d{2,3}\\.\\d)",
+      "zen_sales": "テナント事業合計\\d{1,3}(?:,\\d{3})+(\\d{2,3}\\.\\d)"
+     }
+    }
+   ]
+  },
+  {
+   "code": "7545",
+   "name": "西松屋チェーン",
+   "kind": "小売",
+   "business": "国内のベビー・子ども用品店の既存店（月度は前月21日〜当月20日）",
+   "items": "既存店売上・客数・客単価／全店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "6059",
+   "name": "ウチヤマホールディングス",
+   "kind": "サービス",
+   "business": "カラオケ事業の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_cust": {
+       "label": "来客数",
+       "nth": 0,
+       "block": 1
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 1
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ],
+   "month_from": "prev"
+  },
+  {
+   "code": "8255",
+   "name": "アクシアル リテイリング",
+   "kind": "小売",
+   "business": "食品スーパー（原信・ナルス・フレッセイ）合計の既存店。2025年3月期から「従来基準」の列が増えて客数の列がずれるので売上だけ読む",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "rows",
+     "fields": {
+      "zen_sales": 0,
+      "kizon_sales": 1
+     }
+    }
+   ]
+  },
+  {
+   "code": "9267",
+   "name": "Genky DrugStores",
+   "kind": "小売",
+   "business": "ドラッグストアの既存店（月度は前月21日〜当月20日）。2020年12月〜2022年ごろは増減率の書き方",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "month_col": "last",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高前年比\\(既存店\\)",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数前年比\\(既存店\\)",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価前年比\\(既存店\\)",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高前年比\\((全店|全社)\\)",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "month_col": "last",
+     "delta": true,
+     "page_has": "売上前年比推移\\s*(20\\d\\d年\\s*)?\\d{1,2}月度",
+     "fields": {
+      "kizon_sales": {
+       "label": "前年同期比\\(既存店\\)\\(%\\)",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "前年同期比\\(全社\\)\\(%\\)",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "grid",
+     "page_not": "売上前年比推移\\s*(20\\d\\d年\\s*)?\\d{1,2}月度",
+     "fields": {
+      "kizon_sales": {
+       "label": "前年同期比\\(既存店\\)\\(%\\)",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "前年同期比\\(全社\\)\\(%\\)",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9876",
+   "name": "コックス",
+   "kind": "小売",
+   "business": "衣料店（イオン系）の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9904",
+   "name": "ベリテ",
+   "kind": "小売",
+   "business": "宝飾店の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9956",
+   "name": "バローHD",
+   "kind": "小売",
+   "business": "スーパーマーケット事業の既存店（増減率を前年比に直したもの）",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "delta": true,
+     "fields": {
+      "kizon_sales": {
+       "label": "^売上高$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全店売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9990",
+   "name": "サックスバーHD",
+   "kind": "小売",
+   "business": "東京デリカ（バッグ・財布の店）の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存前期比",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^商前期比|^全社前期比|^前期比",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9842",
+   "name": "アークランズ",
+   "kind": "小売",
+   "business": "ホームセンター等の小売事業の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^売上高$",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全店売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "9973",
+   "name": "KOZOホールディングス",
+   "kind": "外食",
+   "business": "直営の既存店（小僧寿し・TacoBell・居酒屋など全業態の合計）",
+   "items": "既存店売上・客数・客単価",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "7112",
+   "name": "キューブ",
+   "kind": "小売",
+   "business": "直営店（実店舗＋EC）の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "seq",
+     "order": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      "H",
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      "H",
+      "Y"
+     ],
+     "fields": {
+      "kizon_sales": "既存店 実店舗(?: [\\d.]+%)+ EC(?: [\\d.]+%)+ 計",
+      "zen_sales": "全店 実店舗(?: [\\d.]+%)+ EC(?: [\\d.]+%)+ 計"
+     }
+    },
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "^計$",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "^計$",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    },
+    {
+     "type": "text",
+     "fields": {
+      "kizon_sales": "直営店月次売上は、全店で(?:YoY)?\\d{2,3}\\.\\d%、既存店で(?:YoY)?(\\d{2,3}\\.\\d)%",
+      "zen_sales": "直営店月次売上は、全店で(?:YoY)?(\\d{2,3}\\.\\d)%"
+     }
+    }
+   ]
+  },
+  {
+   "code": "5888",
+   "name": "ダイワサイクル",
+   "kind": "小売",
+   "business": "自転車店の既存店",
+   "items": "既存店売上・客数・客単価／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存店売上高",
+       "nth": 0,
+       "block": 0
+      },
+      "kizon_cust": {
+       "label": "客数",
+       "nth": 1,
+       "block": 0
+      },
+      "kizon_price": {
+       "label": "客単価",
+       "nth": 1,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全店売上高",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
+  },
+  {
+   "code": "2764",
+   "name": "ひらまつ",
+   "kind": "外食",
+   "business": "レストラン・ホテル（単体）の既存店",
+   "items": "既存店売上／全店売上",
+   "read": [
+    {
+     "type": "grid",
+     "fields": {
+      "kizon_sales": {
+       "label": "既存店",
+       "nth": 0,
+       "block": 0
+      },
+      "zen_sales": {
+       "label": "全社合計",
+       "nth": 0,
+       "block": 0
+      }
+     }
+    }
+   ]
   }
  ],
- "added_1218": "材料カルテ（材料カルテ・設計書 v1 2026-12-18）の月次の対象10銘柄のうち、月次を TDnet に出している4社（7564・7532・2702・3197）を足した。残り6社（9983・9843・7453・8227・7550・3397）は月次を自社の IR サイトにだけ載せており、発表日の出どころが無い・自動の取得を断っている等で今は入れない（zairyo_ledger.json の not_included に理由）"
+ "added_1218": "材料カルテ（材料カルテ・設計書 v1 2026-12-18）の月次の対象10銘柄のうち、月次を TDnet に出している4社（7564・7532・2702・3197）を足した。残り6社（9983・9843・7453・8227・7550・3397）は月次を自社の IR サイトにだけ載せており、発表日の出どころが無い・自動の取得を断っている等で今は入れない（zairyo_ledger.json の not_included に理由）",
+ "added_1222": "38社を足した。TDnet の一覧の記録（2026-10-30〜12-22）で月次らしい表題を出した会社（約190社）から、既存店（会社によっては「同規模」）の売上高の前年比が毎月の開示から読め、JPX 上場会社情報サービスの開示一覧で2016年11月ごろからさかのぼれる小売・外食の会社。1社ずつ全期間の PDF を読み、翌月の表との突き合わせと元の開示の数か月分の目視で取り違え（全店/既存店・前期/今期の表・単月/累計）が無いことを確かめた。大きな会社を外す決まり（how_picked）はこの回は使っていない。既存店の数字が無い会社・JPX の一覧で過去が取れない会社（名証だけ・上場が新しい）は入れない"
 }
