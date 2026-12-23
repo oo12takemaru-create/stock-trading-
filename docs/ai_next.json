@@ -2,7 +2,7 @@
  "date": "2026-12-24",
  "made_at": "2026-12-24 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-23",
  "missing": [],
@@ -12,44 +12,43 @@
    "title": "今朝の気になるニュース",
    "items": [
     {
-     "name": "米不動産XLRE",
-     "move": "米不動産XLRE +1.6%",
-     "ratio": "ふだんの2.0倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "食料品（市場平均より安く始まった朝が76回のうち53回）",
-      "機械（市場平均より高く始まった朝が76回のうち50回）"
-     ]
-    },
-    {
-     "name": "香港ハンセン(前日)",
-     "move": "香港ハンセン（前日） +1.7%",
-     "ratio": "ふだんの1.8倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "原油WTI",
+     "move": "原油WTI −3.5%",
+     "ratio": "ふだんの1.6倍",
+     "what": "米大統領がイランへの新たな攻撃の予定はないと述べたと報じられ、原油が下げた",
+     "url": "https://energynow.com/2026/12/oil-prices-fall-more-than-2-as-trump-eases-iran-attack-concerns-and-u-s-crude-inventories-rise/",
+     "urls": [
+      "https://energynow.com/2026/12/oil-prices-fall-more-than-2-as-trump-eases-iran-attack-concerns-and-u-s-crude-inventories-rise/",
+      "https://admiralmarkets.com/analytics/traders-blog/oil-price-today-23-december-2026"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 4
     },
     {
-     "name": "上海総合(前日)",
-     "move": "上海総合（前日） −1.3%",
-     "ratio": "ふだんの1.8倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "name": "ダウ",
+     "move": "ダウ +0.6%",
+     "ratio": "ふだんの0.7倍",
+     "what": "12月23日の米国株は、前日の下げのあとハイテク株が持ち直し主要指数が上げていると伝えられている",
+     "url": "https://finance.yahoo.com/markets/live/stock-market-today-wednesday-december-23-dow-sp-500-nasdaq-090642629.html",
+     "urls": [
+      "https://finance.yahoo.com/markets/live/stock-market-today-wednesday-december-23-dow-sp-500-nasdaq-090642629.html"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": 14
     }
    ],
-   "mode": "machine",
-   "few": "ふだんの2倍以上動いたものは1つです。残りは、その次に大きかった動きです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 米不動産XLRE +1.6%（2.0倍）・香港ハンセン（前日） +1.7%（1.8倍）・上海総合（前日） −1.3%（1.8倍）・原油WTI −3.5%（1.6倍）・米公益XLU +1.2%（1.5倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。",
+   "few": "出どころのリンクを付けられたものは2つでした（水増ししません）。"
   },
   {
    "key": "open",
@@ -136,5 +135,8 @@
   "items": [],
   "note": "大きく動いたものが無いので取らない"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-24 06:27",
+ "answer_searched": 7,
+ "answer_sha": "5581df8215529078"
 }
