@@ -1,59 +1,59 @@
 {
- "updated": "2026-12-17T22:59:55+09:00",
- "week": "2026年12月第2週 2026/12 week2 ( 12/7 - 12/11 )",
+ "updated": "2026-12-24T16:31:30+09:00",
+ "week": "2026年12月第3週 2026/12 week3 ( 12/14 - 12/18 )",
  "market": "東証プライム(金額・委託と自己の合計)",
  "unit": "億円",
  "source": "JPX 投資部門別売買状況(週間)",
- "source_file": "https://www.jpx.co.jp/markets/statistics-equities/investor-type/e89ag20000002wlb-att/stock_1_w_20261207_20261211.xlsx",
+ "source_file": "https://www.jpx.co.jp/markets/statistics-equities/investor-type/e89ag20000003d9m-att/stock_1_w_20261214_20261218.xlsx",
  "sheet": "TSE Prime",
  "items": [
   {
    "key": "foreigners",
    "label": "海外投資家",
-   "sell_oku": 263501,
-   "buy_oku": 258601,
-   "net_oku": -4900,
-   "prev_net_oku": -5732
+   "sell_oku": 272935,
+   "buy_oku": 272499,
+   "net_oku": -437,
+   "prev_net_oku": -4900
   },
   {
    "key": "individuals",
    "label": "個人投資家",
-   "sell_oku": 96488,
-   "buy_oku": 100200,
-   "net_oku": 3712,
-   "prev_net_oku": -2726
+   "sell_oku": 103974,
+   "buy_oku": 99972,
+   "net_oku": -4001,
+   "prev_net_oku": 3712
   },
   {
    "key": "trust_banks",
    "label": "信託銀行（年金など）",
-   "sell_oku": 6924,
-   "buy_oku": 8997,
-   "net_oku": 2073,
-   "prev_net_oku": 4788
+   "sell_oku": 9781,
+   "buy_oku": 11285,
+   "net_oku": 1503,
+   "prev_net_oku": 2073
   },
   {
    "key": "inv_trusts",
    "label": "投資信託",
-   "sell_oku": 6032,
-   "buy_oku": 7065,
-   "net_oku": 1034,
-   "prev_net_oku": 7079
+   "sell_oku": 6693,
+   "buy_oku": 6895,
+   "net_oku": 201,
+   "prev_net_oku": 1034
   },
   {
    "key": "business",
    "label": "事業法人（自社株買いなど）",
-   "sell_oku": 2854,
-   "buy_oku": 5809,
-   "net_oku": 2955,
-   "prev_net_oku": 2430
+   "sell_oku": 3366,
+   "buy_oku": 6229,
+   "net_oku": 2863,
+   "prev_net_oku": 2955
   },
   {
    "key": "proprietary",
    "label": "証券自己（プロップ）",
-   "sell_oku": 47944,
-   "buy_oku": 42045,
-   "net_oku": -5898,
-   "prev_net_oku": -3312
+   "sell_oku": 40851,
+   "buy_oku": 41362,
+   "net_oku": 512,
+   "prev_net_oku": -5898
   }
  ]
 }
