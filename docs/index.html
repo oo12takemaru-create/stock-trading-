@@ -1275,7 +1275,7 @@ let allSignals = [];
 // 公開リポジトリの signals_log.csv は「日付・銘柄・戦略・地合いの区分」だけになった
 // (買値・損切り・利確・株数・コスト・info は閾値や資金管理が逆算できるため公開しない)。
 // 全列そろった記録は stock-trading-private/signals_log.csv にあり、PAT で読む。
-// PAT が無い・読めないときは公開側を読む(銘柄と戦略は出るが、価格の欄は空になる)。
+// PAT が無い・読めないときは公開側を読み、価格は公開の Issue から補う(2026-12-24・下の「公開 Issue」)。
 const SIGNALS_PRIV_REPO = 'stock-trading-private';
 let signalsFromPrivate = false;
 let privateFailReason = '';   // 読めなかった理由: 'nopat' / 'auth'(期限切れ・無効) / 'scope'(権限不足) / 'net'
@@ -1307,26 +1307,129 @@ async function fetchSignalsLog(opt) {
   return fetchRepoFile('signals_log.csv', o);
 }
 
-// 価格の欄が空になる理由を画面の上に出す(2026-12-23)。
-// 以前は黙って公開側を読んでいたので、買値も損切りも「-」のカードだけが出て、故障に見えた。
+// ==== ISSUE-PRICES:BEGIN (tests/test_issue_prices.mjs がこの範囲を読む) ====
+// 鍵(PAT)が無くても買値・損切り・目標・株数を出す(2026-12-24 本人の了承)。
+//   朝・昼・夕の回は、同じ数字が公開の Issue に最初から載っている。それを読むだけで、
+//   新しく公開する数字は無い。備考欄の乖離率・閾値は手法の中身なので読まない。
+//   同じ回の Issue が無いとき(ザラ場の回など)は、同じ日の Issue の同じ銘柄×戦略の数字を使い、
+//   どの回の数字かを必ず添える(_priceFrom)。無ければ「-」のまま。
+//   「継続中」の銘柄は、Issue に買値と損切りしか無いので、目標と株数は「-」になる。
+//   Issue は誰でも書けるので、GitHub Actions が作ったものだけを使う。
+function issueNum(v) {
+  const n = parseFloat(String(v || '').replace(/[¥,株日\s]/g, ''));
+  return isFinite(n) && n > 0 ? n : '';
+}
+
+// Issue 1件 → { min:'YYYY-MM-DDTHH:MM', day, slot, vix, n225, rows:Map('3656|BNF-LITE' → 数字) }。違う形なら null
+function parseSignalIssue(issue) {
+  if (!issue || !issue.user || issue.user.login !== 'github-actions[bot]') return null;
+  const body = String(issue.body || '').replace(/\r/g, '');
+  const title = String(issue.title || '').match(/シグナル (\d{4}-\d{2}-\d{2}).*?(朝|昼|夕)/);
+  // 見出しの時刻は signals_log.csv の scan_timestamp と同じ値(UTC で記録していた 12/23 以前も一致する)
+  const head = body.match(/^# .*トレードシグナル (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2})/m);
+  if (!title || !head) return null;
+  const out = { min: `${head[1]}T${head[2]}`, day: title[1], slot: title[2], rows: new Map(),
+    vix: issueNum((body.match(/^- VIX: ([\d.]+)/m) || [])[1]),
+    n225: issueNum((body.match(/^- 日経平均: ¥([\d,]+)/m) || [])[1]) };
+  let strat = '', cont = false;
+  for (const line of body.split('\n')) {
+    if (line.startsWith('## ')) { cont = line.includes('継続中'); strat = ''; continue; }
+    const h = line.match(/^### .*?(BNF-LITE|MOMENTUM|MINERVINI)/);
+    if (h) { strat = h[1]; continue; }
+    if (!line.startsWith('|')) continue;
+    const c = line.split('|').slice(1).map(x => x.trim());
+    const tk = (c[0] || '').match(/\(([0-9A-Z]{4})\)$/);
+    if (!tk) continue;
+    if (cont) {
+      out.rows.set(`${tk[1]}|${c[1]}`, { entry_price: issueNum(c[3]), stop_price: issueNum(c[4]) });
+    } else if (strat) {
+      out.rows.set(`${tk[1]}|${strat}`, { entry_price: issueNum(c[2]), stop_price: issueNum(c[3]),
+        target_price: issueNum(c[4]), shares: issueNum(c[5]), cost: issueNum(c[6]) });
+    }
+  }
+  // 保有期限は発注用メモにだけある
+  for (const m of body.matchAll(/^【\d+】.*\(([0-9A-Z]{4})\)\n([\s\S]*?)保有期限: (\d+)日/gm)) {
+    const hits = [...out.rows].filter(([k, v]) => k.startsWith(m[1] + '|') && v.target_price);
+    if (hits.length === 1) hits[0][1].hold_days = issueNum(m[3]);
+  }
+  return out;
+}
+
+// 価格が空の行に Issue の数字を入れる。入れた件数を返す
+function fillFromIssues(rows, issues) {
+  const byMin = new Map(), byDay = new Map();
+  issues.forEach(i => {
+    byMin.set(i.min, i);
+    if (!byDay.has(i.day)) byDay.set(i.day, []);
+    byDay.get(i.day).push(i);
+  });
+  let n = 0;
+  rows.forEach(s => {
+    // ザラ場の行は時刻で結ばない: 12/23 以前は Issue が UTC、ザラ場が JST で、朝9時と夕18時が同じ「09:01」になる
+    const same = s.scan_slot === 'ザラ場' ? null : byMin.get((s.scan_timestamp || '').slice(0, 16));
+    if (same) {
+      if (!s.vix && same.vix) s.vix = String(same.vix);
+      if (!s.n225 && same.n225) s.n225 = String(same.n225);
+    }
+    if (!s.ticker || s.entry_price) return;
+    const key = `${s.ticker.replace('.T', '')}|${s.strategy}`;
+    let hit = same && same.rows.get(key), from = '';
+    if (!hit) {
+      // 目標まで載っている回を優先し、その中で新しいもの
+      const full = i => (i.rows.get(key).target_price ? 1 : 0);
+      const c = (byDay.get(s.scan_date) || []).filter(i => i.rows.has(key))
+        .sort((a, b) => full(b) - full(a) || b.min.localeCompare(a.min))[0];
+      if (c) { hit = c.rows.get(key); from = `${c.day.slice(5)} ${c.slot}の回`; }
+    }
+    if (!hit) return;
+    Object.entries(hit).forEach(([k, v]) => { if (v) s[k] = String(v); });
+    s._priceFrom = from;
+    n++;
+  });
+  return n;
+}
+// ==== ISSUE-PRICES:END ====
+
+const _issueCache = new Map();   // Issue番号 → parseSignalIssue の結果
+let _issueState = '';            // '' / 'ok' / 'limit'(GitHubの回数制限) / 'net'
+// 初回は3ページ(約300件)、以後は最新の1ページだけ。鍵なしの上限は1時間60回
+async function loadIssuePrices() {
+  const pages = _issueCache.size ? [1] : [1, 2, 3];
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 12000);
+  try {
+    const got = await Promise.all(pages.map(async p => {
+      const res = await fetch(`https://api.github.com/repos/${user}/${repo}/issues?state=all&labels=auto-signal&per_page=100&page=${p}`,
+        { signal: ctrl.signal, headers: { 'Accept': 'application/vnd.github+json' } });
+      if (!res.ok) throw new Error(res.status === 403 || res.status === 429 ? 'limit' : 'net');
+      return res.json();
+    }));
+    got.flat().forEach(i => { const x = parseSignalIssue(i); if (x) _issueCache.set(i.number, x); });
+    _issueState = 'ok';
+  } catch (e) {
+    _issueState = e && e.message === 'limit' ? 'limit' : 'net';
+  } finally { clearTimeout(tid); }
+}
+
+// 鍵で全部の記録を読めていないとき、数字の出どころと、出ないものを画面の上に書く。
+// 黙って空のカードを出すと故障に見えるため(2026-12-23)。
 function renderPrivateWarning() {
   const el = document.getElementById('private-data-warning');
   if (!el) return;
   if (signalsFromPrivate) { el.innerHTML = ''; return; }
-  const why = {
-    nopat: 'この端末に PAT(鍵)が登録されていません。',
-    auth:  '登録されている PAT(鍵)が無効か、期限切れです。',
-    scope: '登録されている PAT(鍵)では非公開の記録を読めません(権限不足)。',
-  }[privateFailReason];
-  const body = why
-    ? `${why}<br>「🔑 PAT 設定」で、stock-trading-private を読める鍵を入れ直してください。<br>
-       <button class="btn" style="margin-top:8px;background:#9e6a03;" onclick="openPATModal()">🔑 PAT 設定を開く</button>`
-    : `非公開の記録に一時的につながりませんでした。5分ごとに自動で読み直します。<br>
-       <button class="btn" style="margin-top:8px;background:#1f6feb;" onclick="loadSignals()">🔄 今すぐ読み直す</button>`;
-  el.innerHTML = `<div class="card" style="background:#3d2b00;border-color:#9e6a03;font-size:13px;line-height:1.7;">
-      <strong>⚠️ 買値・損切り・目標・株数を表示できません</strong><br>${body}
-      <div style="font-size:11px;opacity:0.8;margin-top:6px;">銘柄と戦略だけは表示しています。数字が空のカードでは発注しないでください。</div>
-    </div>`;
+  const bad = _issueState === 'limit' || _issueState === 'net';
+  const keyNote = privateFailReason === 'auth' ? '登録されている PAT(鍵)は無効か、期限切れです。'
+    : privateFailReason === 'scope' ? '登録されている PAT(鍵)では非公開の記録を読めません(権限不足)。' : '';
+  el.innerHTML = bad
+    ? `<div class="card" style="background:#3d2b00;border-color:#9e6a03;font-size:13px;line-height:1.7;">
+        <strong>⚠️ 買値・損切り・目標・株数の最新を読めませんでした</strong><br>
+        ${_issueState === 'limit' ? 'GitHub の読み込み回数の上限に達しました。1時間ほどで戻ります。' : '通信に失敗しました。5分ごとに自動で読み直します。'}
+        <div style="font-size:11px;opacity:0.8;margin-top:6px;">数字が「-」のカードでは発注しないでください。</div>
+      </div>`
+    : `<div style="font-size:11.5px;color:#7d8590;line-height:1.7;margin:0 2px 12px;">
+        買値・損切り・目標・株数は、朝・昼・夕の Issue の数字です。載っていない数字は「-」になります(ザラ場だけで出た銘柄はメールで確認)。<br>
+        ${keyNote}保有・残高の同期には鍵が必要です → <a href="#" onclick="openPATModal();return false;" style="color:#58a6ff;">🔑 PAT 設定</a>
+      </div>`;
 }
 
 let _signalRetry = 0;
@@ -1340,10 +1443,18 @@ async function loadSignals() {
     finally { clearTimeout(tid); }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const text = await res.text();
-    allSignals = parseCSV(text);
+    const rows = parseCSV(text);
+    if (!signalsFromPrivate) fillFromIssues(rows, [..._issueCache.values()]);
+    allSignals = rows;
     _signalRetry = 0;
     renderPrivateWarning();
     render();
+    if (!signalsFromPrivate) {
+      await loadIssuePrices();
+      if (allSignals !== rows) return;   // 待つ間に別の読み込みが終わっていたら、そちらを優先
+      renderPrivateWarning();
+      if (fillFromIssues(rows, [..._issueCache.values()])) render();
+    }
   } catch (e) {
     const msg = (e && e.name === 'AbortError') ? '読み込みタイムアウト(8秒)'
               : (e && e.message ? e.message : '不明なエラー');
@@ -1526,7 +1637,18 @@ function computeContinuation(rows, today) {
   return runs;
 }
 
+// 買値か損切りが無いシグナルは、¥0 の発注メモや記録を作らせない(2026-12-24)
+function hasPrices(s) {
+  if (Number(s.entry_price) > 0 && Number(s.stop_price) > 0) return true;
+  alert('このシグナルは買値・損切りを読めていないため、使えません。\nシグナルのメールか Issue で数字を確認してください。');
+  return false;
+}
+function priceFromNote(s) {
+  return s._priceFrom ? `<div style="font-size:11px;color:#f0d77a;margin:6px 0;">※ 数字は ${escapeHtml(s._priceFrom)}の Issue のもの(このスキャンの時点の値ではありません)</div>` : '';
+}
+
 function renderSignalCard(s, idx) {
+  const yen = v => v > 0 ? '¥' + v.toLocaleString() : '-';
   const capital = parseInt(localStorage.getItem('capital') || '1000000');
   const entry = Number(s.entry_price);
   const stop = Number(s.stop_price);
@@ -1551,20 +1673,21 @@ function renderSignalCard(s, idx) {
       <div class="signal-numbers">
         <div>
           <div class="signal-num-label">${orderLabel}</div>
-          <div class="signal-num-value num-entry">¥${entry.toLocaleString()}</div>
+          <div class="signal-num-value num-entry">${yen(entry)}</div>
         </div>
         <div>
           <div class="signal-num-label">損切り(逆指値)</div>
-          <div class="signal-num-value num-stop">¥${stop.toLocaleString()}</div>
+          <div class="signal-num-value num-stop">${yen(stop)}</div>
         </div>
         <div>
           <div class="signal-num-label">目標</div>
-          <div class="signal-num-value num-target">¥${target.toLocaleString()}</div>
+          <div class="signal-num-value num-target">${yen(target)}</div>
         </div>
       </div>
+      ${priceFromNote(s)}
       ${deviationRow(s)}
       <div class="signal-meta">
-        <span>${sharesIdeal}株 / ¥${cost.toLocaleString()}</span>
+        <span>${entry > 0 && stop > 0 ? `${sharesIdeal}株 / ¥${cost.toLocaleString()}` : '株数は計算できません'}</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap;">
           <button class="copy-btn" onclick="event.stopPropagation();addToPending(${idx})" style="background:#58a6ff;color:#fff;font-weight:600;">
             📋 発注予定
@@ -1608,6 +1731,7 @@ function addToPending(idx) {
   const realSignals = latestScan.filter(s => s.ticker && s.strategy !== '(no signal)' && s.strategy !== '(all duplicate)');
   const s = realSignals[idx];
   if (!s) { alert('シグナルデータが見つかりません'); return; }
+  if (!hasPrices(s)) return;
 
   // 既存PENDINGと重複チェック(同銘柄×同戦略×同日のシグナルは1回のみ)
   const trades = loadTrades();
@@ -1774,7 +1898,7 @@ function copySignal(idx) {
   const latestScan = sorted.filter(s => s.scan_timestamp === latest.scan_timestamp);
   const realSignals = latestScan.filter(s => s.ticker && s.strategy !== '(no signal)' && s.strategy !== '(all duplicate)');
   const s = realSignals[idx];
-  if (!s) return;
+  if (!s || !hasPrices(s)) return;
 
   const capital = parseInt(localStorage.getItem('capital') || '1000000');
   const entry = Number(s.entry_price);
@@ -1790,10 +1914,10 @@ function copySignal(idx) {
 戦略: ${s.strategy}
 買い指値: ¥${entry.toLocaleString()}
 逆指値: ¥${stop.toLocaleString()}
-利確目標: ¥${target.toLocaleString()}
+利確目標: ${target > 0 ? '¥' + target.toLocaleString() : '-'}
 株数: ${shares}株
 必要資金: ¥${cost.toLocaleString()}
-保有期限: ${s.hold_days}日`;
+保有期限: ${s.hold_days ? s.hold_days + '日' : '-'}`;
 
   navigator.clipboard.writeText(text).then(() => {
     const btn = document.getElementById(`copy-btn-${idx}`);
@@ -1945,6 +2069,7 @@ function renderHistory() {
             📅 ${fullDate} ${slot}スキャン &nbsp; ${regimeChip}${haltChip}
           </div>
           ${timingWarning}
+          ${priceFromNote(s)}
           <div class="detail-grid">
             <div class="detail-item">
               <div class="detail-label">買値</div>
@@ -2059,13 +2184,13 @@ function prefillFromHistory(idx) {
 // 🆕 v2.7.5: 履歴情報をクリップボードにコピー(SBI証券への発注用)
 function copyHistoryToClipboard(idx) {
   const data = window.__historyData && window.__historyData[idx];
-  if (!data) return;
+  if (!data || !hasPrices(data)) return;
   const text = `${data.name} (${data.ticker.replace('.T','')})
 戦略: ${data.strategy}
 買値: ¥${Number(data.entry_price).toLocaleString()}
 損切り: ¥${Number(data.stop_price).toLocaleString()}
-目標: ¥${Number(data.target_price).toLocaleString()}
-株数: ${Number(data.shares).toLocaleString()} 株`;
+目標: ${data.target_price ? '¥' + Number(data.target_price).toLocaleString() : '-'}
+株数: ${data.shares ? Number(data.shares).toLocaleString() + ' 株' : '-'}`;
   if (navigator.clipboard) {
     navigator.clipboard.writeText(text).then(() => {
       alert('クリップボードにコピーしました!\nSBI証券アプリ等に貼り付けて使えます。');
@@ -4861,9 +4986,10 @@ function compSignals() {
     out.push({
       date: d, ticker, strategy: strat,
       name: (r.name || '').trim(),
-      entry_price: compNum(r.entry_price),
-      stop_price: compNum(r.stop_price),
-      shares: compNum(r.shares),
+      // 別の回の数字(_priceFrom)で「ズレ」と判定しない
+      entry_price: r._priceFrom ? null : compNum(r.entry_price),
+      stop_price: r._priceFrom ? null : compNum(r.stop_price),
+      shares: r._priceFrom ? null : compNum(r.shares),
     });
   });
   const seen = {}, dedup = [];
