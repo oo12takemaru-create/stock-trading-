@@ -7,7 +7,7 @@
 
 ■ 取得は増やさない（Yahoo に行かない）
   docs/prices.json（movers_daily.py が同じジョブで作った全銘柄の終値・騰落・出来高倍率・売買代金）を並べ替えるだけ。
-  名前・業種は tenbagger_universe.csv（JPX の一覧から毎週作り直し）、時価総額は tenbagger_shares.csv の発行済株式数 × 終値。
+  名前・業種は tenbagger_universe.csv（JPX の一覧から毎週作り直し）、時価総額は tenbagger_shares.csv の発行済株式数（shares_now.py で今の株数に直す）× 終値。
   ★取引時間中の全銘柄の取得は今どこにも無い（場中に全銘柄を取っているワークフローは無い）ので、場中の更新はしない。
     場中に足すなら新しい取得（3,700銘柄÷200＝19回の問い合わせ×回数）になる。主要の30分ごと（1回1問い合わせ×約336銘柄）とは桁が違う。
 
@@ -42,6 +42,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+import shares_now                        # noqa: E402
 from heatmap_abbr import abbr            # noqa: E402
 from px_sanity import problems           # noqa: E402
 from stale_guard import keep_newest      # noqa: E402
@@ -68,21 +69,15 @@ def universe():
     return u
 
 
-def shares():
-    s = {}
+def shares(asof=None):
+    """{code: 今の株数}（asof＝終値の日。分割の直しは shares_now.py）"""
     try:
-        with open(HERE / "tenbagger_shares.csv", encoding="utf-8-sig") as f:
-            for r in csv.DictReader(f):
-                c = (r.get("ticker") or "").replace(".T", "").strip()
-                try:
-                    n = float(r.get("shares") or 0)
-                except ValueError:
-                    n = 0
-                if c and n > 0:
-                    s[c] = n
+        s, fixed = shares_now.load(asof, HERE)
+        log(f"株式数: {len(s)}銘柄（分割などで直した {len(fixed)}）")
+        return s
     except Exception as e:
         log(f"株式数が読めない（時価総額は出さない）: {e}")
-    return s
+        return {}
 
 
 def rd1(x):
@@ -156,7 +151,7 @@ def main():
     except Exception as e:
         log(f"::warning::需給の列を作れない（騰落だけで出す）: {e}")
         facts, asof = {}, {}
-    rows, bad, nosec = build(prices, universe(), shares(), facts)
+    rows, bad, nosec = build(prices, universe(), shares(prices["trade_date"]), facts)
     if len(rows) < 3000:
         log(f"::error::銘柄が少なすぎる（{len(rows)}）。書かない")
         return 1

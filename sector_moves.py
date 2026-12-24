@@ -20,7 +20,7 @@
     - 前の取引日に足が無い（売買停止・上場の初日）
 
 ■ 業種の騰落率は2通り持つ（画面の主役は heatmap.html が md を使う。理由は報告書）
-  w   時価総額の重みつき平均（重み＝前の取引日の終値×今の発行済株式数）。TOPIX の業種別指数に近い
+  w   時価総額の重みつき平均（重み＝前の取引日の終値×その日の発行済株式数。株式分割は shares_now.py で直す）。TOPIX の業種別指数に近い
   md  単純な中央値（業種の中のまん中の銘柄）。大型株1つに引っぱられない
   5日・20日は  w＝毎日の w をつなげた値（＝前の時価総額の重みで持ち続けた場合）、
               md＝銘柄ごとの5日・20日の騰落率（毎日の騰落率をつなげる。欠けが2割を超える銘柄は使わない）の中央値。
@@ -39,6 +39,7 @@ import argparse
 import csv
 import gzip
 import json
+import math
 import statistics
 import sys
 import unicodedata
@@ -55,6 +56,7 @@ MIN_N = 3            # 業種の値を出す最低の銘柄数（その日に値
 MAX_PRICE = 1e8
 
 sys.path.insert(0, str(HERE))
+import shares_now                          # noqa: E402
 from stophigh import limit_width          # noqa: E402  制限値幅の表は1か所に（JPX の表・2026-10-24 確認）
 from heatmap_day import SECTOR_SLUG       # noqa: E402  サイトの業種ページの名前
 
@@ -121,21 +123,38 @@ def universe():
     return u
 
 
-def shares():
-    s = {}
+def shares(asof=None):
+    """{code: asof（最後の終値の日）の株数}（分割の直しは shares_now.py）"""
     try:
-        with open(HERE / "tenbagger_shares.csv", encoding="utf-8-sig") as f:
-            for r in csv.DictReader(f):
-                c = (r.get("ticker") or "").replace(".T", "").strip()
-                try:
-                    n = float(r.get("shares") or 0)
-                except ValueError:
-                    n = 0
-                if c and n > 0:
-                    s[c] = n
+        return shares_now.load(asof, HERE)[0]
     except Exception as e:
         log(f"株式数が読めない（重みは使えない）: {e}")
-    return s
+        return {}
+
+
+def raw_splits(dates, closes, spl):
+    """{code: [(権利落ち日, 比)]}。終値の並びが権利落ち日に分割の比のぶん段になっているものだけ。
+    詰め直しの日足（bars_backfill）は取った日までの分割を直してあるので段が無く、data/bars/ はその日の値のままなので段がある"""
+    at, out = {d: i for i, d in enumerate(dates)}, {}
+    for c, xs in spl.items():
+        for ex, r, *_ in xs:
+            i = at.get(ex)
+            if not i:
+                continue
+            a, b = closes[dates[i - 1]].get(c), closes[ex].get(c)
+            if a and b and abs(math.log(a / b) - math.log(r)) < abs(math.log(a / b)):
+                out.setdefault(c, []).append((ex, r))
+    return out
+
+
+def shares_on(sh, raw, day):
+    """day の終値に合う株数（その後の分割で段があるぶんは割り戻す）"""
+    out = dict(sh)
+    for c, xs in raw.items():
+        for ex, r in xs:
+            if ex > day and c in out:
+                out[c] /= r
+    return out
 
 
 def daily_returns(dates, closes, split_ex):
@@ -215,7 +234,12 @@ def main():
         log(f"::error::日足が足りない（{len(dates)}日）")
         return 1
     u = universe()
-    sh = shares()
+    sh = shares(dates[-1])
+    try:
+        spl = shares_now.split_list(json.loads((HERE / "docs" / "splits.json").read_text(encoding="utf-8")))
+    except Exception:
+        spl = {}
+    raw = raw_splits(dates, closes, spl)
     rets, drop = daily_returns(dates, closes, load_split_ex())
     rdays = dates[1:]
     log(f"日足 {dates[0]}〜{dates[-1]}（{len(dates)}日）・捨てた日 {drop}")
@@ -224,21 +248,22 @@ def main():
     # 業種ごと・市場全体の毎日の値
     S = {s: {"w": [], "md": [], "n": []} for s in secs}
     M = {"w": [], "md": [], "n": []}
-    for d in rdays:
+    for prev, d in zip(dates, rdays):
         day = rets[d]
+        shd = shares_on(sh, raw, prev)          # 重み＝前の取引日の終値×その日の株数
         by = {}
         for c, v in day.items():
             s = (u.get(c) or ("", ""))[0]
             if s in S:
                 by.setdefault(s, []).append((c, v))
         allr = [x for s_ in by.values() for x in s_]
-        M["w"].append(wavg(allr, sh))
+        M["w"].append(wavg(allr, shd))
         M["md"].append(statistics.median([v[0] for _, v in allr]) if allr else None)
         M["n"].append(len(allr))
         for s in secs:
             rows = by.get(s) or []
             ok = len(rows) >= MIN_N
-            S[s]["w"].append(wavg(rows, sh) if ok else None)
+            S[s]["w"].append(wavg(rows, shd) if ok else None)
             S[s]["md"].append(statistics.median([v[0] for _, v in rows]) if ok else None)
             S[s]["n"].append(len(rows))
     etf = []
