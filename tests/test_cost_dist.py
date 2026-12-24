@@ -203,7 +203,7 @@ def test_end_to_end(tmp):
     (px / "meta.json").write_text(json.dumps({"adjusted_asof": days[299]}), encoding="utf-8")
     for t in range(300, 305):
         write_bars(root, days[t], {"1111": (h[t], l[t], c[t], v[t]), "2222": (h[t] / 2, l[t] / 2, c[t] / 2, v[t])})
-    S, F, src = CD.load_denoms(root, ["1111", "2222"], days[304], CD.split_table(root))
+    S, F, src = CD.load_denoms(root, ["1111", "2222"], days[304])
     ok(abs(S[0] - 1e7) < 1 and abs(F[0] - 0.6) < 1e-9, f"分母: 有報の利益÷EPS・運用会社を除いた大量保有 {S[0]} {F[0]}")
     ok(abs(S[1] - 5e6) < 1, "有報が無ければ yfinance")
     eng, *_ = CD.run_init(root, px)

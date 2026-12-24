@@ -161,23 +161,24 @@ def carry_ix(ix, dst, trade_date, missing):
     return out
 
 
-def load_shares():
-    """時価総額用の発行済株式数(十倍株スキャナーのCSVを流用。無ければ時価総額を出さない)"""
+def load_shares(asof=None):
+    """時価総額用の発行済株式数(十倍株スキャナーのCSVを shares_now.py で今の株数に直す。無ければ時価総額を出さない)。asof=終値の日"""
     shares = {}
     try:
-        with open("tenbagger_shares.csv", encoding="utf-8-sig") as f:
-            for row in csv.DictReader(f):
-                code = (row.get("ticker") or row.get("code") or "").strip().replace(".T", "")
-                try:
-                    n = float(row.get("shares") or 0)
-                except ValueError:
-                    n = 0
-                if code and n > 0:
-                    shares[code] = n
-        print(f"発行済株式数: {len(shares)}銘柄", file=sys.stderr)
+        import shares_now
+        shares, fixed = shares_now.load(asof, HERE)
+        print(f"発行済株式数: {len(shares)}銘柄（分割などで直した {len(fixed)}）", file=sys.stderr)
     except Exception as e:
         print(f"株式数CSV読込スキップ: {e}", file=sys.stderr)
     return shares
+
+
+def last_day(df):
+    """取れた日足の最後の日（株数にどの日までの分割を入れるか）。読めなければ None＝今日"""
+    try:
+        return df.index[-1].strftime("%Y-%m-%d")
+    except Exception:
+        return None
 
 
 def display_meta(stocks):
@@ -413,13 +414,13 @@ def main():
     t0 = time.time()
     src = Source(yf, mode=os.environ.get("HM_MODE", "auto"))
     print(f"取り方: {'light（ベース＋今の値）' if src.light else 'full（400日分）'}・JST {src.now:%H:%M}")
-    shares = load_shares()
     facts, asof = load_facts()
     tickers = list(STOCKS.keys())
     # 52週高値とMA200の計算に約1年分が必要（400暦日≒270営業日）。指数2本（今日の3行）は同じ回で取る
     # （light のときは、その分を朝の回のベースから使い回す）
     df = src.download(tickers + list(IX_TICKERS.values()))
     trade_dates = {}
+    shares = load_shares(last_day(df))
     items = make_items(df, tickers, display_meta(STOCKS), shares, trade_dates)
     if len(items) < 200:
         print(f"取得数が少なすぎる: {len(items)}", file=sys.stderr)

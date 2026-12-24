@@ -27,6 +27,7 @@
       配当: 有報の配当は「当時の実際の額」のまま載せる会社が多い（EPS だけ直す）。配当÷（配当性向×単体の EPS）が
            1 なら単体の EPS と同じ株数、分割比なら当時の株数、と決める。決められなければ div_a を書かず ng に "div"
            期の途中に分割があった期（中間配当が分割前の額のことがある）も同じ確かめをする
+      提出日が権利落ち日〜基準日の間の分割は「書類の後の分割」に入れる（書類は分割前の株数。shares_now.after_ratio・2026-12-25）
   - 営業利益（op）は会社が主要な経営指標に載せているときだけ（edinet_yuho.py と同じ）。IFRS・米国基準は経常利益が無いので pbt
 
 ■ 出力
@@ -64,6 +65,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edinet_daily import API, api_key, get, load_json, write_json, log   # noqa: E402
 import edinet_yuho as Y                                                   # noqa: E402
 from edinet_eps import load_splits, prod_ratio                            # noqa: E402
+from shares_now import after_ratio, before_ratio                          # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
@@ -311,19 +313,23 @@ def adjust_filing(f, x, spl, today):
     if not fy:
         return []
     sub = f["sub"]
-    after = prod_ratio(spl, sub, today)                 # 提出より後の分割 → 今の株数へ
+    after = after_ratio(spl, sub, today)                # この書類に入っていない分割 → 今の株数へ
+    gap = after / prod_ratio(spl, sub, today)           # うち、提出日が権利落ち日〜基準日の間の分割
     last = fy[-1]
     sh_last = shares(last.get("ni"), last.get("eps"))
     x_last = (x or {}).get(last["e"])
     out = []
     for p in fy:
         q = {k: p[k] for k in KEEP if k in p and p[k] is not None}
-        r = prod_ratio(spl, p["e"], sub)                # その期の末日〜提出日の分割
+        r = before_ratio(spl, p["e"], sub)              # その期の末日〜提出日に効力が出ていた分割
         is_last = p is last
         ng = []
         if q.get("eps") is not None:
-            if r == 1.0 or is_last:
+            if is_last or (r == 1.0 and gap == 1.0):
                 dv = 1.0
+            elif r == 1.0:
+                # この書類の中で株数がそろっている期だけ（456A の上場前の期は、記録に無い別の分割の前の株数で書いてある）
+                dv = 1.0 if decide(shares(p.get("ni"), p["eps"]), sh_last, gap) == "same" else None
             else:
                 m = decide(shares(p.get("ni"), p["eps"]), sh_last, r)
                 dv = None if m is None else (1.0 if m == "same" else r)
@@ -402,7 +408,7 @@ def needs_extra(new, spl):
     for p in new.get("fy") or []:
         if p.get("div") is None:
             continue
-        if prod_ratio(spl, p["e"], new["sub"]) != 1.0:
+        if before_ratio(spl, p["e"], new["sub"]) != 1.0:
             return True
         if prod_ratio(spl, (d(p["s"]) - timedelta(days=1)).isoformat(), p["e"]) != 1.0:
             return True

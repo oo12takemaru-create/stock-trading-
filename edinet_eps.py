@@ -23,7 +23,8 @@
     直近期の株数 ÷ その期の株数 が 1 に近い → 直してある（そのまま使う）
                                     R に近い → 当時のまま（EPS を R で割る）
   純利益が無い期で分割を挟むものは、どちらか決められないので使わない（推測で埋めない）。
-  有報の提出日より後の分割は、全期を R で割って「今の株数」に直す。
+  有報の提出日より後の分割は、全期を R で割って「今の株数」に直す。提出日が権利落ち日〜基準日の間の分割も、まだ効力が
+  出ておらず書類は分割前の株数なので、こちらに入れる（456A・7462 など。決まりは shares_now.py の after_ratio・2026-12-25）。
   株価（yfinance の Close）は取得日の時点で分割を調整した値なので、取得日より後の分割は株価を R で割る。
   → PER（期末の株価 ÷ その期の EPS）はどちらも今の株数にそろえてから計算する。
 
@@ -57,6 +58,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from edinet_daily import API, api_key, get, load_json, write_json, log   # noqa: E402
+from shares_now import after_ratio, before_ratio, split_list              # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
@@ -242,23 +244,16 @@ def fetch_prices(need):
 #  分割の補正と PER
 # ─────────────────────────────────────────────
 def load_splits():
-    d = load_json(SPLITS, {}) or {}
-    out = {}
-    for c, xs in (d.get("by_code") or {}).items():
-        for x in xs:
-            ex = x.get("ex") or x.get("ex_jpx")
-            r = x.get("ratio")
-            if ex and r and r > 0 and x.get("status") != "中止":
-                out.setdefault(c, []).append((ex, float(r)))
-    return out
+    """{code: [(権利落ち日, 比, 基準日)]}"""
+    return split_list(load_json(SPLITS, {}))
 
 
 def prod_ratio(spl, lo, hi):
     """lo < 権利落ち日 <= hi の分割の比率の積"""
     p = 1.0
-    for ex, r in spl:
-        if lo < ex <= hi:
-            p *= r
+    for s in spl:
+        if lo < s[0] <= hi:
+            p *= s[1]
     return p
 
 
@@ -271,10 +266,10 @@ def build_one(code, rec, spl, today):
     sub = rec["sub"]
     last = per[-1]
     sh_last = (last["ni"] / last["eps"]) if (last.get("ni") and last["eps"]) else None
-    after = prod_ratio(spl, sub, today)                   # 有報の提出より後の分割 → 今の株数へ
+    after = after_ratio(spl, sub, today)                  # 有報に入っていない分割 → 今の株数へ
     rows, how = [], []
     for p in per:
-        r = prod_ratio(spl, p["e"], sub)                  # その期の末日〜提出日の分割
+        r = before_ratio(spl, p["e"], sub)                  # その期の末日〜提出日の分割
         eps = p["eps"]
         div = after
         if p is last or r == 1.0:
@@ -315,7 +310,7 @@ def build_one(code, rec, spl, today):
     if len([r for r in out if r["per"] is not None]) < 3:
         return None, "PER が3期そろわない"
     hold = any(abs((date.fromisoformat(ex) - date.fromisoformat(today)).days) <= NEAR_SPLIT
-               for ex, _ in spl)
+               for ex, *_ in spl)
     o = {"doc": rec["doc"], "sub": sub, "std": rec["std"], "cons": rec["cons"], "fy": out,
          "how": how}
     if hold:
@@ -424,7 +419,7 @@ def main():
         spl_all = load_splits()
         for c, r in recs.items():
             # 権利落ち日の前後は yfinance の分割調整が追いついていないことがある。落ち着くまで取りに行かない
-            if any(abs((date.fromisoformat(ex) - today).days) <= NEAR_SPLIT for ex, _ in spl_all.get(c, [])):
+            if any(abs((date.fromisoformat(ex) - today).days) <= NEAR_SPLIT for ex, *_ in spl_all.get(c, [])):
                 continue
             miss = [p["e"] for p in r.get("per") or [] if p["e"] not in (r.get("px") or {})
                     and p["e"] not in (r.get("px_none") or [])]

@@ -13,6 +13,8 @@ tenbagger-weekly.yml が tenbagger_rank.py の直前に毎週走らせる（JPX�
 ■ 出力
   tenbagger_universe.csv  列: ticker,code,name,market,sector33,scale（コード順・UTF-8 BOM付き・LF）
   tenbagger_shares.csv    ユニバースに新しく入った銘柄だけ発行済株式数を追記（既存行は触らない）
+                          asof＝その行を取った日（空なら 2026-08-03）。それより後の株式分割は、時価総額を出す側が
+                          shares_now.py で読むたびに直す（2026-12-25）ので、この CSV が古い株数でも表示は古くならない
 
 ■ 失敗したら
   一覧が取れない・列が無い・件数が極端に少ない場合は CSV を書き換えずに正常終了する
@@ -21,6 +23,7 @@ tenbagger-weekly.yml が tenbagger_rank.py の直前に毎週走らせる（JPX�
 import io
 import sys
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pandas as pd
@@ -95,6 +98,7 @@ def add_missing_shares(tickers: list[str]) -> None:
         return
     import yfinance as yf
 
+    today = datetime.now(timezone(timedelta(hours=9))).date().isoformat()
     rows = []
     for t in todo:
         v = float("nan")
@@ -107,7 +111,7 @@ def add_missing_shares(tickers: list[str]) -> None:
                     v = mc / px
         except Exception:
             pass
-        rows.append({"ticker": t, "shares": v})
+        rows.append({"ticker": t, "shares": v, "asof": today})
     got = sum(pd.notna(r["shares"]) for r in rows)
     log(f"発行済株式数: 新規{len(todo)}銘柄を追記（取得できたのは{got}）")
     out = pd.concat([sh, pd.DataFrame(rows)], ignore_index=True).drop_duplicates("ticker", keep="first")

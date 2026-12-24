@@ -59,6 +59,8 @@ from pathlib import Path
 
 import numpy as np
 
+import shares_now
+
 JST = timezone(timedelta(hours=9))
 ROOT = Path(__file__).resolve().parent
 
@@ -133,21 +135,14 @@ def split_table(root):
     return out
 
 
-def load_denoms(root, codes, asof, splits):
+def load_denoms(root, codes, asof):
     """S（発行済−自己株）と F（浮動株の割合）を codes の並びで返す。src は出どころの件数"""
     yuho = (load_json(root / "docs" / "yuho" / "latest.json").get("codes") or {})
-    yf = {}
     try:
-        with open(root / "tenbagger_shares.csv", encoding="utf-8-sig") as f:
-            for r in csv.DictReader(f):
-                try:
-                    v = float(r.get("shares") or "nan")
-                except ValueError:
-                    continue
-                if v > 0:
-                    yf[(r.get("ticker") or "").replace(".T", "")] = v
+        yf, _ = shares_now.load(asof, root)          # 分割を直した今の株数（2026-12-25）
     except OSError:
-        pass
+        yf = {}
+    spl_rec = shares_now.split_list(load_json(root / "docs" / "splits.json"))
     hold = (load_json(root / "docs" / "holders.json").get("by_issuer") or {})
     S = np.full(len(codes), np.nan)
     F = np.ones(len(codes))
@@ -174,10 +169,7 @@ def load_denoms(root, codes, asof, splits):
         elif c1 or c2:
             s, kind = (c1, "有報 利益÷EPS") if c1 else (c2, "有報 純資産÷BPS")
         if s:
-            sub = y.get("sub") or "0000"
-            for ex, r in splits.get(c, []):
-                if sub < ex <= asof:
-                    s *= r
+            s *= shares_now.after_ratio(spl_rec.get(c, []), y.get("sub") or "0000", asof)
         elif y0:
             s, kind = y0, "yfinance 発行済"
         src[kind or "なし"] += 1
@@ -757,7 +749,7 @@ def run_init(root, px5y, hist_from_warm=True):
     dates, codes, O, H, L, C, V = build_init_panel(root, px5y, uni)
     log(f"  読み込み {time.time() - t0:.0f}秒 {len(codes)}銘柄×{len(dates)}日")
     sp = split_table(root)
-    S, F, src = load_denoms(root, codes, dates[-1], sp)
+    S, F, src = load_denoms(root, codes, dates[-1])
     log(f"  分母の出どころ: {src}")
     eng = Engine(codes)
     first = np.array([np.flatnonzero(np.isfinite(C[:, j]))[0] if np.isfinite(C[:, j]).any() else -1 for j in range(len(codes))])
@@ -830,7 +822,7 @@ def run_daily(root, force_weekly=False):
     for p in days:
         d, bars = read_day(p, uni)
         allc = eng.codes + [c for c in bars if c not in eng.idx]
-        S, F, _ = load_denoms(root, allc, d, sp)
+        S, F, _ = load_denoms(root, allc, d)
         Sx = dict(zip(allc, S))
         Fx = dict(zip(allc, F))
         spt = {c: r for c, lst in sp.items() for ex, r in lst if ex == d}
