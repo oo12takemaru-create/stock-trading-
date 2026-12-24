@@ -56,6 +56,9 @@ import hm_light
 JST = timezone(timedelta(hours=9))
 HERE = Path(__file__).resolve().parent
 GROWTH_TOP = 300
+# 地図に出す業種名だけを差し替える（STOCKS の業種は売買ルールの基準にも使うので、そちらは変えない）。
+# 7259 アイシンは STOCKS に「アイスペース／宇宙」と誤って入っていた（ispace は 9348）。2026-12-24
+DISPLAY_SECTOR = {"7259": "自動車部品"}
 BASE_PATH = HERE / ".hm_base" / "base.json.gz"
 
 
@@ -175,6 +178,11 @@ def load_shares():
     except Exception as e:
         print(f"株式数CSV読込スキップ: {e}", file=sys.stderr)
     return shares
+
+
+def display_meta(stocks):
+    """STOCKS {ticker: (社名, 業種)} → 地図に出す {ticker: (社名, 業種)}"""
+    return {t: (n, DISPLAY_SECTOR.get(t.replace(".T", ""), s)) for t, (n, s) in stocks.items()}
 
 
 def make_items(df, tickers, meta, shares, trade_dates):
@@ -412,7 +420,7 @@ def main():
     # （light のときは、その分を朝の回のベースから使い回す）
     df = src.download(tickers + list(IX_TICKERS.values()))
     trade_dates = {}
-    items = make_items(df, tickers, STOCKS, shares, trade_dates)
+    items = make_items(df, tickers, display_meta(STOCKS), shares, trade_dates)
     if len(items) < 200:
         print(f"取得数が少なすぎる: {len(items)}", file=sys.stderr)
         sys.exit(1)
