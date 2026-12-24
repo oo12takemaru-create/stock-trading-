@@ -1,0 +1,23 @@
+name: Dashboard Test (鍵なしの数字の表示)
+
+# 2026-12-24: ダッシュボードは、鍵が無いとき公開 Issue の表から買値などを読む。
+# Issue の書式や読み取りを変えたときに、画面の数字が静かに消えないようにする(通信なし・数秒)。
+
+on:
+  pull_request:
+    paths:
+      - 'docs/index.html'
+      - 'daily_scanner_v2_8_0.py'
+      - 'tests/test_issue_prices.mjs'
+      - '.github/workflows/dashboard-test.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/test_issue_prices.mjs
