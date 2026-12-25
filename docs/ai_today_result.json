@@ -1,56 +1,68 @@
 {
- "date": "2026-12-24",
- "updated": "2026-12-24T23:47:33+09:00",
- "issue": 54,
- "headline": "今日は反発、61,000円に届くかが分かれ目",
- "stance": "lean_defense",
- "stance_jp": "やや守り",
- "machine_stance": "lean_defense",
- "n225_prev_close": 60196.63,
- "n225_close": 60615.39,
- "n225_ret": 0.7,
+ "date": "2026-12-25",
+ "updated": "2026-12-25T15:47:45+09:00",
+ "issue": 55,
+ "headline": "米株高を受けて上向き、週の関門は61,000円",
+ "stance": "lean_attack",
+ "stance_jp": "やや強気",
+ "machine_stance": "lean_attack",
+ "n225_prev_close": 60615.39,
+ "n225_close": 60245.04,
+ "n225_ret": -0.61,
  "hit": false,
  "result_jp": "外れ",
  "machine_hit": false,
  "month": {
   "month": "2026-12",
   "win": 7,
-  "lose": 10,
+  "lose": 11,
   "neutral": 1
  },
  "total": {
   "win": 35,
-  "lose": 36
+  "lose": 37
  },
- "streak": -1,
- "streak_jp": "1連敗",
+ "streak": -2,
+ "streak_jp": "2連敗",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
  "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
+ "week_question": {
+  "id": "reach",
+  "q": "今週、日経平均は61,000円を上回って終われるか？",
+  "set_on": "2026-12-21",
+  "asof": "2026-12-25",
+  "close": 60245.04,
+  "level": 61000.0,
+  "hit": false,
+  "rule": "判定日の終値が 61,000円 を上回るか（1つ上の千円台に届くか）",
+  "side": "yes",
+  "a_hit": false
+ },
  "call": {
   "side": "up",
   "side_jp": "上",
-  "line": 60196.63,
-  "hit": true,
-  "result_jp": "当たり",
-  "vs_stance": true,
+  "line": 60615.39,
+  "hit": false,
+  "result_jp": "外れ",
+  "vs_stance": false,
   "vs_futures": false,
   "fut_side": "up",
-  "fut_hit": true,
+  "fut_hit": false,
   "month": {
    "win": 10,
-   "lose": 2
+   "lose": 3
   },
   "total": {
    "win": 10,
-   "lose": 2
+   "lose": 3
   },
   "fut_month": {
    "win": 11,
-   "lose": 1
+   "lose": 2
   },
   "fut_total": {
    "win": 11,
-   "lose": 1
+   "lose": 2
   },
   "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
  }
