@@ -162,6 +162,43 @@ def ref_date(now=None):
     return (now - timedelta(hours=7)).date()
 
 
+# ★2026-12-25 追加★ 18:00 のパイプライン（点検は 18:19 ごろ）より後に更新されるもの。
+#   許容 0（当日更新）のままだと 18:00 の回は毎日「まだ走っていないだけ」で不合格になる。
+#   それまで気づかなかったのは、GitHub の遅れた schedule が日付をまたいで走り、updated が「今日」に
+#   なっていたため（宝探しと業種別はいまもそう。遅れた回が無い月曜だけ 12/21 に不合格）。
+#   {ファイル: この時刻（JST）までは前営業日の分でよい}。時刻は「起動＋ワークフローの timeout」。
+#     movers-daily.yml   18:30 起動・timeout 40分 → 19:10（ふだんは 18:36 ごろ終わる）
+#     treasure-daily.yml 19:00 起動・timeout 15分 → 19:15（ふだんは 19:01 ごろ終わる）
+#   起動の時刻（cron-worker/src/index.js の PLAN）を変えたら、ここも直す
+UPDATE_BY = {
+    "docs/prices.json": "19:10",
+    "docs/prices_ma.json": "19:10",
+    "docs/stophigh.json": "19:10",
+    "docs/stophigh_kakudai.json": "19:10",
+    "docs/heatmap_sector.json": "19:10",
+    "docs/treasure.json": "19:15",
+}
+
+
+def before_update(path, updated, now=None):
+    """今日の更新時刻の前で、前営業日の分がそろっているか（＝古いのではなく、まだ更新前）。
+
+    前営業日は祝日も数える（jp_bizday）。前営業日の分も無ければ、更新前の時刻でも False（本当に止まっている）
+    """
+    if path not in UPDATE_BY:
+        return False
+    now = now or datetime.now(JST)
+    today = ref_date(now)
+    # ref_date は7時間引いた日付。0〜7時はまだ「前の日の晩」なので、更新時刻は過ぎている
+    if now.date() != today or now.strftime("%H:%M") >= UPDATE_BY[path]:
+        return False
+    from jp_bizday import is_bizday
+    prev = today - timedelta(days=1)
+    while not is_bizday(prev):
+        prev -= timedelta(days=1)
+    return updated >= prev
+
+
 def age_of(path, today):
     """更新からの営業日数。読めない・日付が無いときは None"""
     try:
