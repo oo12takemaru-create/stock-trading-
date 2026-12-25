@@ -1,6 +1,23 @@
 {
  "issues": [
   {
+   "kind": "sat",
+   "date": "2026-12-26",
+   "issue": null,
+   "title": "日経は小幅安、TOPIXは上げた週",
+   "first": "日経平均は週間-0.39%。",
+   "chars": 1403,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "morning",
    "date": "2026-12-25",
    "issue": 55,
@@ -1267,5 +1284,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-25T06:18:53+09:00"
+ "updated": "2026-12-26T08:12:47+09:00"
 }
