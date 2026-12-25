@@ -61,5 +61,12 @@ jobs:
             exit 0
           fi
           git commit -m "🗽 米国株ヒートマップのデータを更新"
-          git pull --rebase origin main
-          git push
+          # push のやり直し（2026-12-25）。ほかの更新と重なった回（11/13・12/15・12/16）と、GitHub 側の
+          # Internal Server Error の回（12/22）に、1回負けただけでその回の更新が消えていた。movers-daily.yml と同じ形
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && { echo "✓ push 成功（試行${i}回目）"; exit 0; }
+            echo "push 失敗。${i}回目のリトライ待ち"
+            sleep $((i * 10))
+          done
+          echo "::error::push に5回失敗しました"
+          exit 1
