@@ -64,9 +64,34 @@ jobs:
       # ★予備実行の冪等ガード（他3本と同じ考え方）
       #   本命（daily-signal の完了）で既に当日ぶんが出ているなら何もしない。
       #   手動実行は意図的な再実行なのでスキップしない。
+      #
+      # ★予備の daily-signal が何もしなかった回も、ここで終わる（2026-12-25）★
+      #   予備の daily-signal は、当日ぶんが取得済みなら何もせず success で終わる（signal-* の成果物は作らない）。
+      #   その完了でもここが起きるため、無い成果物を取りに行って "no valid artifacts found" で毎日のように失敗していた。
+      #   正常終了にするのは、次の3つが全部そろったときだけ。1つでも違えば今までどおり下へ進み、成果物が無ければ失敗する。
+      #     ・起こした daily-signal が GitHub の schedule の回
+      #     ・その回の「スキャナー」と「成果物のアップロード」の両方が skipped（＝冪等ガードで飛ばした。消えたのではない）
+      #     ・radar.json が最新（前に公開できている）
       - name: Skip if already fresh (予備実行のみ)
         id: guard
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SRC_ID: ${{ github.event.workflow_run.id }}
+          SRC_EVENT: ${{ github.event.workflow_run.event }}
         run: |
+          if [ "${{ github.event_name }}" = "workflow_run" ] && [ "$SRC_EVENT" = "schedule" ]; then
+            SKIPPED=$(gh api "repos/${{ github.repository }}/actions/runs/${SRC_ID}/jobs" \
+              --jq '[.jobs[].steps[] | select((.name | startswith("Run Daily Scanner")) or .name == "Upload signal artifacts") | select(.conclusion == "skipped")] | length')
+            echo "起こした daily-signal（${SRC_ID}）で飛ばされた手順: ${SKIPPED}/2"
+            if [ "$SKIPPED" = "2" ]; then
+              if python check_freshness.py --target radar; then
+                echo "予備の daily-signal は公開済みで何もしていません。radar.json も最新なので終わります"
+                echo "skip=true" >> $GITHUB_OUTPUT
+                exit 0
+              fi
+              echo "::warning::予備の daily-signal は何もしていませんが、radar.json が古いままです"
+            fi
+          fi
           if [ "${{ github.event_name }}" != "schedule" ]; then
             echo "予備 cron 以外なのでスキップ判定をしません"
             echo "skip=false" >> $GITHUB_OUTPUT
