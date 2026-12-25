@@ -1,6 +1,6 @@
 {
- "target_date": "2026-12-23",
- "generated_at": "2026-12-24T21:05:03+09:00",
+ "target_date": "2026-12-24",
+ "generated_at": "2026-12-25T18:03:53+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
   {
@@ -8,26 +8,26 @@
    "code": "9843",
    "name": "ニトリHD",
    "sector": "小売",
-   "kairi": -7.9
+   "kairi": -5.76
   },
   {
    "judge": "watch",
-   "code": "4478",
-   "name": "フリー",
-   "sector": "SaaS",
-   "kairi": -6.32
+   "code": "9983",
+   "name": "ファーストリテイリング",
+   "sector": "小売",
+   "kairi": -4.98
   },
   {
    "judge": "watch",
    "code": "4661",
    "name": "オリエンタルランド",
    "sector": "レジャー",
-   "kairi": -5.32
+   "kairi": -4.97
   }
  ],
- "asof": "2026-12-24",
+ "asof": "2026-12-25",
  "stale": false,
- "signals_today_date": "2026-12-24",
+ "signals_today_date": "2026-12-25",
  "is_halt": false,
  "signals_today_count": 0,
  "signals_today_by_strategy": {
