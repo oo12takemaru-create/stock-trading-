@@ -44,6 +44,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import split_fetch as SF                           # noqa: E402
+import split_guard as SG                           # noqa: E402
 
 JST = timezone(timedelta(hours=9))
 HERE = Path(__file__).parent
@@ -207,6 +208,10 @@ def calc(e, x, bx):
 
 def done(e, r):
     """もう計算し直さなくてよいか（窓がすべてそろった・または測れないと分かった）"""
+    if SG.pending(e, r):        # 権利落ち日に配当が重なり、配当の調整が済んだのをまだ確かめていない
+        return False
+    if SG.given_up(e, r):
+        return True
     if r.get("unadjusted") or r.get("ex_missing"):
         return True
     if r.get("no_price"):
@@ -281,8 +286,9 @@ def main():
     log(f"分割 {len(ev)}件（計算済み {len(ev) - len(todo)}・今回 {len(todo)}）")
     if todo:
         lo = min((e.get("ann") or e.get("ex_jpx") or e.get("ex")) for e in todo)
-        start = min(START, (date.fromisoformat(lo) - timedelta(days=60)).isoformat()) if full else \
-            max(START, (date.fromisoformat(lo) - timedelta(days=60)).isoformat())
+        back = timedelta(days=SG.LOOKBACK_DAYS)      # 前の年の同じ時期の配当と比べる（split_guard.py）
+        start = min(START, (date.fromisoformat(lo) - back).isoformat()) if full else \
+            max(START, (date.fromisoformat(lo) - back).isoformat())
         px = download([f"{e['code']}.T" for e in todo] + [BENCH], start)
         bx = px.get(BENCH)
         if bx is None:
@@ -298,7 +304,8 @@ def main():
                 cache[key(e)] = {"no_price": True}
                 miss += 1
                 continue
-            cache[key(e)] = calc(e, clean_stock(x), bx)
+            x = clean_stock(x)
+            cache[key(e)] = SG.apply(e, x, calc(e, x, bx))
         log(f"  株価が取れない銘柄 {miss}件（上場廃止・コード変更など）")
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
@@ -335,6 +342,8 @@ def main():
         "unadjusted": sum(1 for r in rows if r.get("unadjusted")),
         "no_price": sum(1 for r in rows if r.get("no_price")),
         "ex_missing": sum(1 for r in rows if r.get("ex_missing")),
+        # 権利落ち日に配当が重なり、配当の調整が済んだのを確かめられていないので集計に入れていない分（split_guard.py）
+        "div_wait": sum(1 for r in rows if r.get("div") == "wait"),
         "yf_split_found": sum(1 for r in jpx if r.get("yf_split")),
         "yf_split_checked": sum(1 for r in jpx if "yf_split" in r),
         "with_ann": sum(1 for r in rows if r.get("ann")),
