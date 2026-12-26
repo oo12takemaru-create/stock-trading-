@@ -299,7 +299,7 @@ def load_all(data_dir=DATA):
         for f in files:
             for r in read_any(f):
                 if r.get("anomaly"):
-                    anomaly.add(r["event_id"])          # データの異常（px_sanity）で invalid にした出来事は数えない
+                    anomaly.add(r["event_id"])          # データの異常（px_sanity）・取引時間中の株価（intraday）で invalid にした出来事は数えない
                 if r.get("h") is None:
                     continue
                 k = (r["event_id"], r["h"])
@@ -919,6 +919,7 @@ def main():
     # ── 的中記録（出したものすべて＋答え。外れも消さない）
     # 2026-12-12: 答えに「同じ日の全銘柄との差（vs_all）」を足し、②の3種類に当たった銘柄の全件（moves）を足した（前からの項目は同じ）
     am = AllMean(load_baseline(data_dir), src, day)
+    invalid = load_invalid(data_dir)
     rec_rows = []
     for eid, r in sorted(logged.items(), key=lambda x: (x[1]["date"], x[1].get("type"), x[1].get("code"))):
         e = events.get(eid) or {"code": r.get("code") or "MKT"}
@@ -933,10 +934,12 @@ def main():
                          "same_dir": (None if not main_r or main_r["ret"] is None or not r.get("median")
                                       else sign(main_r["ret"]) == sign(r["median"])),
                          "same_dir_vs_all": (None if not main_r or main_r.get("vs_all") is None or not ref_va
-                                             else sign(main_r["vs_all"]) == sign(ref_va))})
+                                             else sign(main_r["vs_all"]) == sign(ref_va)),
+                         # 答えを数えない理由（上場廃止・データの異常・取引時間中の株価で作った記録）。出した予兆の行は消さない
+                         **({"invalid": invalid[eid]} if eid in invalid else {})})
     answered = [x for x in rec_rows if x["same_dir"] is not None]
     answered_va = [x for x in rec_rows if x["same_dir_vs_all"] is not None]
-    moves, moves_summ = build_moves(events, scores, load_invalid(data_dir), nm, am)
+    moves, moves_summ = build_moves(events, scores, invalid, nm, am)
     rec_obj = {"v": 1, "updated": now, "n": len(rec_rows), "answered": len(answered),
                "same_dir": sum(1 for x in answered if x["same_dir"]),
                "note": "出した予兆をすべて残している（外れも消さない）。same_dir は、窓の満了時の値が出したときの中央値と同じ向きだったか。",

@@ -14,6 +14,7 @@
              取引日を種にした乱数で1銘柄。同じ日に何度作っても同じ銘柄になる
 
 ■ 1日1回だけ確定する（追記のみ）
+  treasure_hist/fixed/{取引日}.json は、取引時間中の株価で作ってしまった日を終値で作り直した版（2026-12-26）。
   treasure_hist/{取引日}.json が既にあれば、その日の中身は作り直さない（--force のときだけ作り直す）。
   夜のうちに信用残や空売りが更新されても、その日に映った銘柄・今日の一枚は変わらない。
   台帳（ledger.py の from_treasure）はこの履歴から source=treasure_quiet / treasure_contra / treasure_card を記録する。
@@ -245,7 +246,9 @@ def build(trade_date):
 
 # ──────────────────────────────────────── 過去実績（台帳から）
 def track(hist_days):
-    rows = ledger_rows(set(LEDGER_SRC.values()))
+    from fix_intraday import excluded_v1
+    drop = excluded_v1()              # 取引時間中の株価で映った銘柄（2026-12-26 の訂正）は数えない
+    rows = [r for r in ledger_rows(set(LEDGER_SRC.values())) if r.get("id") not in drop]
     out = {}
     for k, src in LEDGER_SRC.items():
         days = sum(1 for d in hist_days.values() if (d.get("card") if k == "card" else d.get(k)))
@@ -284,7 +287,7 @@ def main():
 
     hist = {}
     for f in sorted(HIST.glob("????-??-??.json")):
-        x = jload(f)
+        x = jload(HIST / "fixed" / f.name) or jload(f)      # 訂正した日は終値で作り直した版（元の記録は残す）
         if x:
             hist[f.stem] = x
     # 今月の最多（静けさ）。その月にほかに3日以上の記録があり、それらより多い日だけ true
