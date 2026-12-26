@@ -59,6 +59,10 @@ jobs:
           git pull --rebase origin main   # 決算速報が貯めた最新の tdnet_list.json を使う
           if [ -n "$SINCE" ]; then python -X utf8 split_fetch.py --since "$SINCE"; else python -X utf8 split_fetch.py; fi
 
+      # 取引時間中の途中の株価で入った値の訂正（2026-12-26）。もう直っていれば何もしない
+      - name: Fix intraday values
+        run: python -X utf8 fix_after.py --part split || echo "::warning::fix_after.py が失敗（更新は続ける）"
+
       # 株価が取れない日も splits.json（予定の一覧）は出す
       - name: Score splits
         run: python -X utf8 split_score.py || echo "::warning::split_score.py が失敗（splits.json は公開する）"
@@ -75,6 +79,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/splits.json docs/split_stats.json docs/splits_hist/
+          if [ -f docs/corrections/after_split.json ]; then git add -f docs/corrections/after_split.json; fi
           git add -f docs/tob.json 2>/dev/null || true   # 日付つき一覧の材料（2026-11-11・無い回は飛ばす）
           if git diff --staged --quiet; then
             echo "変更なし"
