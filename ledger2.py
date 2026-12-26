@@ -31,6 +31,8 @@
 ■ 二重に書かない
   event_id がもうあれば書かない。同じ日に何回走っても行は増えない。
   取りこぼしを拾うため、毎回「今日から7日前まで」を見直す（LIVE_START より前は見ない）。
+  今日の分は、大引け（L.CLOSE_HM）を過ぎてから記録する（2026-12-26）。夜中・場中の遅れた回が、途中の値を
+  その日の出来事として残さないように。飛ばした分は、引け後の回か次の日の回が拾う。
   元データに日付が入っていない「今の値だけ」のファイルは、その日の版のときだけ使う（ledger2_detect.Sources）。
 
 使い方:
@@ -60,6 +62,18 @@ def load_ids(out):
             if r.get("event_id"):
                 ids.add(r["event_id"])
     return ids
+
+
+def recorded_on_holiday(r, have):
+    """前の営業日と d の間の休業日に、同じ市場全体の出来事がもう書かれているか（2026-12-26 土曜の行がある傾斜計の分を二重にしない）"""
+    if r["event_type"] != "gauge_stage_up":
+        return False
+    day = date.fromisoformat(r["date"]) - timedelta(days=1)
+    while not L.is_bizday(day):
+        if f"{day:%Y%m%d}_{r['code']}_{r['event_type']}" in have:
+            return True
+        day -= timedelta(days=1)
+    return False
 
 
 def detect_all(d, data, origin="live"):
@@ -92,8 +106,9 @@ def detect_all(d, data, origin="live"):
     return rows
 
 
-def write_types(out):
-    meta = {"updated": datetime.now(JST).isoformat(timespec="seconds"),
+def write_types(out, now=None):
+    # updated は「この時刻まで記録が走った」の印（L.last_trade_day が読む）
+    meta = {"updated": (now or datetime.now(JST)).isoformat(timespec="seconds"),
             "note": "出来事の台帳（v2）の種類の一覧。しきい値は設計書 v1 の仮の値。known は答え合わせの起点の決め方"
                     "（pre_open=その日の始値・それ以外=翌営業日の始値・disclosure_time/row_time=公開時刻で決める）。",
             "types": L.TYPES}
@@ -104,6 +119,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--date", help="この日だけ記録する（YYYY-MM-DD）")
     ap.add_argument("--today", help="今日の日付を差し替える（試験用）")
+    ap.add_argument("--now", help="今の時刻を差し替える（試験用・ISO 形式）")
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--docs", help="データの docs/ を差し替える（遡及・試験用）")
     ap.add_argument("--since", default=L.LIVE_START, help="これより前の日は記録しない")
@@ -112,19 +128,22 @@ def main():
 
     out = Path(a.out)
     (out / "events").mkdir(parents=True, exist_ok=True)
-    today = date.fromisoformat(a.today) if a.today else datetime.now(JST).date()
+    now = datetime.fromisoformat(a.now) if a.now else datetime.now(JST)
+    today = date.fromisoformat(a.today) if a.today else now.date()
     if a.date:
         days = [a.date]
     else:
         days = [(today - timedelta(days=i)).isoformat() for i in range(WINDOW_DAYS, -1, -1)]
     days = [d for d in days if d >= a.since and d <= today.isoformat()]
+    if not a.today and not a.date and L.is_bizday(today) and not L.after_close(now, today.isoformat()):
+        days = [d for d in days if d != today.isoformat()]      # 今日の取引が終わっていない
 
     data = L.Sources(docs=a.docs) if a.docs else L.Sources()
     have = load_ids(out)
     new, cnt_day = [], Counter()
     for d in days:
         for r in detect_all(d, data, a.origin):
-            if r["event_id"] in have:
+            if r["event_id"] in have or recorded_on_holiday(r, have):
                 continue
             have.add(r["event_id"])
             new.append(r)
@@ -137,7 +156,7 @@ def main():
         with open(out / "events" / f"{ym}.jsonl", "a", encoding="utf-8", newline="\n") as f:
             for r in rows:
                 f.write(json.dumps(r, ensure_ascii=False, separators=(",", ":")) + "\n")
-    write_types(out)
+    write_types(out, now)
 
     cnt = Counter(r["event_type"] for r in new)
     print(f"出来事の台帳に追記 {len(new)}件（見た日 {days[0] if days else '-'}〜{days[-1] if days else '-'}）")

@@ -31,7 +31,7 @@ import csv
 import json
 import re
 import unicodedata
-from datetime import date as _date
+from datetime import date as _date, datetime as _dt, timedelta as _td, timezone as _tz
 from pathlib import Path
 
 from jp_bizday import is_bizday, next_bizday
@@ -116,6 +116,38 @@ def jsonl(p):
     return out
 
 
+JST = _tz(_td(hours=9))
+CLOSE_HM = "15:45"            # 大引け 15:30 ＋余裕（daily_bars.py の CLOSE_JST と同じ）。これより前は、その日の足が途中
+
+
+def after_close(iso, d):
+    """時刻 iso（ISO 形式・"now"）が、取引日 d の大引けより後か。読めない・時刻が無いものは True（今までどおり使う）"""
+    try:
+        t = iso if isinstance(iso, _dt) else _dt.fromisoformat(str(iso))
+    except ValueError:
+        return True
+    t = t.astimezone(JST) if t.tzinfo else t
+    return t.strftime("%Y-%m-%d %H:%M") >= f"{d} {CLOSE_HM}"
+
+
+def last_trade_day(data, data_dir=None, now=None):
+    """データのある最後の取引日（予兆レーダーの「その日」・2026-12-26）。無ければ None。
+      - 東証の営業日で、大引けを過ぎている（土日・祝日・平日の引け前の日付は選ばない）
+      - その日の終値がある（prices.json がその日の引け後の版、または data/bars にその日の足がある）
+      - その日の引け後に台帳の記録（ledger2.py）が走っている（data_dir/types.json の updated）
+    日付を出来事の有無で決めない。土曜の夜中に1件だけ記録された出来事に引きずられず、取引日で0件の日は0件と出せる"""
+    now = now or _dt.now(JST)
+    ran = (jload(Path(data_dir) / "types.json", {}) or {}).get("updated") if data_dir else None
+    for i in range(15):
+        day = now.date() - _td(days=i)
+        d = day.isoformat()
+        if not is_bizday(day) or not after_close(now, d) or (ran and not after_close(ran, d)):
+            continue
+        if data.prices(d) or data.has_bars(d):
+            return d
+    return None
+
+
 def time_known(d, hhmm):
     """公開日と時刻から known を決める。時刻が無い・休日なら after_close（控えめな側）"""
     if not hhmm or not re.fullmatch(r"\d{1,2}:\d{2}", str(hhmm)):
@@ -197,7 +229,8 @@ class Sources:
     # 今の値だけのファイル（中の日付を必ず確かめて使う）
     def prices(self, d):
         p = self._memo("prices", lambda: jload(self.docs / "prices.json"))
-        return p if p and p.get("trade_date") == d else None
+        # 引け前に作られた版（値動きの収集が場中に遅れて走った回）は、その日の終値ではないので使わない（2026-12-26）
+        return p if p and p.get("trade_date") == d and after_close(p.get("updated"), d) else None
 
     def karauri(self, d):
         k = self._memo("karauri", lambda: jload(self.docs / "karauri.json"))
@@ -295,6 +328,9 @@ class Sources:
                           | set(self.universe()))
         p = self.prices(d)
         return (base or set()) | set(((p or {}).get("items") or {}).keys())
+
+    def has_bars(self, d):
+        return (self.bars_dir / d[:4] / f"{d}.csv.gz").exists()
 
     def bars(self, d):
         """data/bars/YYYY/YYYY-MM-DD.csv.gz → {code: {open,high,low,close,adj_close,volume}}（無ければ None）"""
@@ -942,8 +978,8 @@ def pre_earnings_state(d, data, max_left=None):
                                     " ＋ docs/fc_revision ＋ docs/kessan_flash_hist・tdnet_hist")
            for n in PRE_EARN_NS})
 def detect_pre_earnings(d, data):
-    if d < PRE_EARN_START:
-        return []
+    if d < PRE_EARN_START or not is_bizday(_date.fromisoformat(d)):
+        return []                     # 休業日は「あと何営業日」が前の営業日と同じ＝二重になる（2026-12-26）
     rows, asof = pre_earnings_state(d, data)
     out = []
     for r in rows:
@@ -995,8 +1031,10 @@ def detect_thermo_stage(d, data):
 @detector({"gauge_stage_up": ("暴落の傾斜計の段階が上がった", "灯った数で決まる段階（3つ=watch・4つ以上=prepare）が前の日より上がった。5つすべて判定できた日だけ",
                               "after_close", "docs/gauge.json の history")})
 def detect_gauge(d, data):
+    # 営業日どうしで比べる（2026-12-26）。history には土曜の未明（米国の引けの後）の行もある。
+    # 土曜に上がった分は次の営業日の出来事として1回だけ数える
     g = data.gauge() or {}
-    hist = sorted(g.get("history") or [], key=lambda x: x["d"])
+    hist = sorted((h for h in g.get("history") or [] if is_bizday(_date.fromisoformat(h["d"]))), key=lambda x: x["d"])
     total = g.get("total") or 5
     for i, h in enumerate(hist):
         if h["d"] != d or i == 0:

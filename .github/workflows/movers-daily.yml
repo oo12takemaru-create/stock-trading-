@@ -46,6 +46,15 @@ jobs:
           got=$(python3 -c "import json;print(json.load(open('docs/prices.json',encoding='utf-8')).get('trade_date',''))" 2>/dev/null || true)
           echo "今日 ${today} / prices.json ${got:-なし}"
           if [ "$got" = "$today" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "今日の分はできているので終わります"; fi
+          # 予備の定時が半日以上遅れて場中に走ると、途中の値が「その日の終値」として残る（2026-12-10・11・16）。
+          # 営業日の 9:00〜15:45 は書かない（daily_bars.py と同じ境）。18:30 の本番は dispatch なのでここを通らない
+          if python3 -c "
+          import datetime as d, sys
+          from jp_bizday import is_bizday
+          n = d.datetime.now(d.timezone(d.timedelta(hours=9)))
+          sys.exit(0 if is_bizday(n.date()) and '09:00' <= n.strftime('%H:%M') < '15:45' else 1)"; then
+            echo "skip=1" >> "$GITHUB_OUTPUT"; echo "取引時間中なので書きません"
+          fi
 
       - name: Set up Python 3.11
         if: steps.done.outputs.skip != '1'

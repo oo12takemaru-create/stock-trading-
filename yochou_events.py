@@ -23,8 +23,10 @@
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+
+from jp_bizday import is_bizday, next_bizday
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data" / "ledger2"
@@ -154,13 +156,24 @@ def load_names(docs=None):
 
 
 def build(rows, day=None, now=None, names=None):
-    """rows（events の行）→ 公開する dict。day を省くと最新の記録日。names（コード→銘柄名）は items に出た銘柄だけ入れる"""
-    rows = [r for r in rows if r.get("origin") == "live" and not r.get("imported_from")]
-    dates = sorted({r["date"] for r in rows if r.get("date")})
-    if day:
-        dates = [d for d in dates if d <= day]
+    """rows（events の行）→ 公開する dict。day（データのある最後の取引日）を省くと最新の記録日。
+    names（コード→銘柄名）は items に出た銘柄だけ入れる。
+    休業日の行（土曜の傾斜計・祝日の開示）は次の営業日の分として見せる。決算の前は休業日の行を使わない（前の営業日と同じ中身）"""
+    out = []
+    for r in rows:
+        if r.get("origin") != "live" or r.get("imported_from") or not r.get("date"):
+            continue
+        if not is_bizday(date.fromisoformat(r["date"])):
+            if (r.get("event_type") or "").startswith("pre_earnings_"):
+                continue
+            r = {**r, "date": next_bizday(r["date"])}
+        out.append(r)
+    rows = out
+    dates = sorted({r["date"] for r in rows if not day or r["date"] <= day})
     if not dates:
         return None
+    if day and dates[-1] != day:
+        dates.append(day)                     # 取引日だが出来事が無い日も、その日として出す
     day = dates[-1]
     prev = dates[-2] if len(dates) > 1 else None
     want = {day} | ({prev} if prev else set())
@@ -200,10 +213,18 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", default=str(DATA))
     ap.add_argument("--out", default=str(OUT))
-    ap.add_argument("--date", help="この日までの最新の記録日（既定: 最新）")
+    ap.add_argument("--date", help="この日（既定: データのある最後の取引日・ledger2_detect.last_trade_day）")
+    ap.add_argument("--now", help="今の時刻を差し替える（試験用・ISO 形式）")
     ap.add_argument("--docs", default=str(HERE / "docs"), help="銘柄名を読む docs/（tenbagger_universe.csv はリポジトリ直下）")
     a = ap.parse_args()
-    obj = build(load_live(a.data, months_for(a.date)), a.date, names=load_names(a.docs))
+    day = a.date
+    if not day:
+        import ledger2_detect as L
+        day = L.last_trade_day(L.Sources(docs=a.docs), a.data, datetime.fromisoformat(a.now) if a.now else None)
+        if not day:
+            print("::warning::データのある取引日が見つからない。前のまま残す")
+            return 0
+    obj = build(load_live(a.data, months_for(day)), day, names=load_names(a.docs))
     if not obj:
         print("当日記録が無いので書かない")
         return 0
