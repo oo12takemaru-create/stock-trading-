@@ -301,6 +301,10 @@ def main():
                 continue
             cache[key(e)] = calc(e, clean_stock(x), bx)
         log(f"  株価が取れない銘柄 {miss}件（上場廃止・コード変更など）")
+    # 配当の分割調整が効いていなかった権利落ち後20日の訂正（2026-12-26）。もう直っていれば何もしない
+    import split_fix
+    hit, same, left = split_fix.apply(cache, CACHE.parent / "_fix_post20.json")
+    log(f"  権利落ち後20日の訂正: 直した{hit}・済み{same}・触らない{left}")
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     CACHE.write_text(json.dumps(cache, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
