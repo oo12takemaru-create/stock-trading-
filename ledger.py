@@ -202,16 +202,22 @@ def from_crash():
     return out
 
 
+def _after_close(updated, d):
+    """引け前に作られた版（場中に遅れて走った回）は、その日の終値ではないので記録しない（2026-12-26）"""
+    t = str(updated or "")[:16].replace("T", " ")
+    return not t or t >= f"{d} 15:45"
+
+
 def from_movers():
     """±5%以上動いた銘柄（movers_hist の全日・movers.json）"""
     days = {}
     idx = jload(DOCS / "movers_hist" / "index.json", {}) or {}
     for d in idx.get("dates", []):
         x = jload(DOCS / "movers_hist" / f"{d}.json")
-        if x:
+        if x and _after_close(x.get("updated"), d):
             days[d] = x
     m = jload(DOCS / "movers.json")
-    if m and m.get("trade_date"):
+    if m and m.get("trade_date") and _after_close(m.get("updated"), m["trade_date"]):
         days.setdefault(m["trade_date"], m)
     out = []
     for d, x in sorted(days.items()):

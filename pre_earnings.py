@@ -22,7 +22,7 @@
 import argparse
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import ledger2_detect as L
@@ -80,7 +80,8 @@ def record_summary(data_dir):
     for f in sorted((data_dir / "events").glob("*.jsonl")):
         for r in L.jsonl(f):
             if (r.get("event_type") or "").startswith("pre_earnings_up_") and r.get("origin") == "live":
-                ev[r["event_id"]] = r
+                if L.is_bizday(date.fromisoformat(r["date"])):      # 休業日の行は前の営業日と同じ中身（2026-12-26 の分）
+                    ev[r["event_id"]] = r
     sc = {}
     for f in sorted((data_dir / "scores_pre").glob("*.jsonl")):
         for r in L.jsonl(f):
@@ -138,21 +139,24 @@ def build(d, data, data_dir, now=None):
     }
 
 
-def latest_asof_day(data, data_dir):
-    """記録のある最新の日（予定日の記録の行・または今の kessan.json の日）"""
+def latest_asof_day(data, data_dir, now=None):
+    """記録のある最新の日（予定日の記録の行・または今の kessan.json の日）。データのある最後の取引日まで（2026-12-26）"""
     days = []
     for f in sorted((Path(data_dir) / "kessan_yotei_asof").glob("*.jsonl")):
         days += [r["d"] for r in L.jsonl(f) if r.get("d")]
     kj = data.kessan_now() or {}
     if kj.get("today"):
         days.append(kj["today"])
+    last = L.last_trade_day(data, data_dir, now)
+    days = [d for d in days if last and d <= last and L.is_bizday(date.fromisoformat(d))]
     return max(days) if days else None
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("cmd", choices=("snapshot", "publish"))
-    ap.add_argument("--date", help="この日（既定: kessan.json の today）")
+    ap.add_argument("--date", help="この日（既定: snapshot は kessan.json の today・publish はデータのある最後の取引日）")
+    ap.add_argument("--now", help="今の時刻を差し替える（試験用・ISO 形式）")
     ap.add_argument("--data", default=str(DATA))
     ap.add_argument("--docs", help="docs/ を差し替える（試験用）")
     ap.add_argument("--out", default=str(OUT))
@@ -161,7 +165,7 @@ def main():
     data.yotei_dir = Path(a.data) / "kessan_yotei_asof"
     if a.cmd == "snapshot":
         return snapshot(data, Path(a.data) / "kessan_yotei_asof", a.date)
-    d = a.date or latest_asof_day(data, a.data)
+    d = a.date or latest_asof_day(data, a.data, datetime.fromisoformat(a.now) if a.now else None)
     if not d:
         print("予定日の記録が無いので書かない")
         return 0

@@ -765,11 +765,13 @@ def main():
     ap.add_argument("--out", default=None, help="stats と signals の書き先（既定: --data と同じ）")
     ap.add_argument("--docs-out", default=str(DOCS_OUT))
     ap.add_argument("--docs", default=str(HERE / "docs"))
-    ap.add_argument("--date", help="today.json の日付（既定: 当日記録の最新日）")
+    ap.add_argument("--date", help="today.json の日付（既定: データのある最後の取引日・L.last_trade_day）")
+    ap.add_argument("--now", help="今の時刻を差し替える（試験用・ISO 形式）")
     a = ap.parse_args()
     data_dir, out = Path(a.data), Path(a.out or a.data)
     docs_out = Path(a.docs_out)
-    now = datetime.now(JST).isoformat(timespec="seconds")
+    now_dt = datetime.fromisoformat(a.now) if a.now else datetime.now(JST)
+    now = now_dt.isoformat(timespec="seconds")
 
     events, scores = load_all(data_dir)
     stage_by_date = thermo_stage_by_date(a.docs)
@@ -826,8 +828,10 @@ def main():
                         "当てはめる）。答えは stop_high2＝その日のストップ高の答え、gapvol＝その日の窓の答え。向きの仮説は無い（集計の後に足した）"})
 
     # ── 今日
-    live_dates = sorted({e["date"] for e in events.values() if e.get("origin") == "live" and not e.get("imported_from")})
-    day = a.date or (live_dates[-1] if live_dates else None)
+    # 日付は「データのある最後の取引日」（2026-12-26）。前は当日記録の最新日で、土曜の夜中に1件だけ記録された
+    # 市場の出来事（傾斜計）に引きずられ、金曜の予兆が「土曜・0件」で消えた
+    src = L.Sources(docs=a.docs)
+    day = a.date or L.last_trade_day(src, data_dir, now_dt)
     today_ev = [e for e in events.values() if e["date"] == day and e.get("origin") == "live" and not e.get("imported_from")]
     counts = Counter(e["event_type"] for e in today_ev if not e["event_type"].startswith("signal_"))
     stage_today = stage_by_date.get(day)
@@ -879,16 +883,19 @@ def main():
     sigs = picked
     live_scored = sum(1 for (eid, h), s in scores.items() if h == WINDOW and (events.get(eid) or {}).get("origin") == "live"
                       and not events[eid].get("imported_from") and not events[eid]["event_type"].startswith("signal_"))
-    write_json(docs_out / "today.json", {
-        "v": 1, "updated": now, "date": day,
-        "regime": STAGE_JA.get(stage_today) if stage_today else None,
-        "counts": [{"type": t, "label": label_of(t), "n": n} for t, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))],
-        "signals": sigs,
-        "rule": f"その日の出来事のうち、{WINDOW}営業日の統計が「対TOPIX」と「同じ日の全銘柄との差」の両方で confirmed（日付単位の検定）"
-                f"かつ同じ向きで、発生日数{SIGNAL_MIN_DAYS}日以上のもの。"
-                f"並びは、種類を発生日数の多い順に並べて各種類から1件ずつ順に（同じ種類の中はコード順）・上限{MAX_SIGNALS}件",
-        "n_matched": n_all,
-        "note": f"{note} 当日記録（2026-11-18〜）で{WINDOW}営業日の答えが出た出来事はまだ{live_scored}件。"})
+    if not day:
+        print("::warning::データのある取引日が見つからない。today.json は前のまま残す")
+    else:
+        write_json(docs_out / "today.json", {
+            "v": 1, "updated": now, "date": day,
+            "regime": STAGE_JA.get(stage_today) if stage_today else None,
+            "counts": [{"type": t, "label": label_of(t), "n": n} for t, n in sorted(counts.items(), key=lambda x: (-x[1], x[0]))],
+            "signals": sigs,
+            "rule": f"その日の出来事のうち、{WINDOW}営業日の統計が「対TOPIX」と「同じ日の全銘柄との差」の両方で confirmed（日付単位の検定）"
+                    f"かつ同じ向きで、発生日数{SIGNAL_MIN_DAYS}日以上のもの。"
+                    f"並びは、種類を発生日数の多い順に並べて各種類から1件ずつ順に（同じ種類の中はコード順）・上限{MAX_SIGNALS}件",
+            "n_matched": n_all,
+            "note": f"{note} 当日記録（2026-11-18〜）で{WINDOW}営業日の答えが出た出来事はまだ{live_scored}件。"})
 
     # ── 出した予兆を残す（追記のみ・event_id で重複しない）
     sig_dir = out / "signals"
@@ -911,7 +918,7 @@ def main():
 
     # ── 的中記録（出したものすべて＋答え。外れも消さない）
     # 2026-12-12: 答えに「同じ日の全銘柄との差（vs_all）」を足し、②の3種類に当たった銘柄の全件（moves）を足した（前からの項目は同じ）
-    am = AllMean(load_baseline(data_dir), L.Sources(docs=a.docs), day)
+    am = AllMean(load_baseline(data_dir), src, day)
     rec_rows = []
     for eid, r in sorted(logged.items(), key=lambda x: (x[1]["date"], x[1].get("type"), x[1].get("code"))):
         e = events.get(eid) or {"code": r.get("code") or "MKT"}
