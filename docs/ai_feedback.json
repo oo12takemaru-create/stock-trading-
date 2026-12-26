@@ -1,6 +1,24 @@
 {
  "issues": [
   {
+   "kind": "sun",
+   "date": "2026-12-27",
+   "issue": 12,
+   "title": "4日だけの年末週、半導体が重しで横ばい",
+   "first": "来週は4営業日、月曜の権利付き最終日と火曜の権利落ちが節目です",
+   "chars": 2897,
+   "view": "flat",
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sat",
    "date": "2026-12-26",
    "issue": null,
@@ -1284,5 +1302,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-26T08:12:47+09:00"
+ "updated": "2026-12-27T07:02:18+09:00"
 }
