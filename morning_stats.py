@@ -79,8 +79,9 @@ def _flat(df):
 def daily(ticker, period, live):
     """日足（Open/High/Low/Close）。今朝の実行なら最新日の終値の空欄を取引所の確定値で埋める（yf_latest）"""
     import yfinance as yf
+    from jp_close import cut
     try:
-        df = _flat(yf.download(ticker, period=period, progress=False, auto_adjust=False, threads=False))
+        df = _flat(cut(yf.download(ticker, period=period, progress=False, auto_adjust=False, threads=False)))
     except Exception as e:
         print(f"  {ticker}: 取得失敗 {e}", file=sys.stderr)
         return None

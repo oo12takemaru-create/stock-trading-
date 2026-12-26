@@ -60,14 +60,15 @@ def load():
 def fetch(codes, start):
     import pandas as pd
     import yfinance as yf
+    from jp_close import cut
     px = {}
     tks = sorted({tick(c) for c in codes})
     B = 60
     for i in range(0, len(tks), B):
         chunk = tks[i:i + B]
         try:
-            df = yf.download(" ".join(chunk), start=start, progress=False, auto_adjust=False,
-                             threads=False, group_by="ticker")
+            df = cut(yf.download(" ".join(chunk), start=start, progress=False, auto_adjust=False,
+                             threads=False, group_by="ticker"))
         except Exception as e:
             print(f"  価格取得失敗: {e}", file=sys.stderr)
             continue

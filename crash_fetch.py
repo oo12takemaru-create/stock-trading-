@@ -29,6 +29,7 @@ import numpy as np
 from stale_guard import keep_newest
 import pandas as pd
 import yfinance as yf
+from jp_close import cut
 
 JST = timezone(timedelta(hours=9))
 OUT = Path(__file__).parent / "docs" / "crash.json"
@@ -70,8 +71,8 @@ def load(tries=3):
     import time
     last_len = 0
     for i in range(tries):
-        raw = yf.download(list(TICKERS.values()), start=START, auto_adjust=False,
-                          progress=False, threads=False)
+        raw = cut(yf.download(list(TICKERS.values()), start=START, auto_adjust=False,
+                          progress=False, threads=False))
         px = raw["Close"].rename(columns={v: k for k, v in TICKERS.items()})
         px = px.reindex(columns=list(TICKERS))
         # 日本の営業日を基準に。他市場が休みの日は前日値（=実際にその日見られる情報）

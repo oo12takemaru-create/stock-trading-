@@ -103,9 +103,10 @@ def pick_targets(merged, today):
 def fetch_prices(codes, start, end):
     """{code: DataFrame} を返す。yfinanceは一括で取ると欠損に強い"""
     import yfinance as yf
+    from jp_close import cut
     tickers = [c + ".T" for c in codes]
-    raw = yf.download(tickers, start=start, end=end, progress=False,
-                      auto_adjust=False, threads=True, group_by="ticker")
+    raw = cut(yf.download(tickers, start=start, end=end, progress=False,
+                      auto_adjust=False, threads=True, group_by="ticker"))
     out = {}
     for c in codes:
         t = c + ".T"

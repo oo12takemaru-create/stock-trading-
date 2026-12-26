@@ -65,14 +65,15 @@ def log(*a):
 
 def download(tickers, start):
     import yfinance as yf
+    from jp_close import cut
     out = {}
     tickers = sorted(set(tickers))
     for i in range(0, len(tickers), CHUNK):
         part = tickers[i:i + CHUNK]
         for k in range(3):
             try:
-                d = yf.download(part, start=start, auto_adjust=False, actions=True, progress=False,
-                                threads=True, group_by="ticker")
+                d = cut(yf.download(part, start=start, auto_adjust=False, actions=True, progress=False,
+                                threads=True, group_by="ticker"))
                 break
             except Exception as e:
                 log(f"  再試行{k + 1}: {e}")

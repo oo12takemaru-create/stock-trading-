@@ -244,6 +244,9 @@ def market_prices():
         # そのままだと Series ではなく DataFrame が返り float() が落ちる。
         try:
             df = yf.download(t, period=period, progress=False, auto_adjust=False, threads=False)
+            if t == "^N225":            # 遅れて取引時間中に走ったとき、途中の値を終値にしない（為替・先物は今の値でよい）
+                from jp_close import cut
+                df = cut(df)
             if df is None or len(df) == 0:
                 return None
             # 最新日の終値が空欄で返ると、2営業日前の終値で移動平均との位置を

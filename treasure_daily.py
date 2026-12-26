@@ -265,6 +265,12 @@ def main():
     if not td or not prices.get("items"):
         print("::error::prices.json が無い・空")
         return 1
+    # 大引け前に作られた prices.json（途中の株価）では、その日を確定しない（2026-12-11・16 に起きた）。
+    # 一度書いた日は作り直さないので、ここで止めて次の回に任せる
+    from ledger2_detect import after_close
+    if not after_close(prices.get("updated"), td):
+        print(f"::warning::prices.json（{prices.get('updated')}）は {td} の大引け前の版。確定しないで終わる")
+        return 0
     HIST.mkdir(parents=True, exist_ok=True)
     hp = HIST / f"{td}.json"
     if hp.exists() and not force:

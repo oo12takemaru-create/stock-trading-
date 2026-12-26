@@ -199,6 +199,7 @@ def fetch_prices(need):
     if not need:
         return {}
     import yfinance as yf
+    from jp_close import cut
     import pandas as pd
     out = {}
     codes = sorted(need)
@@ -208,8 +209,8 @@ def fetch_prices(need):
         start = (date.fromisoformat(lo) - timedelta(days=12)).isoformat()
         tick = [f"{c}.T" for c in chunk]
         try:
-            df = yf.download(tick, start=start, interval="1d", progress=False, auto_adjust=False,
-                             group_by="ticker", threads=True)
+            df = cut(yf.download(tick, start=start, interval="1d", progress=False, auto_adjust=False,
+                             group_by="ticker", threads=True))
         except Exception as e:
             log(f"  株価の取得に失敗（{chunk[0]}〜）: {e}")
             continue

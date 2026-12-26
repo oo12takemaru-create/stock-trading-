@@ -47,8 +47,9 @@ def fill_ix(store):
         return
     try:
         import yfinance as yf
+        from jp_close import cut
         for k, t in IX_TICKERS.items():
-            h = yf.Ticker(t).history(period="6mo", auto_adjust=False)["Close"].dropna()
+            h = cut(yf.Ticker(t).history(period="6mo", auto_adjust=False))["Close"].dropna()
             ds = [x.strftime("%Y-%m-%d") for x in h.index]
             for n in range(1, len(ds)):
                 if ds[n] in miss and float(h.iloc[n - 1]) > 0:

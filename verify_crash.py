@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
+from jp_close import cut
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
@@ -48,8 +49,8 @@ def cape_series():
 def adr_series(years):
     """騰落レシオ（25日）。live版と同じ監視銘柄・同じ式"""
     from daily_scanner_v2_8_0 import STOCKS
-    raw = yf.download(list(STOCKS.keys()), period=f"{years + 1}y", progress=False,
-                      auto_adjust=False, threads=True)["Close"].dropna(how="all")
+    raw = cut(yf.download(list(STOCKS.keys()), period=f"{years + 1}y", progress=False,
+                      auto_adjust=False, threads=True))["Close"].dropna(how="all")
     chg = raw.diff()
     up, dn = (chg > 0).sum(axis=1), (chg < 0).sum(axis=1)
     return (up.rolling(25).sum() / dn.rolling(25).sum() * 100).dropna(), raw.shape[1]
@@ -70,12 +71,12 @@ def main():
     boj = G.fred("IRSTCI01JPM156N", years=YEARS + 3)
     cape = cape_series()
     adr, ntk = adr_series(YEARS)
-    n225 = yf.download("^N225", period=f"{YEARS + 1}y", progress=False, auto_adjust=False)["Close"].dropna()
+    n225 = cut(yf.download("^N225", period=f"{YEARS + 1}y", progress=False, auto_adjust=False))["Close"].dropna()
     if isinstance(n225, pd.DataFrame):
         n225 = n225.iloc[:, 0]
 
-    topix = yf.download("1306.T", period=f"{YEARS + 1}y", progress=False,
-                        auto_adjust=True, threads=False)
+    topix = cut(yf.download("1306.T", period=f"{YEARS + 1}y", progress=False,
+                        auto_adjust=True, threads=False))
     if isinstance(topix.columns, pd.MultiIndex):
         topix.columns = topix.columns.get_level_values(0)
     topix = topix.dropna(subset=["Close"])

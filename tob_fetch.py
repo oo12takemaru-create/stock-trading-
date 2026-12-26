@@ -201,6 +201,7 @@ def prices(codes, start):
         return {}
     try:
         import yfinance as yf
+        from jp_close import cut
     except ImportError:
         log("yfinance が無い（株価の欄は空のまま）")
         return {}
@@ -209,7 +210,7 @@ def prices(codes, start):
     for i in range(0, len(ts), 50):
         part = ts[i:i + 50]
         try:
-            df = yf.download(part, start=start, interval="1d", progress=False, auto_adjust=False, group_by="ticker", threads=False)
+            df = cut(yf.download(part, start=start, interval="1d", progress=False, auto_adjust=False, group_by="ticker", threads=False))
         except Exception as e:
             log(f"株価が取れない: {e}")
             continue

@@ -93,6 +93,7 @@ def fetch_prices(codes, start):
     """{code: (opens{d:v}, closes{d:v})}。取れなかった銘柄は入らない（推測しない）"""
     import pandas as pd
     import yfinance as yf
+    from jp_close import cut
 
     def tick(c):
         return c.strip() + ".T"
@@ -103,8 +104,8 @@ def fetch_prices(codes, start):
     for i in range(0, len(codes), B):
         chunk = codes[i:i + B]
         try:
-            df = yf.download(" ".join(tick(c) for c in chunk), start=start, progress=False,
-                             auto_adjust=False, threads=False, group_by="ticker")
+            df = cut(yf.download(" ".join(tick(c) for c in chunk), start=start, progress=False,
+                             auto_adjust=False, threads=False, group_by="ticker"))
         except Exception as e:
             print(f"  株価取得失敗: {e}", file=sys.stderr)
             time.sleep(2)

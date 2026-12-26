@@ -376,17 +376,18 @@ def market_data():
     if _MD:
         return _MD["adr"], _MD["n225"], _MD["vix"], _MD["n"]
     import yfinance as yf
+    from jp_close import cut
     from daily_scanner_v2_8_0 import STOCKS
     tickers = list(STOCKS.keys())
-    raw = yf.download(tickers, period="1y", progress=False,
-                      auto_adjust=False, threads=True)["Close"].dropna(how="all")
+    raw = cut(yf.download(tickers, period="1y", progress=False,
+                      auto_adjust=False, threads=True))["Close"].dropna(how="all")
     chg = raw.diff()
     up, dn = (chg > 0).sum(axis=1), (chg < 0).sum(axis=1)
     # 騰落レシオ = 25日間の値上がり銘柄数合計 / 値下がり銘柄数合計 × 100
     adr = (up.rolling(25).sum() / dn.rolling(25).sum() * 100).dropna()
 
     def series(t, period):
-        d = yf.download(t, period=period, progress=False, auto_adjust=False)["Close"].dropna()
+        d = cut(yf.download(t, period=period, progress=False, auto_adjust=False))["Close"].dropna()
         return d.iloc[:, 0] if isinstance(d, pd.DataFrame) else d
 
     _MD.update(adr=adr, n225=series("^N225", "2y"), vix=series("^VIX", "2y"),

@@ -38,6 +38,7 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
+from jp_close import cut
 
 import shares_now
 
@@ -183,8 +184,8 @@ def load_universe():
 #  2. 日足の取得
 # ─────────────────────────────────────────────
 def fetch_chunk(tickers):
-    df = yf.download(tickers, period="1y", interval="1d", progress=False,
-                     auto_adjust=False, group_by="ticker", threads=True)
+    df = cut(yf.download(tickers, period="1y", interval="1d", progress=False,
+                     auto_adjust=False, group_by="ticker", threads=True))
     out = {}
     if df is None or df.empty:
         return out

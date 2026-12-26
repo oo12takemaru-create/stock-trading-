@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
+from jp_close import cut
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
@@ -41,7 +42,7 @@ DEF = {"defense", "lean_defense"}
 
 
 def dl(ticker, period="8y", adjust=False):
-    df = yf.download(ticker, period=period, progress=False, auto_adjust=adjust, threads=False)
+    df = cut(yf.download(ticker, period=period, progress=False, auto_adjust=adjust, threads=False))
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     return df.dropna(subset=["Close"])
