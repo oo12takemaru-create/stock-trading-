@@ -146,9 +146,14 @@ def recheck_row(r, px):
 def summary(files, today):
     agg = defaultdict(lambda: {"n": 0, "n_r20": 0, "sum": 0.0, "up": 0})
     excluded = defaultdict(int)
+    from fix_intraday import ID, excluded_v1
+    intraday = excluded_v1()          # 取引時間中の株価で作った行（2026-12-26 の訂正）。行は残し、集計だけ外す
     for rows in files.values():
         for r in rows:
             if r.get("fix_of"):
+                continue
+            if r.get("id") in intraday:
+                excluded[ID] += 1
                 continue
             if r.get("cause"):
                 excluded[r["cause"]] += 1

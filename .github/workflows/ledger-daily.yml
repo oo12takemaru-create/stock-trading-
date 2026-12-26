@@ -48,6 +48,10 @@ jobs:
       - name: Record (追記のみ)
         run: python -X utf8 ledger.py
 
+      # 取引時間中の途中の株価で作った記録（2026-12-10・11・15・16）の訂正。もう直っていれば何もしない（2026-12-26）
+      - name: Fix intraday records v1
+        run: python -X utf8 fix_intraday.py --part v1 || echo "::warning::fix_intraday.py（v1）が失敗（採点は続ける）"
+
       - name: Score (r5/r20/r60)
         run: python -X utf8 ledger_score.py
 
@@ -56,6 +60,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/ledger   # docs/*.json は .gitignore 対象なので -f（movers-daily と同じ）
+          if [ -f docs/corrections.json ]; then git add -f docs/corrections.json; fi
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0
@@ -105,6 +110,13 @@ jobs:
         timeout-minutes: 10
         run: python -X utf8 ledger2.py
 
+      # 上の v1 と同じ訂正の台帳 v2 の分（終値では条件に当てはまらない出来事に、集計から外す印の行を足す）。二度動かしても増えない
+      - name: Fix intraday records v2
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python -X utf8 fix_intraday.py --part v2
+
       - name: Score v2 (1・5・20・60営業日の答え合わせ・追記のみ)
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -128,6 +140,7 @@ jobs:
           git add -f data/ledger2
           if [ -d data/kisei ]; then git add -f data/kisei; fi
           if [ -f docs/taishaku.json ]; then git add -f docs/taishaku.json; fi
+          if [ -f docs/corrections.json ]; then git add -f docs/corrections.json; fi
           if git diff --staged --quiet; then
             echo "変更なし"
             exit 0

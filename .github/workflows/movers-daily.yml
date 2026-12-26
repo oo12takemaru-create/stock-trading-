@@ -80,6 +80,11 @@ jobs:
 
       # ストップ高・ストップ安（2026-10-24 起動文_実務_ストップ高と値幅制限）。movers_daily.py が書いた
       # .cache/ohlc_recent.pkl（直近30本の日足）を読むので Yahoo には取りに行かない。
+      # 取引時間中の途中の株価で作った記録（2026-12-10・11・15・16）の訂正。もう直っていれば何もしない（2026-12-26）
+      - name: Fix intraday records
+        if: steps.done.outputs.skip != '1'
+        run: python -X utf8 fix_intraday.py --part prices || echo "::warning::fix_intraday.py が失敗（prices/movers は公開する）"
+
       # 規則（制限値幅・呼値の単位）のテストが通らなければ判定しない。失敗しても prices / movers の公開は止めない
       - name: Stop high / stop low
         if: steps.done.outputs.skip != '1'
@@ -145,6 +150,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -f docs/prices.json docs/prices_ma.json docs/movers.json docs/movers_hist docs/stophigh.json docs/stophigh_kakudai.json docs/stophigh_hist docs/heatmap_days docs/heatmap_sector.json docs/x/heatmap_*.png
+          git add -f docs/corrections.json 2>/dev/null || true   # 訂正を反映した日（無い回は飛ばす）
           git add -f docs/kaiji_after 2>/dev/null || true   # 日付つき一覧の材料（2026-11-11・無い回は飛ばす）
           git add -f data/bars 2>/dev/null || true          # 全銘柄の当日の日足（2026-11-18・無い回は飛ばす）
           git add -f -A docs/px1y 2>/dev/null || true       # マイボードの1年の終値（2026-11-18・消した本体も拾う・無い回は飛ばす）
