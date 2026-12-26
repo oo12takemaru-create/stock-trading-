@@ -138,8 +138,37 @@ def featured(docs):
 
 
 # ──────────────────────────────────────── 騰落（新規の大量保有報告書）
+JUMP = 10.0
+JUMP_NOTE = "株価の桁が違う期間をまたぐため、集計に入れない"
+
+
+def scale_broken(o, closes, days):
+    """起点の始値 → 終値の並びに、1本で10倍以上・10分の1以下の段差があるか。
+    再上場（8303）や分割の調整漏れ（7176）で株価の桁が変わった期間で、騰落として読めない"""
+    v = [o] + [closes[d] for d in days if closes.get(d)]
+    return any(max(a / b, b / a) >= JUMP for a, b in zip(v, v[1:]) if a > 0 and b > 0)
+
+
+def drop_broken(ev, now=None):
+    """もう入っていた桁違いの値を外す（2026-12-26 訂正・前の値は data/corrections/20261226d_holders_scale.json）。
+    前の値と一致するときだけ。外した日を fixed_at に1回だけ書く（サイトの「訂正の記録」が読む）"""
+    doc = jload(HERE / "data" / "corrections" / "20261226d_holders_scale.json", {}) or {}
+    n = 0
+    for i, k, old in doc.get("items", []):
+        x = ev.get(i)
+        if x and x.get(k) == old:
+            x[k] = None
+            x["note"] = JUMP_NOTE
+            x.setdefault("fixed_at", (now or datetime.now(JST)).isoformat(timespec="seconds"))
+            n += 1
+    if n:
+        print(f"  桁が違う期間をまたぐ騰落を外した: {n}個")
+    return n
+
+
 def score_events(docs, use_price):
     ev = jload(EVENTS, {}) or {}
+    drop_broken(ev)
     for r in docs:
         if r["type"] == "大量保有" and code_of(r) and r["id"] not in ev:
             ev[r["id"]] = {"code": code_of(r), "d": r["d"], "r20": None, "r60": None, "final": False}
@@ -158,12 +187,15 @@ def score_events(docs, use_price):
                 o = opens.get(after[0]) if after else None
                 for h in H:
                     if x[f"r{h}"] is None and o and len(after) > h and closes.get(after[h]):
+                        if scale_broken(o, closes, after[:h + 1]):
+                            x["note"] = JUMP_NOTE
+                            continue
                         x[f"r{h}"] = round((closes[after[h]] / o - 1) * 100, 2)
             if x["r60"] is not None:
                 x["final"] = True
             elif (today - date.fromisoformat(x["d"])).days > GIVE_UP_DAYS:
                 x["final"] = True
-                x["note"] = "価格が取れないまま150日たったので打ち切り"
+                x["note"] = x.get("note") or "価格が取れないまま150日たったので打ち切り"
         print(f"  騰落: 対象 {len(todo)} / 価格が取れた銘柄 {len(px)}")
     EVENTS.write_text(json.dumps(ev, ensure_ascii=False, separators=(",", ":"), sort_keys=True), encoding="utf-8")
     return ev
