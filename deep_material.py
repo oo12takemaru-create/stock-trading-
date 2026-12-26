@@ -151,7 +151,11 @@ def wave_lines():
     sim = w.get("similar") or {}
     cond = sim.get("cond") or {}
     nk = pos.get("n225") or {}
-    out = [f"今の位置（{w.get('asof')}）: 地合い{pos.get('regime')} {pos.get('streak')}日連続・"
+    # 2026-12-26 連続日数は終値で決まる温度計の段階で数えた値（streak_replay・営業日）。夕方の判定で数えた streak は
+    # 途中で総崩れになった日（11/20）を弱気のまま数えていて、サイトの温度計と合わない。いまの判定と段階が違う日は出さない
+    n = pos.get("streak_replay") if pos.get("regime_replay") == pos.get("regime") else None
+    run = f" {n}営業日連続" if n else ""
+    out = [f"今の位置（{w.get('asof')}）: 地合い{pos.get('regime')}{run}・"
            f"日経{nk.get('close'):,.2f}は{nk.get('high_d')}の高値{nk.get('high'):,.2f}から{_f(nk.get('dist'))}%"
            if nk.get("close") else f"今の位置（{w.get('asof')}）: 地合い{pos.get('regime')}"]
     wh, bs = sim.get("whole") or {}, sim.get("base") or {}
