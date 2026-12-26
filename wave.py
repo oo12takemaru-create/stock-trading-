@@ -78,6 +78,11 @@ CUT = "2026-05-24"     # 作った期間と確かめる期間の境目（温度�
 # 分岐の定義・しきい値は v2 のまま（比較対象＝条件なしの割合は統一の前後で同じ 26.2/23.0/50.8 だったので v2.1 は立てない）
 REGIME_RULE = "bt"
 BEAR = {"BEARISH", "PANIC"}
+# 連続日数の数え方（2026-12-26）。それまでは夕方の判定（radar_history）で数えていて、確定した温度計で段階が変わった日
+# （11/20 は総崩れ）を挟んでも続けて数えていた。過去の似た局面（df["streak"]）と同じ、終値の段階で数える。
+# 直した後の行には streak_rule を付ける。前の行は書き換えない。連続日数の帯がずれていた期間（全行を数え直して確かめた）は↓
+STREAK_RULE = "close"
+MISBAND = [("2026-11-24", "2026-11-30"), ("2026-12-04", "2026-12-21")]
 
 STREAK_BANDS = [("1–5日", 1, 5), ("6–20日", 6, 20), ("21日以上", 21, 10 ** 9)]
 DIST_BANDS = [("0〜−2%", -2.0), ("−2〜−5%", -5.0), ("−5〜−10%", -10.0), ("−10%超", None)]
@@ -285,6 +290,24 @@ def agg(rows):
     return out
 
 
+def count_streak(regime, pub_biz, df):
+    """いまの判定が何営業日続いているか（最新の判定日を含む）。最新の判定日より前は、終値で決まる温度計の段階で数える。
+    指数の足が欠けた営業日だけは、その日に公開した判定を使う"""
+    day = pub_biz[-1]["d"]
+    reg = {x["d"]: x.get("regime") for x in pub_biz}
+    reg.update({str(d.date()): r for d, r in df["regime"].items() if not pd.isna(r)})
+    n = 1
+    for d in sorted((d for d in reg if d < day), reverse=True):
+        if reg[d] != regime:
+            break
+        n += 1
+    return n
+
+
+def misband(d):
+    return any(a <= d <= b for a, b in MISBAND)
+
+
 # ───────────── 今日の値
 def published_items():
     """温度計の公開した判定の並び（radar_history.json ＋ 当日の radar.json）"""
@@ -402,7 +425,15 @@ def record_of(hist):
     for b in ("up", "flat", "down"):
         xs = [r for r in judged if r["sim"]["major"] == b]
         by[b] = {"n": len(xs), "hit": sum(1 for r in xs if r["hit"])}
+    off = [r for r in hist if misband(r["d"])]
+    off_j = [r for r in judged if misband(r["d"])]
+    off_h = sum(1 for r in off_j if r["hit"])
+    fixed = [r["d"] for r in hist if r.get("streak_rule") == STREAK_RULE]
     return {"version": RULE_VERSION,
+            # 連続日数の帯がずれていた期間。通算（days・judged・hits）には入れたまま、その期間の数と除いた数を並べて出す
+            "misband": {"periods": MISBAND, "days": len(off), "judged": len(off_j), "hits": off_h,
+                        "rest_judged": len(judged) - len(off_j), "rest_hits": hits - off_h,
+                        "fixed_from": min(fixed) if fixed else None},
             "v_old": {"days": len(old), "scored": sum(1 for r in old if r.get("res"))},
             "bt_dup": dup,
             "days": len(hist), "scored": len(scored), "judged": len(judged), "hits": hits,
@@ -410,7 +441,8 @@ def record_of(hist):
             "by_major": by,
             "res_count": {b: sum(1 for r in scored if r["res"] == b) for b in ("up", "flat", "down")},
             "rows": [{"d": r["d"], "major": r["sim"].get("major"), "n": r["sim"].get("n"),
-                      "res": r["res"], "res_d": r["res_d"], "hit": r["hit"]} for r in scored]}
+                      "res": r["res"], "res_d": r["res_d"], "hit": r["hit"],
+                      **({"misband": True} if misband(r["d"]) else {})} for r in scored]}
 
 
 def main():
@@ -423,17 +455,13 @@ def main():
     asof = str(df.index[-1].date())
 
     # ── 1. いまの波の位置
-    # 温度計は公開した判定（radar.html と同じ数え方）
+    # 温度計は公開した判定。連続日数の数え方は count_streak（2026-12-26 から温度計のページと同じ）
     # 連続日数は「営業日」で数える（過去の似た局面も営業日で数えているので、同じ物差しにする）。
     # radar_history には休場日にも記録が入る（例: 2026-09-23 秋分の日に NEUTRAL）。休場日の記録は数えない。
-    # 温度計ページ（radar.html）の「◯日連続」は休場日の記録も数えるので、そちらの数も残す
+    # streak_radar は休場日の記録も入れた行の数（2026-12-26 まで温度計のページが出していた数。比べるために残す）
     regime = rd["regime"]
     pub_biz = [x for x in pub if is_bizday(date.fromisoformat(x["d"]))]
-    streak = 0
-    for x in reversed(pub_biz):
-        if x.get("regime") != regime:
-            break
-        streak += 1
+    streak = count_streak(regime, pub_biz, df)
     streak_radar = 0
     for x in reversed(pub):
         if x.get("regime") != regime:
@@ -543,7 +571,7 @@ def main():
     if not any(r["d"] == asof and r.get("version") == RULE_VERSION
                and r.get("regime_rule", "scanner") == REGIME_RULE for r in hist):
         hist.append({
-            "d": asof, "version": RULE_VERSION, "regime_rule": REGIME_RULE, "regime": regime, "streak": streak, "n225": r2(close), "high": r2(high),
+            "d": asof, "version": RULE_VERSION, "regime_rule": REGIME_RULE, "regime": regime, "streak": streak, "streak_rule": STREAK_RULE, "n225": r2(close), "high": r2(high),
             "dist": r2(dist), "vix": vix, "lit": lit,
             "up_level": r2(up_lv), "down_level": r2(dn_lv), "bear_need": bear_need,
             "cond": cond,
