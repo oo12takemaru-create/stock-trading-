@@ -75,7 +75,7 @@ jobs:
           import json, sys
           # ★鮮度の基準表は data_targets.py に1本化した★
           #   トップのバッジ（make_board.py）と同じ表を使う。2か所に書くと必ずずれる。
-          from data_targets import TARGETS, ref_date, bizdays_between, world_asia_lag, WORLD_LABEL
+          from data_targets import TARGETS, UPDATE_BY, ref_date, bizdays_between, before_update, world_asia_lag, WORLD_LABEL
           from datetime import datetime, timezone, timedelta
           JST = timezone(timedelta(hours=9))
           now = datetime.now(JST)
@@ -105,6 +105,11 @@ jobs:
                   rows.append(f"| {label} | ❌ 日付不明 | {upd} |")
                   continue
               ok = age <= tol
+              # ★2026-12-25★ その日の更新時刻の前（18:00 のパイプラインの点検＝18:19 ごろ）は前営業日の分で合格。
+              #   時刻は data_targets.py の UPDATE_BY。過ぎたら（21:00 の回・23:30 の回）今までどおり当日の分が要る
+              if not ok and before_update(path, dt, now):
+                  rows.append(f"| {label} | 🕒 今日の更新前（{UPDATE_BY[path]} まで） | {upd[:16]} ({age}営業日前) |")
+                  continue
               if not ok:
                   problems.append(f"{label}: {age}営業日前が最新 (許容{tol}営業日)")
               rows.append(f"| {label} | {'✅' if ok else '⚠️ 古い'} | {upd[:16]} ({age}営業日前) |")
