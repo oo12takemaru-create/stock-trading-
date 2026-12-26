@@ -44,10 +44,11 @@ RECENT_YEARS = 3
 # ---------------------------------------------------------------- 価格
 def prices():
     import yfinance as yf
+    from jp_close import cut
     for attempt in range(3):
         try:
-            d = yf.download("^N225", start=START, progress=False,
-                            auto_adjust=False, threads=False)
+            d = cut(yf.download("^N225", start=START, progress=False,
+                            auto_adjust=False, threads=False))
             if len(d) > 1000:
                 break
         except Exception as e:

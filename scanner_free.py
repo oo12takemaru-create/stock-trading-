@@ -99,10 +99,11 @@ def fetch_from_cache(tickers: list[str], cache_dir: str) -> dict[str, pd.DataFra
 def fetch_live(tickers: list[str]) -> dict[str, pd.DataFrame]:
     """yfinanceで直近1年分を一括取得(欠損銘柄は個別リトライ)"""
     import yfinance as yf
+    from jp_close import cut
 
     data: dict[str, pd.DataFrame] = {}
-    raw = yf.download(tickers, period="1y", progress=False,
-                      auto_adjust=True, group_by="ticker", threads=True)
+    raw = cut(yf.download(tickers, period="1y", progress=False,
+                          auto_adjust=True, group_by="ticker", threads=True))
     for t in tickers:
         try:
             df = raw[t][["Open", "High", "Low", "Close", "Volume"]].dropna()
@@ -113,7 +114,7 @@ def fetch_live(tickers: list[str]) -> dict[str, pd.DataFrame]:
             pass
         # 一括取得で欠けた銘柄は個別に取り直す
         try:
-            df = yf.download(t, period="1y", progress=False, auto_adjust=True)
+            df = cut(yf.download(t, period="1y", progress=False, auto_adjust=True))
             if isinstance(df.columns, pd.MultiIndex):
                 df.columns = df.columns.get_level_values(0)
             df = df[["Open", "High", "Low", "Close", "Volume"]].dropna()
@@ -364,12 +365,12 @@ def _prev_business_day(d):
 def _prev_business_day_from_now():
     """実行時点で「終値が確定しているはずの直近営業日」。
 
-    当日の終値が固まるのは 15:00 JST 以降。それより前、または土日に走った
+    当日の終値を使うのは 15:45 JST 以降（jp_close.py と同じ境）。それより前、または土日に走った
     場合は、前営業日までしか確定していない。
     """
     now = datetime.now(JST)
     d = now.date()
-    if now.hour < 15 or d.weekday() >= 5:
+    if (now.hour, now.minute) < (15, 45) or d.weekday() >= 5:
         d = _prev_business_day(d)
     return d
 

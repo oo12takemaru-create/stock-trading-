@@ -126,6 +126,7 @@ def fill_returns(store):
     5/20営業日リターンを入れる。銘柄数が多いのでバッチで取る"""
     import pandas as pd
     import yfinance as yf
+    from jp_close import cut
 
     need = [e for e in store if "d20" not in e]
     if not need:
@@ -145,9 +146,9 @@ def fill_returns(store):
     for i in range(0, len(codes), B):
         chunk = codes[i:i + B]
         try:
-            df = yf.download(" ".join(tick(c) for c in chunk), start=start,
+            df = cut(yf.download(" ".join(tick(c) for c in chunk), start=start,
                              progress=False, auto_adjust=False, threads=False,
-                             group_by="ticker")
+                             group_by="ticker"))
         except Exception as e:
             print(f"  価格取得失敗: {e}", file=sys.stderr)
             continue

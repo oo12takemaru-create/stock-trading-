@@ -87,8 +87,9 @@ def load_sector33() -> dict:
 
 def fetch_chunk(tickers):
     import yfinance as yf
-    df = yf.download(tickers, period=PERIOD, interval="1d", progress=False, auto_adjust=True,
-                     group_by="column", threads=True)
+    from jp_close import cut
+    df = cut(yf.download(tickers, period=PERIOD, interval="1d", progress=False, auto_adjust=True,
+                     group_by="column", threads=True))
     if df is None or df.empty:
         return pd.DataFrame()
     c = df["Close"] if isinstance(df.columns, pd.MultiIndex) else df[["Close"]].rename(columns={"Close": tickers[0]})

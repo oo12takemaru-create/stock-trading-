@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pandas as pd
 import yfinance as yf
+from jp_close import cut
 
 REPO = Path(__file__).resolve().parent
 sys.path.insert(0, str(REPO))
@@ -29,7 +30,7 @@ RANK = {"BULLISH": 3, "NEUTRAL": 2, "BEARISH": 1, "PANIC": 0}
 def dl(ticker, period="8y", adjust=False):
     # 指数は分割が無いのでスキャナーと同じ auto_adjust=False。
     # 1306.T は株式分割があるので adjust=True（素の値だと分割日に-90%の偽の暴落が出る）
-    df = yf.download(ticker, period=period, progress=False, auto_adjust=adjust, threads=False)
+    df = cut(yf.download(ticker, period=period, progress=False, auto_adjust=adjust, threads=False))
     if isinstance(df.columns, pd.MultiIndex):
         df.columns = df.columns.get_level_values(0)
     return df.dropna(subset=["Close"])

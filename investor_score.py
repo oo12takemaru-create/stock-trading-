@@ -35,10 +35,11 @@ W1, W4 = 5, 20          # 営業日。およそ翌週・翌4週
 
 def prices():
     import yfinance as yf
+    from jp_close import cut
     for i in range(3):
         try:
-            d = yf.download("^N225", start="2015-06-01", progress=False,
-                            auto_adjust=False, threads=False)
+            d = cut(yf.download("^N225", start="2015-06-01", progress=False,
+                            auto_adjust=False, threads=False))
             if len(d) > 1000:
                 break
         except Exception as e:

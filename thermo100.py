@@ -313,7 +313,8 @@ def text_ok(s: str) -> list[str]:
 # ────────────────────────── データの取得 ──────────────────────────
 def dl(ticker, period=FETCH_PERIOD, adjust=False, fill=True):
     import yfinance as yf
-    df = yf.download(ticker, period=period, progress=False, auto_adjust=adjust, threads=False)
+    from jp_close import cut
+    df = cut(yf.download(ticker, period=period, progress=False, auto_adjust=adjust, threads=False))
     if df is None or not len(df):
         raise RuntimeError(f"{ticker}: 取得できず")
     if isinstance(df.columns, pd.MultiIndex):

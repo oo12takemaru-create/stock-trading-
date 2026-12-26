@@ -83,12 +83,13 @@ def n225_prices():
     （11/16 19:01 の版にあった 11/16 の行が、11/17 03:57 の版で消え、11/17 の朝刊のスコアボードが
     「前日=11/13・4連敗」になった）。始値が空欄の日は終値だけ持つ（資産曲線ではその日を飛ばす）"""
     import yfinance as yf
+    from jp_close import cut
     import pandas as pd
     from yf_latest import fill_latest
     # ★2026-12-07★ 期間は「公開を始めた日の前」から。以前は period="6mo" で、2027年2月ごろから
     # 古い日の騰落が取れなくなり、採点の日数が減る（shrink_reason で書き込みが止まる）ところだった
-    df = yf.download("^N225", start=PRICE_FROM, progress=False,
-                     auto_adjust=False, threads=False)
+    df = cut(yf.download("^N225", start=PRICE_FROM, progress=False,
+                     auto_adjust=False, threads=False))
     out = {}
     for i, v in fill_latest("^N225", df["Close"]).items():
         out[i.strftime("%Y-%m-%d")] = {"Close": float(v)}

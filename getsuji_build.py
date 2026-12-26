@@ -34,8 +34,9 @@ def prices(codes):
     """銘柄と 1306 の終値（半年）。値の飛び（前後の中央値の半分未満・2倍超）は外す"""
     try:
         import yfinance as yf
+        from jp_close import cut
         tick = [f"{c}.T" for c in codes] + [ETF]
-        df = yf.download(tick, period="9mo", interval="1d", auto_adjust=False, progress=False, group_by="ticker", threads=True)
+        df = cut(yf.download(tick, period="9mo", interval="1d", auto_adjust=False, progress=False, group_by="ticker", threads=True))
     except Exception as e:
         print(f"株価が取れない: {e}")
         return {}
