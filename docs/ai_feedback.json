@@ -1,6 +1,26 @@
 {
  "issues": [
   {
+   "kind": "morning",
+   "date": "2026-12-28",
+   "issue": 56,
+   "title": "権利付き最終日、60,245円より上で引ける予想",
+   "stance": "lean_attack",
+   "machine": "lean_attack",
+   "first": "今日はやや強気の構え。",
+   "watch": "9:00の寄りで前日終値の60,245円を保てるかがまず一点で、保てば米国株の+0.7%が届いた、割れば先週末の下げが尾を引いたと読みます。",
+   "chars": 1500,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "sun",
    "date": "2026-12-27",
    "issue": 12,
@@ -1302,5 +1322,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-27T07:02:18+09:00"
+ "updated": "2026-12-28T06:18:58+09:00"
 }
