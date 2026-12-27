@@ -266,11 +266,13 @@ MARKET_TICKERS = [
 ]
 
 
-def market_lines():
-    """今週の世界の値動き（金曜終値と週間騰落）。prep（Actions）でだけ取る。
+def market_lines(mon, fri):
+    """今週の世界の値動き（週の最後の終値と週間騰落）。週間＝前の週の最後の取引日の終値との比（2026-12-27〜。
+    それまでは「6本前の終値」で、休場や足の欠けがある週に起点が前の週の途中へずれていた）。prep（Actions）でだけ取る。
     routine の環境は外に出られないので、--answer のときは呼ばない（プロンプトにしか使わない）"""
     if LOCAL_FIRST:
         return []
+    from world_fetch import week_ends
     try:
         import yfinance as yf  # noqa: F401
     except Exception:
@@ -279,33 +281,37 @@ def market_lines():
     for t, label, fmt in MARKET_TICKERS:
         try:
             from yf_latest import history_closes
-            c = history_closes(t, period="1mo")
-            if len(c) < 6:
+            c = history_closes(t, start=(mon - timedelta(days=14)).isoformat(), end=(fri + timedelta(days=1)).isoformat())
+            b, e = week_ends(c, mon, fri)
+            if b is None:
                 continue
-            last, prev = float(c.iloc[-1]), float(c.iloc[-6])
+            last, prev = float(c.loc[e]), float(c.loc[b])
             chg = (last / prev - 1) * 100
-            out.append(f"  {label}: {fmt.format(last)}（{c.index[-1]:%m/%d}・週間{chg:+.2f}%）")
+            out.append(f"  {label}: {fmt.format(last)}（{e:%m/%d}・週間{chg:+.2f}%＝{b:%m/%d}の終値から）")
         except Exception as e:
             print(f"  {t}: 取得失敗 {e}", file=sys.stderr)
     return out
 
 
-def world5():
-    """世界の値動きの地図（world.json）の5日の騰落。土曜の材料。(まとめ1行, 明細の行) を返す"""
+def world5(mon, fri):
+    """世界の値動きの地図（world.json）の週間の騰落（前の週の最後の終値から）。土曜の材料。(まとめ1行, 明細の行) を返す。
+    週間（wk）は土日の回にだけ付く。その週の分が無ければ、今までの5日（5本前）を「5日」と書いて使う"""
     w = site_json("world.json") or {}
     if not w.get("items"):
         return "", []
-    s = (w.get("summary") or {}).get("d5") or ""
+    key = "wk" if w.get("week") == {"from": mon.isoformat(), "to": fri.isoformat()} else "d5"
+    ja = "週間" if key == "wk" else "5日"
+    s = (w.get("summary") or {}).get(key) or ""
     lines = [f"（world.json {str(w.get('updated', ''))[:16]} の回・{w.get('edition_label', '')}）", f"  まとめ: {s}"]
     gname = {g["k"]: g["n"] for g in w.get("groups") or []}
     for i in w["items"]:
         if not i.get("ok"):
             continue
-        v = (i.get("r") or {}).get("d5")
+        v = (i.get("r") or {}).get(key)
         if not isinstance(v, (int, float)):
             continue
         unit = "%pt" if i.get("k") == "rate" else "%"
-        lines.append(f"  [{gname.get(i.get('g'), i.get('g'))}] {i.get('n')}: 5日 {v:+.2f}{unit}")
+        lines.append(f"  [{gname.get(i.get('g'), i.get('g'))}] {i.get('n')}: {ja} {v:+.2f}{unit}")
     return s, lines
 
 
@@ -389,22 +395,23 @@ def score_lines(s3, fri):
 
 
 def next_week_days(today):
-    """来週の営業日と休場日（jpholiday があれば祝日を除く）"""
+    """来週の東証の営業日と休場日（jp_bizday＝祝日・振替休日・年末年始 12/31〜1/3 を除く。2026-12-27〜）"""
+    import jp_bizday
     mon = today + timedelta(days=(7 - today.weekday()) % 7 or 7)
     try:
         import jpholiday
-        is_hol = jpholiday.is_holiday
         hol_name = jpholiday.is_holiday_name
     except Exception:
-        is_hol, hol_name = (lambda d: False), (lambda d: None)
+        hol_name = lambda d: None  # noqa: E731
     days, closed = [], []
     for i in range(5):
         d = mon + timedelta(days=i)
         lab = f"{d:%m/%d}（{'月火水木金'[i]}）"
-        if is_hol(d):
-            closed.append(f"{lab} {hol_name(d)}で休場")
-        else:
+        if jp_bizday.is_bizday(d):
             days.append(lab)
+        else:
+            nm = hol_name(d) or ("年末年始" if (d.month, d.day) in ((12, 31), (1, 1), (1, 2), (1, 3)) else "祝日")
+            closed.append(f"{lab} {nm}で休場")
     return days, closed
 
 
@@ -518,7 +525,7 @@ PROMPT_SAT = """あなたは日本株市場を専門とするマクロアナリ�
 # 今週の業種（日ごとの業種平均を5日分つないだ週間の騰落）
 {week_sectors}
 
-# 今週の世界の値動き（世界の値動きの地図・5日の騰落）
+# 今週の世界の値動き（世界の値動きの地図・週間＝前の週の最後の終値から）
 {world5}
 
 # 今週の世界の値動き（金曜終値・週間騰落）
@@ -584,7 +591,7 @@ PROMPT_SUN = """あなたは日本株市場を専門とするマクロアナリ�
 {flow}
 
 # 来週の日程
-営業日: {days}
+東証の営業日（{ndays}日）: {days}
 {closed}
 {events}
 決算発表（決算カレンダー。社数だけ）:
@@ -736,7 +743,7 @@ def build_prompt(today):
             tbl.append(f"  {r['d']}（{r['w']}） スタンス={r['stance_jp']} / "
                        f"日経{rv} → {mark} / 見出し「{r['headline']}」")
         days, secw = week_days(rows, mon, fri)
-        w5s, w5 = world5()
+        w5s, w5 = world5(mon, fri)
         ctx.update({"week_days": days, "sector_week": secw, "world_d5": w5s})
         secl = []
         if secw:
@@ -749,7 +756,7 @@ def build_prompt(today):
             week_days="\n".join(week_day_lines(days)) or "(取得できず)",
             week_sectors="\n".join(secl) or "(取得できず)",
             world5="\n".join(w5) or "(取得できず)",
-            market="\n".join(market_lines()) or "(取得できず)",
+            market="\n".join(market_lines(mon, fri)) or "(取得できず)",
             table="\n".join(tbl),
             morning="\n".join(morning_lines(ana)) or "(取得できず)",
             flow="\n".join(flow) or "(取得できず)")
@@ -767,10 +774,10 @@ def build_prompt(today):
             style=STYLE_MARK,
             word_rule=WORD_RULE, sat=satt,
             prev_view=prev_view_text(pv, None),
-            market="\n".join(market_lines()) or "(取得できず)",
+            market="\n".join(market_lines(mon, fri)) or "(取得できず)",
             morning="\n".join(morning_lines(ana)) or "(取得できず)",
             score=score_lines(s3, fri), flow="\n".join(flow) or "(取得できず)",
-            days=" / ".join(days) or "(なし)", closed="\n".join(closed),
+            ndays=len(days), days=" / ".join(days) or "(なし)", closed="\n".join(closed),
             events="大型イベント: " + (" / ".join(ev) if ev else "なし"),
             kessan="\n".join(kessan_lines(nm, nf)) or "  (予定の取得なし)",
             event_stats="\n".join(event_stat_lines(ev)) or "(該当なし)",
@@ -806,7 +813,7 @@ def qa_section(today, mon, fri, ctx):
     try:
         import deep_material
         import qa_material
-        wl = deep_material.world_flow_lines(("d1", "d5", "d20", "ytd"), QA_TICKERS)
+        wl = deep_material.world_flow_lines(("d1", "wk", "d20", "ytd"), QA_TICKERS)
         text, qctx = qa_material.build(today, mon, fri, world_lines=wl)
     except Exception as e:
         print(f"  質問箱の材料を作れず（質問箱は出さない）: {e}", file=sys.stderr)

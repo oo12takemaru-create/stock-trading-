@@ -35,6 +35,54 @@ ok(w.weekend_sat(SUN) == date(2026, 11, 21), "weekend_sat(日曜) は前日の�
 ok(w.next_week_days(SUN) == w.next_week_days(date(2026, 11, 21)), "next_week_days は土日で同じ月曜から")
 ok(w.issue_of([{"date": "2026-11-15"}, {"date": "2026-11-22"}], "2026-11-22") == 2, "issue_of は日付で数える")
 
+# ---- 年末年始・祝日の営業日（2026-12-27。12/31 を営業日と書いた）
+D, X = w.next_week_days(date(2026, 12, 27))
+ok(D == ["12/28（月）", "12/29（火）", "12/30（水）"] and [x[:5] for x in X] == ["12/31", "01/01"], "年末の週は3営業日・12/31 と 1/1 は休場")
+ok(w.next_week_days(date(2027, 1, 3))[0][0] == "01/04（月）" and len(w.next_week_days(date(2027, 1, 3))[0]) == 5, "1/4 は大発会で営業日")
+ok(len(w.next_week_days(date(2026, 11, 22))[0]) == 4, "11/23 の週は4営業日")
+
+# ---- 週間の騰落の起点＝前の週の最後の取引日（休場や足の欠けがあっても前の週の途中へずれない）
+import pandas as pd  # noqa: E402
+import world_fetch as wf  # noqa: E402
+
+
+def ser(d):
+    return pd.Series([float(x) for x in d.values()], index=pd.to_datetime(list(d)))
+
+
+MON, FRI = date(2026, 12, 21), date(2026, 12, 25)
+us = ser({"2026-12-16": 6974, "2026-12-17": 7196.6, "2026-12-18": 7301.33, "2026-12-21": 7349, "2026-12-22": 7318,
+          "2026-12-23": 7378, "2026-12-24": 7430.93})     # 金曜が休場
+b, e = wf.week_ends(us, MON, FRI)
+ok((f"{b:%m-%d}", f"{e:%m-%d}") == ("12-18", "12-24") and round((us[e] / us[b] - 1) * 100, 2) == 1.78, "金曜休場でも起点は 12/18")
+tp = ser({"2026-12-17": 400.7, "2026-12-18": 404.3, "2026-12-22": 412.3, "2026-12-23": 409.5, "2026-12-24": 412.9,
+          "2026-12-25": 411.2, "2026-12-28": 420})       # 月曜の足が欠けている・翌週の足がある
+b, e = wf.week_ends(tp, MON, FRI)
+ok((f"{b:%m-%d}", f"{e:%m-%d}") == ("12-18", "12-25") and round((tp[e] / tp[b] - 1) * 100, 2) == 1.71, "足が欠けても起点は 12/18")
+ok(wf.week_ends(us[us.index < "2026-12-21"], MON, FRI) == (None, None), "その週の足が無ければ出さない")
+ok(wf.week_of(date(2026, 12, 25)) is None and wf.week_of(date(2026, 12, 26)) == (MON, FRI) == wf.week_of(date(2026, 12, 27)),
+   "週間は土日の回だけ")
+
+# ---- 質問箱の答え合わせ: 年末の週（12/31・1/1 休場）は 12/30 の終値で判定できる
+import qa_material as qm  # noqa: E402
+_c = qm.closes
+qm.closes = lambda t, s: ser({"2026-12-25": 100, "2026-12-28": 101, "2026-12-29": 102, "2026-12-30": 103})
+q = qm.judge_prev({"next_week": {"from": "2026-12-28", "to": "2027-01-01"},
+                   "qa": {"items": [{"id": "x", "q": "x", "paths": [{"name": "上", "t": "N225", "op": ">=", "v": 2, "cond_jp": "x"},
+                                                                     {"name": "下", "t": "SOX", "op": "<=", "v": -2, "cond_jp": "x"}]}]}},
+                  date(2027, 1, 1))
+qm.closes = _c
+ok([p["val"] for p in q["items"][0]["paths"]] == [3.0, None], "日経は 12/30 で判定・米国は 12/30 止まりなら判定しない")
+
+# ---- 傾斜計: 割合と「全部の日」は同じ期間どうしを隣に置く
+import deep_material as dm  # noqa: E402
+_l = dm._load
+dm._load = lambda n: {"trade_date": "x", "score": 1, "flag_total": 7, "stage": "平常圏", "flags": [], "horizon": 20, "prob": 7.4, "prob_recent": 5.4,
+                      "period": {"all": "2000年〜", "recent": "2016年〜"}, "stats": {"all": {"_base": 8.5}, "recent": {"_base": 6.3}}}
+t = dm.crash_lines()[1]
+dm._load = _l
+ok("7.4%（同じ期間の全部の日 8.5%）" in t and "5.4%（同じ期間の全部の日 6.3%）" in t, "傾斜計の比べ方")
+
 # ---- edition_date: --date があればそれ・無ければ今日
 w.TODAY = None
 ok(w.edition_date(at("2026-11-21T07:40")) == date(2026, 11, 21), "--date 無しは今日")

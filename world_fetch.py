@@ -100,7 +100,8 @@ GROUPS = [("am", "米州"), ("eu", "欧州"), ("as", "日本とアジア"), ("cm
 FX_JPY = {"USD": "JPY=X", "EUR": "EURJPY=X", "GBP": "GBPJPY=X", "HKD": "HKDJPY=X", "CNY": "CNYJPY=X",
           "KRW": "KRWJPY=X", "TWD": "TWDJPY=X", "INR": "INRJPY=X", "AUD": "AUDJPY=X", "BRL": "BRLJPY=X"}
 PERIODS = [("d1", 1), ("d5", 5), ("d20", 20), ("ytd", None)]
-PERIOD_JA = {"d1": "1日", "d5": "5日", "d20": "20日", "ytd": "年初来"}
+PERIOD_JA = {"d1": "1日", "d5": "5日", "d20": "20日", "ytd": "年初来", "wk": "週間"}
+# wk（週間）は土日の回だけ付ける（週末版の材料）。5日（5本前）とは別物: 休場や足の欠けがあると5本前は前の週の途中になる
 STALE_DAYS = 10      # 最終の取引日がこれより古ければ「取得できず」
 FLOOR = 25           # これ未満しか取れなければ書かない（全体の約7割）
 BANNED = ["リアルタイム", "リスクオン", "リスクオフ", "お金が流れ", "資金が流れ", "買い", "売り", "推奨", "おすすめ",
@@ -222,6 +223,22 @@ def base_index(s, n):
     return s.index[-1 - n] if len(s) > n else None
 
 
+def week_of(today):
+    """土日の回だけ: 終わった週の (月曜, 金曜)。平日は None（週の途中なので週間は出さない）"""
+    if today.weekday() < 5:
+        return None
+    fri = today - timedelta(days=today.weekday() - 4)
+    return fri - timedelta(days=4), fri
+
+
+def week_ends(s, mon, fri):
+    """週間の騰落の (起点の日, 終点の日)。起点＝月曜より前で最後の終値（前の週の最後の取引日）、
+    終点＝金曜までで最後の終値。その週の足が1本も無い・起点が無いときは (None, None)（2026-12-27）"""
+    lo, hi = mon.isoformat(), (fri + timedelta(days=1)).isoformat()
+    before, inside = s[s.index < lo], s[(s.index >= lo) & (s.index < hi)]
+    return (before.index[-1], inside.index[-1]) if len(before) and len(inside) else (None, None)
+
+
 def asof(fx, ts):
     """ts 以前で最後の為替（同じ日が無ければ直前の日）"""
     sub = fx[fx.index <= ts]
@@ -278,6 +295,14 @@ def one(df, t, name, g, k, cur, extra, today):
                 y[key] = None
         else:
             y[key] = None
+    if week_of(today):
+        b, e = week_ends(s, *week_of(today))
+        if b is None:
+            r["wk"] = None
+        else:
+            p1, p0 = float(s.loc[e]), float(s.loc[b])
+            r["wk"] = rnd(p1 - p0, 3) if k == "rate" else rnd((p1 / p0 - 1) * 100)
+            row["wk_from"], row["wk_to"] = b.strftime("%Y-%m-%d"), e.strftime("%Y-%m-%d")
     row["r"] = r
     row["y"] = y if any(v is not None for v in y.values()) else None
     row["ok"] = 1
@@ -386,10 +411,14 @@ def main():
     summ, counts = {}, {}
     for key, _ in PERIODS:
         summ[key], counts[key] = summary_line(items, key)
+    wk = week_of(now.date())
+    if wk:
+        summ["wk"], counts["wk"] = summary_line(items, "wk")
     out = {"updated": now.isoformat(timespec="seconds"), "edition": ed, "edition_label": ed_label,
            "final": ed == "morning", "groups": [{"k": k, "n": n} for k, n in GROUPS],
            "periods": [{"k": k, "n": PERIOD_JA[k]} for k, _ in PERIODS],
-           "summary": summ, "counts": counts, "count": len(items), "ok": ok, "stale": stale,
+           "summary": summ, "counts": counts,
+           **({"week": {"from": wk[0].isoformat(), "to": wk[1].isoformat()}} if wk else {}), "count": len(items), "ok": ok, "stale": stale,
            "source": "Yahoo!ファイナンスの配信値（日足）", "items": items}
     DOCS.mkdir(exist_ok=True)
     if rebuild:

@@ -70,7 +70,9 @@ def world_flow_lines(periods=("d5", "d20", "ytd"), tickers=None):
     if not w:
         return []
     items = {i["t"]: i for i in w.get("items", []) if i.get("ok")}
-    pn = {"d1": "1日", "d5": "5日", "d20": "20日", "ytd": "年初来"}
+    pn = {"d1": "1日", "d5": "5日", "d20": "20日", "ytd": "年初来", "wk": "週間"}
+    if "wk" in periods and not w.get("week"):
+        periods = tuple("d5" if p == "wk" else p for p in periods)   # 週間の無い回（平日・古い形）は5日と書いて出す
     out = [f"世界の値動きの地図（{(w.get('updated') or '')[:16].replace('T', ' ')}の回）"
            f" {'/'.join(pn[p] for p in periods)}の騰落%（米金利は%pt）。[円]=円で持っていたら"]
     for t in tickers or FLOW_TICKERS:
@@ -179,13 +181,15 @@ def crash_lines():
     if not c:
         return []
     on = [f["label"] for f in c.get("flags") or [] if f.get("on")]
-    st = (c.get("stats") or {}).get("all") or {}
+    sts = c.get("stats") or {}
+    # 比べる相手（全部の日）は同じ期間の値を隣に置く。違う期間の値を並べない（2026-12-27）
+    ba, br = ((sts.get(k) or {}).get("_base") for k in ("all", "recent"))
     per = c.get("period") or {}
     return [f"暴落の傾斜計（{c.get('trade_date')}）: {c.get('score')}/{c.get('flag_total')}点灯・{c.get('stage')}"
             + (f"（点灯: {'、'.join(on)}）" if on else ""),
             f"  この段階から{c.get('horizon')}営業日以内に日経が−10%以上下げた割合: "
-            f"{per.get('all', '')} {c.get('prob')}%・{per.get('recent', '')} {c.get('prob_recent')}%"
-            f"（全部の日 {st.get('_base')}%）"]
+            f"{per.get('all', '')} {c.get('prob')}%（同じ期間の全部の日 {ba}%）・"
+            f"{per.get('recent', '')} {c.get('prob_recent')}%（同じ期間の全部の日 {br}%）。比べるのは同じ期間どうしだけ"]
 
 
 def gauge_lines():
@@ -271,7 +275,7 @@ def morning_material():
 
 def sunday_material():
     """日曜の「長い目で見る」に足す材料（型1〜4）。1,500字以内"""
-    flow = world_flow_lines(("d5", "d20", "ytd"), FLOW_TICKERS_SUN)
+    flow = world_flow_lines(("wk", "d20", "ytd"), FLOW_TICKERS_SUN)
     hist = world_stats_lines() + wave_lines() + crash_lines()
     dec = decade_lines()
     # 10年の視点を必ず残すため、先に置いてから歴史・世界の順で削る
@@ -617,7 +621,7 @@ body: 今朝は半導体指数（SOX）が3%以上下げた翌日に当たり、
 LONG_GUIDE = """# 長い目で見る（long_view）の書き方
 来週の地図とは別に、日々の値動きから一歩引いた節を書きます。採点はしません。次の4つの型を、この順で（合計400〜600字）。
 - history（歴史の物差し）: 今に似た過去の局面と、その後どうなったか
-- world（世界のお金の流れ）: 金・原油・ドル・米金利・各国株の並び（5日・20日・年初来・円建て）から、日本株への伝わり方
+- world（世界のお金の流れ）: 金・原油・ドル・米金利・各国株の並び（週間・20日・年初来・円建て）から、日本株への伝わり方
 - why（「なぜ」を3段）: 事実 → その理由として入力から言えること → その次に起きやすいこと
 - decade（10年の視点）: 日本株の構造の変化を、入力にある長期の数字（投資部門別の累計・10年の位置など）だけで
 
