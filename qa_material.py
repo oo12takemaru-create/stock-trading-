@@ -689,7 +689,15 @@ def judge_prev(weekend, fri):
                 b = _pos_le(c, start - timedelta(days=1))
                 e = _pos_le(c, _ts(nw["to"]))
                 # 2026-11-10 終わりの値は週の最後の2日以内に限る（金曜が休場なら木曜）（金曜の終値が取れていないのに、週の途中の値で判定しない）
-                if b >= 0 and e > b and c.index[e] >= max(start, _ts(nw["to"]) - timedelta(days=1)):
+                # 2026-12-27 東京の指数は、その週の最後の営業日（年末は 12/30）の終値があればよい
+                last = _ts(nw["to"]) - timedelta(days=1)
+                if t[0] in ("^N225", "1306.T"):
+                    import jp_bizday
+                    d = _ts(nw["to"]).date()
+                    while not jp_bizday.is_bizday(d):
+                        d -= timedelta(days=1)
+                    last = min(last, _ts(d.isoformat()))
+                if b >= 0 and e > b and c.index[e] >= max(start, last):
                     a0, a1 = float(c.iloc[b]), float(c.iloc[e])
                     val = round(a1 - a0, 3) if t[2] == "%pt" else round((a1 / a0 - 1) * 100, 2)
             except Exception as ex:
