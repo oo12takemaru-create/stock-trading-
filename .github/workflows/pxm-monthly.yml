@@ -1,0 +1,61 @@
+name: PXM Monthly (月末の終値・約10年)
+
+# 銘柄ごとの月末の終値（2016-01〜先月・分割調整済み）を docs/pxm/{コード}.json に書く（pxm_hist.py・2026-12-12）。
+# 株レーダーの銘柄ページが読む: PER と配当利回りの過去10年の推移の線／出来事つきチャートの 3年・5年・10年。
+# yfinance の月足を40銘柄ずつ（数分）。月が変わった直後の3日と、分割の調整を拾うため毎週日曜に1回。中身が同じなら書かない。
+on:
+  schedule:
+    - cron: '17 1 1-3 * *'   # 毎月1〜3日 10:17 JST（先月の終値を足す）
+    - cron: '47 1 * * 0'     # 日 10:47 JST（分割の調整が入った銘柄を書き直す）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pxm-monthly
+  cancel-in-progress: false
+
+jobs:
+  pxm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する（heatmap.yml の注記参照）★
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: pip install -q yfinance pandas
+
+      - name: Test
+        run: python -X utf8 tests/test_pxm_hist.py
+
+      - name: Build docs/pxm
+        run: python -X utf8 pxm_hist.py
+
+      - name: Commit docs/pxm
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f -A docs/pxm   # docs/*.json は .gitignore 対象なので -f。書かなくなった銘柄のファイルも -A で消す
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "📈 月末の終値（約10年）を更新"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && { echo "✓ push 成功（試行${i}回目）"; exit 0; }
+            echo "push 失敗。${i}回目のリトライ待ち"
+            sleep $((i * 10))
+          done
+          echo "::error::push に5回失敗しました"
+          exit 1

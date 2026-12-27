@@ -1,0 +1,129 @@
+name: AI Market Analysis (kaburadar.jp)
+
+# ★2026-10-05 本番の朝刊は routine（Claude Code 定期実行）＋ ai-morning-ingest.yml。これは手動予備★
+#   API課金をやめたため schedule を外した（routine と二重生成しないため）。
+#   API（Anthropic / Gemini）で生成したいときだけ Actions 画面から手動実行する。
+#   3軸スコアの日次更新は score3-daily.yml が担う。
+#
+# AI朝刊の本番生成。平日6:25 JSTに自動実行する(PCの電源状態に依存しない)。
+# 以前はPCのClaude Code定期タスクで生成していたが、朝アプリが起動していないと
+# 発火しない(2026-08-06に実際に取りこぼした)ため、クラウド実行を正とした。
+#
+# 必須: Secrets に ANTHROPIC_API_KEY(または GEMINI_API_KEY)を登録すること。
+# 未登録だと毎朝この job が失敗する(サイトには前日分が残るだけで実害はない)。
+# 任意: リポジトリ変数 ANTHROPIC_MODEL でモデル差し替え、Secret NTFY_TOPIC でスマホ通知。
+on:
+  # schedule は 2026-10-05 に撤去（旧: cron '25 21 * * 0-4' = 平日6:25 JST）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-analysis
+  cancel-in-progress: false
+
+jobs:
+  analyze:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する★
+          #   bypass に入れられるのは Deploy key だけなので、GITHUB_TOKEN の
+          #   push（github-actions[bot]）は「PR 必須」に弾かれる。
+          #   ★DEPLOY_KEY が未設定なら空文字＝無視され、今までどおり token で動く。★
+          #   （actions/checkout は ssh-key が空なら token 経路に落ちる）
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas pillow
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+
+      # スタンスの骨格は機械が決める。AIより先に必ず作る
+      - name: Build 3-axis score
+        run: python -X utf8 score3.py docs/score3.json
+
+      # ★AIが失敗しても3軸スコア（機械判定）は公開する★
+      #   2026-10-02〜05 に API のクレジット切れで AI が止まったとき、同じジョブにいた
+      #   score3.json まで道連れで4日間止まった（トップの「3軸スコア」も古いまま）。
+      #   AIの段は失敗しても先へ進め、コミットのあとで改めてジョブを失敗にする
+      #   （失敗の通知とトップの停止バーはこれまでどおり働く）。
+      - name: Generate AI analysis
+        id: ai
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # 任意: リポジトリ変数 ANTHROPIC_MODEL でモデルを差し替え
+          # (未設定なら claude-fable-5-2。安くしたい場合は claude-sonnet-5 など)
+          ANTHROPIC_MODEL: ${{ vars.ANTHROPIC_MODEL }}
+        run: |
+          python ai_analysis.py docs/ai_analysis.json
+
+      - name: Build X post text and image
+        if: steps.ai.outcome == 'success'   # 古い朝刊で投稿素材を作らない
+        continue-on-error: true    # 投稿素材の失敗で朝刊の公開を止めない
+        run: |
+          python -X utf8 make_x_post.py docs/ai_analysis.json inputs.txt docs/x
+          echo "----- 本文 -----"
+          cat docs/x/x_post.txt
+
+      - name: Commit ai_analysis.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/ai_analysis.json docs/score3.json docs/score3_hist.json docs/x/x_card.png docs/x/x_post.txt
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          if [ "${{ steps.ai.outcome }}" = "success" ]; then
+            git commit -m "🤖 AI相場分析を更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          else
+            git commit -m "🧮 3軸スコアだけ更新（AI朝刊は生成失敗） ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          fi
+          git pull --rebase origin main
+          git push
+
+      - name: Notify (ntfy)
+        if: steps.ai.outcome == 'success'   # 朝刊が出なかった日に古い朝刊を通知しない
+        continue-on-error: true
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then echo "NTFY_TOPIC未設定のためスキップ"; exit 0; fi
+          python - <<'PY'
+          import json, os, urllib.request
+          d = json.load(open("docs/ai_analysis.json", encoding="utf-8"))["latest"]
+          body = open("docs/x/x_post.txt", encoding="utf-8").read() if os.path.exists("docs/x/x_post.txt") else d["headline"]
+          urllib.request.urlopen(urllib.request.Request(
+              "https://ntfy.sh",
+              data=json.dumps({
+                  "topic": os.environ["NTFY_TOPIC"],
+                  "title": f"AI朝刊 {d['date']}",
+                  "message": body[:1200],
+                  "click": "https://oo12takemaru-create.github.io/stock-trading-/x/x_card.png",
+              }).encode("utf-8"),
+              headers={"Content-Type": "application/json"}), timeout=30)
+          print("ntfy送信OK")
+          PY
+
+      # AIが失敗した日は、3軸スコアを公開したうえでジョブを失敗として記録する
+      - name: Fail if AI analysis failed
+        if: steps.ai.outcome == 'failure'
+        run: |
+          echo "::error::AI朝刊の生成に失敗しました（3軸スコアは公開済み）。上の Generate AI analysis のログに理由があります"
+          exit 1
