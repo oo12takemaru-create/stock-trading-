@@ -2,7 +2,7 @@
  "date": "2026-12-28",
  "made_at": "2026-12-28 06:06",
  "sample": false,
- "kind": "machine",
+ "kind": "routine+machine",
  "live": true,
  "prev_date": "2026-12-25",
  "missing": [
@@ -18,29 +18,38 @@
      "name": "上海総合(前日)",
      "move": "上海総合（前日） −0.7%",
      "ratio": "ふだんの1.1倍",
-     "what": null,
-     "url": null,
-     "urls": [],
+     "what": "米国の半導体輸出規制の強化への警戒でハイテク株が売られたと報じられている",
+     "url": "https://www.zaikei.co.jp/article/20261225/884493.html",
+     "urls": [
+      "https://www.zaikei.co.jp/article/20261225/884493.html"
+     ],
      "related": [
       "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     ],
+     "kind": "night",
+     "kind_label": "夜の値動き",
+     "ref": 1
     },
     {
-     "name": "香港ハンセン(前日)",
-     "move": "香港ハンセン（前日） +0.5%",
-     "ratio": "ふだんの0.5倍",
-     "what": null,
-     "url": null,
-     "urls": [],
-     "related": [
-      "ふだんの2倍に届かない動きなので、業種の記録は出しません"
-     ]
+     "name": null,
+     "move": null,
+     "ratio": null,
+     "related": [],
+     "trace": "値段の跡は小さい（夜の動きの一覧に、はっきり結び付く大きな動きはありません）",
+     "what": "米大統領が半導体の輸出規制を強化する法案に署名すると報じられ、半導体株が売られたと伝えられている",
+     "urls": [
+      "https://www.zaikei.co.jp/article/20261225/884472.html"
+     ],
+     "url": "https://www.zaikei.co.jp/article/20261225/884472.html",
+     "kind": "us",
+     "kind_label": "米国の出来事",
+     "ref": null
     }
    ],
-   "mode": "machine",
-   "few": "米国の市場が休みだったので、夜の動きは香港・上海などだけです。",
+   "mode": "news",
    "night_top": "夜の動きの大きい順: 上海総合（前日） −0.7%（1.1倍）・香港ハンセン（前日） +0.5%（0.5倍）",
-   "note": "「何があったか」は、出どころのリンクを付けられる文だけを書きます。ニュースが入るまでは、夜に大きく動いたものを、ふだんとの比の大きい順に出しています。"
+   "note": "今朝の3つは、夜の値動き・米国の出来事・今日の予定から、値段を大きく動かした順に、出どころのリンクを付けられたものだけを選んでいます。原因の言い切りではなく、時刻が重なった出来事です。",
+   "few": "出どころのリンクを付けられたものは2つでした（水増ししません）。"
   },
   {
    "key": "open",
@@ -107,12 +116,17 @@
  "checks": {
   "dropped_answer": [],
   "dropped_lines": [],
-  "warn": []
+  "warn": [
+   "出どころが同じドメインばかり（www.zaikei.co.jp・2つ）"
+  ]
  },
  "news_hints": {
   "tried": false,
   "items": [],
   "note": "大きく動いたものが無いので取らない"
  },
- "tables_made": "2026-11-30"
+ "tables_made": "2026-11-30",
+ "answer_at": "2026-12-28 06:27",
+ "answer_searched": 3,
+ "answer_sha": "4ff9f72a89c3c4b9"
 }
