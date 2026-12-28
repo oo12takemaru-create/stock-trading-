@@ -1,13 +1,13 @@
 {
- "updated": "2026-12-26T02:02:23+09:00",
+ "updated": "2026-12-28T19:39:07+09:00",
  "note": "内部確認用。サイトには出さない。r20＝判定日の翌営業日始値→20営業日後終値（%）",
- "total": 26832,
+ "total": 26068,
  "sources": {
   "ai": {
-   "count": 64,
-   "scored_r20": 43,
-   "r20_mean": -4.63,
-   "r20_up_rate": 20.9
+   "count": 65,
+   "scored_r20": 44,
+   "r20_mean": -4.51,
+   "r20_up_rate": 22.7
   },
   "crash": {
    "count": 4,
@@ -16,16 +16,16 @@
    "r20_up_rate": 100.0
   },
   "karauri_new": {
-   "count": 1225,
-   "scored_r20": 1047,
-   "r20_mean": -3.71,
-   "r20_up_rate": 39.1
+   "count": 1229,
+   "scored_r20": 1055,
+   "r20_mean": -3.67,
+   "r20_up_rate": 39.0
   },
   "movers": {
-   "count": 9291,
-   "scored_r20": 7023,
-   "r20_mean": -3.21,
-   "r20_up_rate": 41.2
+   "count": 9338,
+   "scored_r20": 7284,
+   "r20_mean": -2.86,
+   "r20_up_rate": 42.3
   },
   "regime": {
    "count": 11,
@@ -34,37 +34,38 @@
    "r20_up_rate": 36.4
   },
   "score3": {
-   "count": 57,
-   "scored_r20": 36,
-   "r20_mean": -4.39,
-   "r20_up_rate": 22.2
+   "count": 58,
+   "scored_r20": 37,
+   "r20_mean": -4.26,
+   "r20_up_rate": 24.3
   },
   "tenbagger": {
-   "count": 293,
-   "scored_r20": 248,
-   "r20_mean": -4.45,
-   "r20_up_rate": 34.3
+   "count": 305,
+   "scored_r20": 259,
+   "r20_mean": -4.14,
+   "r20_up_rate": 35.9
   },
   "treasure_card": {
-   "count": 54,
-   "scored_r20": 33,
-   "r20_mean": -2.7,
-   "r20_up_rate": 30.3
+   "count": 53,
+   "scored_r20": 34,
+   "r20_mean": -2.12,
+   "r20_up_rate": 32.4
   },
   "treasure_contra": {
-   "count": 5545,
-   "scored_r20": 3325,
-   "r20_mean": -6.53,
-   "r20_up_rate": 27.3
+   "count": 5621,
+   "scored_r20": 3427,
+   "r20_mean": -6.21,
+   "r20_up_rate": 28.3
   },
   "treasure_quiet": {
-   "count": 10288,
-   "scored_r20": 5796,
-   "r20_mean": -2.27,
-   "r20_up_rate": 34.4
+   "count": 9384,
+   "scored_r20": 5970,
+   "r20_mean": -2.13,
+   "r20_up_rate": 35.4
   }
  },
  "excluded": {
-  "rule_change_2026-10-24": 1
+  "rule_change_2026-10-24": 1,
+  "intraday_20261226": 1042
  }
 }
