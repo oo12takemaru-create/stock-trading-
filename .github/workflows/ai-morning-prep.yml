@@ -1,0 +1,266 @@
+name: AI Morning Prep (data → prompt branch)
+
+# 本命は cron-worker からの dispatch（2026-10-07）。schedule は遅延する保険。
+
+# 2026-10-05〜 AI朝刊の前段。データ取りとプロンプト作成は GitHub Actions が行う。
+#   routine（Claude Code 定期実行）のクラウド環境は外向きHTTPSがプロキシで遮断され、
+#   Yahoo Finance / GitHub Pages / ニュースRSS を取れないため。
+#   ここで score3.py → ai_analysis.py --prompt-out を回し、ブランチ ai-prompt/YYYY-MM-DD に
+#   PROMPT.txt / inputs.txt / docs/score3.json を載せる（main には書かない）。
+#   routine はそのブランチを checkout して回答（ai_answer.json）を書き、
+#   ai-morning/YYYY-MM-DD に push する → ai-morning-ingest.yml が main へ取り込む。
+#
+# GitHub cron の遅延対策で2回走らせる（2026-10-06: 6:05 の cron が 10:44 まで遅れ朝刊が欠番になった）。
+#   2回目は push -f で上書きする。routine は ai-prompt/** への push で起動するので、
+#   2回走っても routine 側で重複を弾く。
+# コミットメッセージ1行目は「prompt: morning YYYY-MM-DD」に固定（routine が push イベントから種別を判別する）。
+#
+# 入力データが欠けている日（入力300字未満・score3 の inputs_ok=false）はブランチを作らず失敗する。
+# 欠損データで朝刊を書かせないため。
+on:
+  schedule:
+    - cron: '35 20 * * 0-4'   # 20:35 UTC(日〜木) = 5:35 JST(月〜金)
+    - cron: '5 21 * * 0-4'    # 21:05 UTC(日〜木) = 6:05 JST(月〜金)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-morning-prep
+  cancel-in-progress: false
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install yfinance pandas pillow
+          # 日本語フォント(apt)はここでは使わない（X画像は ingest 側）。2026-10-23 朝に
+          # apt-get update が15分固まって朝刊の準備が時間切れになったので入れない
+
+      # yfinance の返り値の形が変わると終値が全滅して朝刊が止まる（2026-10-22・23）。先に気づけるように
+      - name: Test yf_latest
+        run: python -X utf8 tests/test_yf_latest.py
+
+      - name: Build 3-axis score
+        run: python -X utf8 score3.py docs/score3.json
+
+      # 入力300字未満なら ai_analysis.py 自体が exit 1 で落ちる（＝ブランチを作らない）
+      # 2026-11-17〜 いまの場面（kaburadar.jp/data/bamen_now.json）・温度計の ℃・朝刊の成績・今週の問いを材料に足す
+      #   （ai_morning_extra.py。取れないものは入れないだけで朝刊は止めない）
+      #   AI_VOTE_URL: サイトの読者の1タップ（上で終わる／下で終わる）の公開の集計。形が決まったら変数に置く。空なら入れない
+      - name: Build prompt
+        env:
+          AI_VOTE_URL: ${{ vars.AI_VOTE_URL }}
+        run: python -X utf8 ai_analysis.py --prompt-out PROMPT.txt --inputs-out inputs.txt docs/ai_analysis.json
+
+      - name: Check inputs
+        run: |
+          python - <<'PY'
+          import json, sys
+          d = json.load(open("docs/score3.json", encoding="utf-8"))
+          if not d.get("inputs_ok", True):
+              print("::error::score3 の inputs_ok=false（入力データが欠けている）。ブランチを作らない")
+              sys.exit(1)
+          n = len(open("inputs.txt", encoding="utf-8").read())
+          if n < 300:
+              print(f"::error::入力データが少なすぎる({n}字)。ブランチを作らない")
+              sys.exit(1)
+          print(f"inputs_ok=True / 入力 {n}字 / 機械判定 {d.get('stance')} {d.get('total'):+d}")
+          PY
+
+      - name: Push prompt branch
+        run: |
+          D=$(TZ='Asia/Tokyo' date +%Y-%m-%d)
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f PROMPT.txt inputs.txt docs/score3.json
+          git commit -m "prompt: morning $D"
+          # 同日の再実行は上書きする
+          git push -f origin "HEAD:refs/heads/ai-prompt/$D"
+          echo "push: ai-prompt/$D"
+          echo "----- PROMPT.txt 冒頭 -----"
+          head -40 PROMPT.txt
+
+      # 2026-12-01〜 朝に routine へ渡した材料の控え。ブランチ morning-inputs/日付 に、朝の窓（JST 4:30〜8:50）の版を全部積む。
+      #   ai-prompt/日付 は、遅れて走る GitHub の定時（昼〜夕方）が同じ日付で上書きするので、「あの朝 AI に何を渡したか」が残らない。
+      #   遅れた回の上書きは止めない（日曜の質問箱 qa_material.py が ai-prompt/日付 の見出しを読んでいるため）。
+      #   ここは上の ai-prompt/日付 のコミットと同じ tree（main＋PROMPT.txt・inputs.txt・docs/score3.json）を、親を前の版にして積むだけ。
+      #   作業ツリー・index・ai-prompt/日付 には触らない。失敗しても job を落とさない（continue-on-error）。窓の外の回は何もしない。
+      #   読み方: git log morning-inputs/日付（1行目に JST の時刻・event・ai-prompt のコミット）。6:15 の routine が読んだのは 6:15 より前の最後の版。
+      #   30日より古い morning-inputs/* はここで消す（リポジトリは公開。各社由来の値を長く置かないよう1か月で消す。ai-prompt/* は7日）
+      - name: Keep morning inputs
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          HM=$(TZ='Asia/Tokyo' date +%H%M)
+          if [ "$HM" -lt 0430 ] || [ "$HM" -gt 0850 ]; then echo "朝の窓の外（JST $HM）なので控えは書かない"; exit 0; fi
+          D=$(TZ='Asia/Tokyo' date +%Y-%m-%d)
+          K="morning-inputs/$D"
+          P=$(git rev-parse HEAD)
+          T=$(git rev-parse 'HEAD^{tree}')
+          ok=0
+          for i in 1 2; do
+            PARENT=""
+            if git fetch -q --depth=1 origin "+refs/heads/$K:refs/keep/prev" 2>/dev/null; then PARENT="-p $(git rev-parse refs/keep/prev)"; fi
+            C=$(git commit-tree "$T" $PARENT -m "keep: morning $D $(TZ='Asia/Tokyo' date +%H:%M) JST event=$GITHUB_EVENT_NAME run=$GITHUB_RUN_ID prompt=$P")
+            if git push origin "$C:refs/heads/$K"; then ok=1; break; fi
+            sleep 3
+          done
+          [ "$ok" = 1 ] || { echo "::warning::朝の材料の控えを残せなかった（朝刊には影響なし）"; exit 1; }
+          echo "keep: $K ← $C（prompt $P）"
+          CUT=$(TZ='Asia/Tokyo' date -d '30 days ago' +%Y-%m-%d)
+          git ls-remote --heads origin 'morning-inputs/*' | awk '{print $2}' | sed 's#refs/heads/##' | while read -r br; do
+            d=$(printf '%s' "$br" | sed -n 's#^morning-inputs/\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\)$#\1#p')
+            if [ -n "$d" ] && [ "$d" \< "$CUT" ]; then
+              echo "削除: $br"; git push origin --delete "$br" || true
+            fi
+          done
+
+      # 7日より古い ai-prompt/* を掃除する（週末版の ai-prompt/YYYY-MM-DD-sat 等も含む）
+      - name: Clean old prompt branches
+        continue-on-error: true
+        run: |
+          CUT=$(TZ='Asia/Tokyo' date -d '7 days ago' +%Y-%m-%d)
+          git ls-remote --heads origin 'ai-prompt/*' | awk '{print $2}' | sed 's#refs/heads/##' | while read -r br; do
+            d=$(printf '%s' "$br" | sed -n 's#^ai-prompt/\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\).*#\1#p')
+            if [ -n "$d" ] && [ "$d" \< "$CUT" ]; then
+              echo "削除: $br"; git push origin --delete "$br" || true
+            fi
+          done
+
+      # ── 2026-12-01〜 AI朝刊の新しい形（試し）。いまの朝刊とは別の出力（docs/ai_next.json・docs/ai_next/・docs/ai_next_log.json）
+      #   ここから下の3つは、どれが失敗しても・時間切れでも、いまの朝刊（上の ai-prompt ブランチ・routine・ingest）には
+      #   影響しない: 上の手順がすべて終わったあとに動き（if: always() で上が失敗した朝も動く）、
+      #   continue-on-error で job を落とさず、いまの朝刊のファイル（PROMPT.txt・inputs.txt・ai_analysis.json）を読まない・書かない。
+      #   遅れて走った GitHub の定時（昼など）では書かない（ai_next.py guard: 営業日の 4:30〜8:50 だけ）。
+      #   文は prep の数字から機械で組む（routine はまだ書いていない）。検査は ai_next.py build の中。
+      - name: Next form - time guard
+        id: nx
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        run: |
+          if python -X utf8 ai_next.py guard; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "go=0" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Next form - stats
+        if: always() && steps.nx.outputs.go == '1'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: |
+          python -X utf8 tests/test_ai_next.py
+          python -X utf8 morning_stats.py next_stats.json --news --score3 docs/score3.json
+
+      - name: Next form - build, check and publish
+        if: always() && steps.nx.outputs.go == '1' && hashFiles('next_stats.json') != ''
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          echo "$DEPLOY_KEY" > ~/.ssh/nx_key
+          chmod 600 ~/.ssh/nx_key
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/nx_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          rm -rf /tmp/nx
+          git clone --depth 1 --filter=blob:none --sparse --single-branch -b main "git@github.com:${GITHUB_REPOSITORY}.git" /tmp/nx
+          git -C /tmp/nx sparse-checkout set docs/ai_next
+          python -X utf8 ai_next.py build next_stats.json --docs /tmp/nx/docs --keep-routine
+          cd /tmp/nx
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/ai_next.json docs/ai_next docs/ai_next_log.json
+          if git diff --staged --quiet; then echo "変更なし"; rm -f ~/.ssh/nx_key; exit 0; fi
+          git commit -m "🗞 AI朝刊の新しい形（試し）を更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then ok=1; break; fi
+            sleep 5
+          done
+          rm -f ~/.ssh/nx_key
+          [ "$ok" = 1 ] || { echo "::warning::新しい形を main に入れられなかった（いまの朝刊には影響なし）"; exit 1; }
+
+      # 2026-12-01〜 ニュース3つを書く別の routine（6:25 JST）への材料。ブランチ ai-next-prompt/日付 に
+      #   next_stats.json と NEXT_PROMPT.txt だけを載せる（親の無い1コミット。いまの朝刊の ai-prompt/日付 には触らない）。
+      #   routine は ai_next_answer.json を ai-next/日付 に push → ai-next-ingest.yml が next_stats.json（このブランチの方）と合わせて取り込む。
+      #   7日より古い ai-next-prompt/*・ai-next/* はここで消す。失敗しても、いまの朝刊にも新しい形の機械の版にも影響しない
+      - name: Next form - material for the news routine
+        if: always() && steps.nx.outputs.go == '1' && hashFiles('next_stats.json') != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: github-actions[bot]@users.noreply.github.com
+        run: |
+          set -e
+          D=$(TZ='Asia/Tokyo' date +%Y-%m-%d)
+          python -X utf8 ai_next.py prompt next_stats.json --out NEXT_PROMPT.txt
+          B1=$(git hash-object -w next_stats.json)
+          B2=$(git hash-object -w NEXT_PROMPT.txt)
+          T=$(printf '100644 blob %s\tNEXT_PROMPT.txt\n100644 blob %s\tnext_stats.json\n' "$B2" "$B1" | git mktree)
+          C=$(git commit-tree "$T" -m "next-prompt: $D")
+          git push -f origin "$C:refs/heads/ai-next-prompt/$D"
+          echo "push: ai-next-prompt/$D"
+          head -20 NEXT_PROMPT.txt
+          CUT=$(TZ='Asia/Tokyo' date -d '7 days ago' +%Y-%m-%d)
+          git ls-remote --heads origin 'ai-next-prompt/*' 'ai-next/*' | awk '{print $2}' | sed 's#refs/heads/##' | while read -r br; do
+            d=$(printf '%s' "$br" | sed -n 's#^ai-next[a-z-]*/\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\).*#\1#p')
+            if [ -n "$d" ] && [ "$d" \< "$CUT" ]; then
+              echo "削除: $br"; git push origin --delete "$br" || true
+            fi
+          done
+
+      # 2026-12-02〜 相場の風予報（温度計の週間予報）。書くのは docs/kaze.json・docs/kaze/・docs/kaze_log.json・docs/kaze_record.json だけ。
+      #   いちばん最後（いまの朝刊・新しい形のあと）。if: always()・continue-on-error で、失敗しても他を止めない。
+      #   新しい形の next_stats.json（朝の先物＝#982 の15分足・VIX・日経平均の幅）を共用する。無い朝は VIX を自分で取り、日経平均の幅は出さない。
+      #   遅れて走った定時では書かない（上の time guard と同じ）。係数は data/kaze/tables.json（kaze_tables.py・年1回）
+      - name: Kaze forecast - build and publish
+        if: always() && steps.nx.outputs.go == '1'
+        continue-on-error: true
+        timeout-minutes: 6
+        env:
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          trap 'rm -f ~/.ssh/kz_key' EXIT
+          echo "$DEPLOY_KEY" > ~/.ssh/kz_key
+          chmod 600 ~/.ssh/kz_key
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/kz_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
+          python -X utf8 tests/test_kaze.py
+          rm -rf /tmp/kz
+          git clone --depth 1 --filter=blob:none --sparse --single-branch -b main "git@github.com:${GITHUB_REPOSITORY}.git" /tmp/kz
+          git -C /tmp/kz sparse-checkout set docs/kaze
+          S=""; [ -f next_stats.json ] && S=next_stats.json
+          python -X utf8 kaze.py forecast $S --docs /tmp/kz/docs --src docs
+          cd /tmp/kz
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/kaze.json docs/kaze docs/kaze_log.json docs/kaze_record.json
+          if git diff --staged --quiet; then echo "変更なし"; exit 0; fi
+          git commit -m "🌬 相場の風予報を更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+          ok=0
+          for i in 1 2 3; do
+            if git pull --rebase origin main && git push origin HEAD:main; then ok=1; break; fi
+            sleep 5
+          done
+          [ "$ok" = 1 ] || { echo "::warning::風予報を main に入れられなかった（いまの朝刊には影響なし）"; exit 1; }
