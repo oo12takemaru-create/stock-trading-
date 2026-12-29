@@ -1,22 +1,22 @@
 {
- "date": "2026-12-28",
- "updated": "2026-12-28T15:47:16+09:00",
- "issue": 56,
- "headline": "権利付き最終日、60,245円より上で引ける予想",
- "stance": "lean_attack",
- "stance_jp": "やや強気",
- "machine_stance": "lean_attack",
- "n225_prev_close": 60245.04,
- "n225_close": 59947.27,
- "n225_ret": -0.49,
- "hit": false,
- "result_jp": "外れ",
- "machine_hit": false,
+ "date": "2026-12-29",
+ "updated": "2026-12-29T15:47:37+09:00",
+ "issue": 57,
+ "headline": "権利落ちの朝、59,947円より上で引ける予想",
+ "stance": "neutral",
+ "stance_jp": "中立",
+ "machine_stance": "neutral",
+ "n225_prev_close": 59947.27,
+ "n225_close": 60755.81,
+ "n225_ret": 1.35,
+ "hit": null,
+ "result_jp": "中立の日（勝敗に数えない）",
+ "machine_hit": null,
  "month": {
   "month": "2026-12",
   "win": 7,
   "lose": 12,
-  "neutral": 1
+  "neutral": 2
  },
  "total": {
   "win": 35,
@@ -29,27 +29,27 @@
  "call": {
   "side": "up",
   "side_jp": "上",
-  "line": 60245.04,
-  "hit": false,
-  "result_jp": "外れ",
+  "line": 59947.27,
+  "hit": true,
+  "result_jp": "当たり",
   "vs_stance": false,
   "vs_futures": false,
   "fut_side": "up",
-  "fut_hit": false,
+  "fut_hit": true,
   "month": {
-   "win": 10,
+   "win": 11,
    "lose": 4
   },
   "total": {
-   "win": 10,
+   "win": 11,
    "lose": 4
   },
   "fut_month": {
-   "win": 11,
+   "win": 12,
    "lose": 3
   },
   "fut_total": {
-   "win": 11,
+   "win": 12,
    "lose": 3
   },
   "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
