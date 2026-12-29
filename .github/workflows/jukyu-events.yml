@@ -1,0 +1,88 @@
+name: Jukyu Events Weekly (信用残・需給の検証)
+
+# 信用残・機関の空売りのイベント（Q1〜Q7）を抽出し、その後の値動きを集計する（jukyu_events.py）。
+# 上場廃止の記録（docs/delisted.json）もここで更新する。公開ページは作らない（銘柄ページの統計1行だけ）。
+# 起動文: kaburadar\起動文_実務_進化③_信用残需給の検証_蓄積型_2026-10-10.md
+#
+# 毎週土曜 11:00 JST に cron-worker から dispatch（09:30 の pipeline-weekly＝信用残・空売りの答え合わせの後）。
+# schedule は保険。他の系統と同じワークフローに入れない（道連れを作らない）。
+# ★2026-12-14★ cron-worker の RUN_ON_HOLIDAYS に入っていなかったため、10/10 の追加から土曜 11:00 の起動が
+#   毎週「休場日」で外されていた（schedule の遅れた回だけで動いていた）。cron-worker 側を直したので、
+#   schedule の回は「今日の分がもうできていれば（jukyu_stats.json の updated が今日）何もしない」で二重に集計しない。
+on:
+  schedule:
+    - cron: '30 2 * * 6'      # 土 11:30 JST（保険・実際は遅れて走る）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: jukyu-events
+  cancel-in-progress: false
+
+jobs:
+  jukyu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する（heatmap.yml の注記参照）★
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+          # 機関の空売りの「報告消滅」は docs/karauri.json の過去の版を読む
+          fetch-depth: 0
+
+      # schedule（保険）の回は、cron-worker の 11:00 の回で今日の分ができていれば以降を飛ばす。手動・cron-worker の回は常に最後まで走る
+      #   （concurrency で順番待ちになるので、ここに来た時点の checkout は先の回の push の後）
+      - name: Already done today?
+        id: done
+        if: github.event_name == 'schedule'
+        run: |
+          today=$(TZ=Asia/Tokyo date +%F)
+          got=$(python3 -c "import json;print(json.load(open('docs/jukyu_stats.json',encoding='utf-8')).get('updated','')[:10])" 2>/dev/null || true)
+          echo "今日 ${today} / jukyu_stats.json ${got:-なし}"
+          if [ "$got" = "$today" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "今日の分はできているので終わります"; fi
+
+      - name: Set up Python 3.11
+        if: steps.done.outputs.skip != '1'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        if: steps.done.outputs.skip != '1'
+        run: pip install yfinance pandas numpy openpyxl
+
+      - name: Pull latest
+        if: steps.done.outputs.skip != '1'
+        run: git pull --rebase origin main
+
+      - name: Test（足の異常の守り）
+        if: steps.done.outputs.skip != '1'
+        run: python -X utf8 tests/test_jukyu_guard.py
+
+      - name: Build jukyu_stats.json / delisted.json
+        if: steps.done.outputs.skip != '1'
+        run: python -X utf8 jukyu_events.py
+
+      - name: Commit
+        if: steps.done.outputs.skip != '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/jukyu_stats.json docs/delisted.json docs/jpx_listed_codes.json   # docs/*.json は .gitignore 対象
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "🧮 信用残・需給の検証を更新"
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && { echo "✓ push 成功（試行${i}回目）"; exit 0; }
+            echo "push 失敗。${i}回目のリトライ待ち"
+            sleep $((i * 10))
+          done
+          echo "::error::push に5回失敗しました"
+          exit 1

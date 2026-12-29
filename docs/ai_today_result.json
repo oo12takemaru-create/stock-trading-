@@ -1,0 +1,57 @@
+{
+ "date": "2026-12-29",
+ "updated": "2026-12-29T15:47:37+09:00",
+ "issue": 57,
+ "headline": "権利落ちの朝、59,947円より上で引ける予想",
+ "stance": "neutral",
+ "stance_jp": "中立",
+ "machine_stance": "neutral",
+ "n225_prev_close": 59947.27,
+ "n225_close": 60755.81,
+ "n225_ret": 1.35,
+ "hit": null,
+ "result_jp": "中立の日（勝敗に数えない）",
+ "machine_hit": null,
+ "month": {
+  "month": "2026-12",
+  "win": 7,
+  "lose": 12,
+  "neutral": 2
+ },
+ "total": {
+  "win": 35,
+  "lose": 38
+ },
+ "streak": -3,
+ "streak_jp": "3連敗",
+ "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
+ "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
+ "call": {
+  "side": "up",
+  "side_jp": "上",
+  "line": 59947.27,
+  "hit": true,
+  "result_jp": "当たり",
+  "vs_stance": false,
+  "vs_futures": false,
+  "fut_side": "up",
+  "fut_hit": true,
+  "month": {
+   "win": 11,
+   "lose": 4
+  },
+  "total": {
+   "win": 11,
+   "lose": 4
+  },
+  "fut_month": {
+   "win": 12,
+   "lose": 3
+  },
+  "fut_total": {
+   "win": 12,
+   "lose": 3
+  },
+  "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
+ }
+}
