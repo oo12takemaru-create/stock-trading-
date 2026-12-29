@@ -80,5 +80,10 @@ jobs:
             exit 0
           fi
           git commit -m "🏦 自社株買いデータを更新 ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
-          git pull --rebase origin main
-          git push
+          # 同時に走る別のジョブと push が重なると cannot lock ref で落ちる（2026-12-28）。split-daily.yml と同じやり直し
+          for i in 1 2 3 4 5; do
+            git pull --rebase origin main && git push && exit 0
+            echo "push 再試行 $i"
+            sleep $((i * 5))
+          done
+          exit 1
