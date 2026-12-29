@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2026-12-30",
+   "issue": 58,
+   "title": "米株安の朝、60,755円を下回って引ける予想",
+   "stance": "lean_defense",
+   "machine": "lean_defense",
+   "first": "今日はやや守りの構え。",
+   "watch": "9:00の寄りが前日終値の60,755円を保てばドル円162.72円の円安が効いた、割れば米株安を持ち越したと読みます。",
+   "chars": 1544,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-29",
    "issue": 57,
    "title": "権利落ちの朝、59,947円より上で引ける予想",
@@ -1342,5 +1362,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-29T06:18:47+09:00"
+ "updated": "2026-12-30T06:18:22+09:00"
 }
