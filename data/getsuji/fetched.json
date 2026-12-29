@@ -68750,5 +68750,15 @@
 "time": "15:30",
 "title": "(株)パレモの月次売上高前年比情報に関するお知らせ",
 "url": "https://www.release.tdnet.info/inbs/140120261228504401.pdf"
+},
+"140120261228504686": {
+"code": "9267",
+"date": "2026-12-29",
+"fetched": "2026-12-29T19:45:59+09:00",
+"result": "ok",
+"src": "tdnet",
+"time": "15:30",
+"title": "2027年6月期 12月度月次営業速報",
+"url": "https://www.release.tdnet.info/inbs/140120261228504686.pdf"
 }
 }

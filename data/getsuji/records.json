@@ -168988,6 +168988,7 @@
 }
 },
 "140120261127587296": {
+"checked": "翌月の表と一致",
 "code": "9267",
 "disclosed": "2026-11-30",
 "month": "2026-11",
@@ -170628,6 +170629,28 @@
 "tags": [
 "日並び"
 ]
+}
+},
+"140120261228504686": {
+"code": "9267",
+"disclosed": "2026-12-29",
+"month": "2026-12",
+"prev": {
+"kizon_sales": 103.5,
+"m": "2026-11"
+},
+"read_as": 0,
+"read_type": "grid",
+"src": "tdnet",
+"status": "ok",
+"time": "15:30",
+"title": "2027年6月期 12月度月次営業速報",
+"url": "https://www.release.tdnet.info/inbs/140120261228504686.pdf",
+"vals": {
+"kizon_cust": 103.5,
+"kizon_price": 101.1,
+"kizon_sales": 104.7,
+"zen_sales": 110.8
 }
 }
 }
