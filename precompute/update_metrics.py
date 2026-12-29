@@ -23,8 +23,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import config  # noqa: E402
 import metrics  # noqa: E402
+import split_sync  # noqa: E402
 import supabase_io  # noqa: E402
 from pipeline import run_pipeline  # noqa: E402
+from universe import ACTIVE_TICKERS  # noqa: E402
 
 
 def log(msg):
@@ -351,8 +353,13 @@ def main():
     # ★上場廃止した銘柄は最終売買日で終える★（2026-10-24・Fable 判断）
     #   docs/delisted.json にある銘柄は、最終売買日より後を取りに行かず、短い履歴の知らせにも
     #   数えない（report_ended で要約に1行ずつ出すだけ）。
+    # ★公式の一覧にある株式分割は、先にそろえる★（2026-12-29・split_sync.py）
+    #   合えば正本の値段を分割比で直し、合わなければその銘柄だけ今回の計算から外して進める
+    #   （外し方は下の「短い履歴」と同じ。何もかも止めるのは、一覧に無い食い違いだけ）。
+    splits = split_sync.sync(ACTIVE_TICKERS, write=not args.dry_run, log=log)
+    held = {s["ticker"] for s in splits if s["state"] == "hold"}
     skipped, ended = [], []
-    panel, market, _ = run_pipeline(years=args.years, refresh=True, log=log,
+    panel, market, _ = run_pipeline(years=args.years, tickers=[t for t in ACTIVE_TICKERS if t not in held], refresh=True, log=log,
                                     short_ok=True, skipped_report=skipped,
                                     ended_report=ended)
     report_ended(ended, log=log)
@@ -365,6 +372,10 @@ def main():
     log("対象日: %s 〜 %s (%d 営業日)"
         % (recent[0].date(), recent[-1].date(), len(recent)))
     report_skipped(skipped, all_dates, log=log)
+    if splits:
+        last = last_stored_rows([s["ticker"] for s in splits])
+        split_sync.report(splits, lambda t: len(all_dates) if not last.get(t) else
+                          int((pd.DatetimeIndex(all_dates) > pd.Timestamp(last[t]["date"])).sum()), log=log)
 
     stored = last_stored_rows(sorted(panel["ticker"].unique()), before=min(recent))
     panel_d = rows_to_write(panel, recent, stored)
