@@ -288,9 +288,9 @@ def market_prices():
     return out
 
 
-def upcoming(events_list, days=5):
+def upcoming(events_list, days=5, today=None):
     """今後N営業日以内の大型イベント（events.jsと同じ並び）"""
-    today = datetime.now(JST).date()
+    today = today or datetime.now(JST).date()
     out = []
     for d, name in events_list:
         try:
@@ -308,6 +308,36 @@ def upcoming(events_list, days=5):
     return out
 
 
+# 大型イベントの種別（下の手書きの表に入れてきた5つ。マイナーSQ・権利日・TOPIX は数えない）
+EVENT_KINDS = {"payroll", "cpi", "fomc", "boj", "sq"}
+
+
+def schedule_events(path=None):
+    """大型イベント [(日付, 名前)]。相場の暦（docs/event_score.json の schedule）から作る（2026-12-29）。
+
+    手書きの表は 2026-12-18 で終わっていて、2027年からは「大型イベントなし」になり続けるところだった。
+    種別と名前は手書きの表と同じ＝採点の条件は変えない（tests/test_score3_events.py が突き合わせる）。
+    読めない・先の日程が1件も無いときは手書きの表に戻る。"""
+    path = Path(path or Path(__file__).parent / "docs" / "event_score.json")
+    try:
+        rows = json.loads(path.read_text(encoding="utf-8"))["schedule"]
+        out = []
+        for e in rows:
+            if e["k"] not in EVENT_KINDS:
+                continue
+            name = e["t"].replace("（", "(").replace("）", ")")
+            if e["k"] in ("fomc", "boj"):
+                name = name.split("(")[0]          # 「(9/15-16開催)」は付けない
+            out.append((e["d"], name))
+        if any(d >= datetime.now(JST).date().isoformat() for d, _ in out):
+            return out
+        print("  event_score.json に先の日程が無い。手書きの表を使う", file=sys.stderr)
+    except Exception as e:
+        print(f"  event_score.json を読めない（{e}）。手書きの表を使う", file=sys.stderr)
+    return EVENTS
+
+
+# ↓ event_score.json を読めなかったときの予備。新しい日程はここに足さない（ai_analysis.py と同じ）
 EVENTS = [
     ("2026-09-04", "米雇用統計(8月分)"),
     ("2026-09-11", "メジャーSQ(9月限)"),
@@ -345,7 +375,7 @@ def main():
     shinyo = site_json("shinyo.json")
     karauri = site_json("karauri.json")
     px = market_prices()
-    ev = upcoming(EVENTS)
+    ev = upcoming(schedule_events())
 
     a1, n1 = axis_trend(hm, gauge, px)
     a2, n2 = axis_risk(crash, px, ev)

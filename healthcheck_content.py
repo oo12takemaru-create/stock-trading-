@@ -16,6 +16,7 @@
   やがて誰も見なくなる。
 """
 import json
+import os
 import subprocess
 import sys
 from datetime import datetime, timedelta, timezone
@@ -264,7 +265,56 @@ def ck_event_horizon(d, ctx):
     return None
 
 
+HOLIDAY_NOTICE_MONTH = 11     # この月になっても翌年の休場日の表が無ければ知らせる
+
+
+def holiday_table_gaps(ref):
+    """休場日の表（東証=cron-worker/src/holidays.js・米国=us_bizday.py）の穴を文字列の一覧で返す。
+
+    - 今年の表が無い／11月からは翌年の表が無い
+    - 東証: 表の日付が、祝日法どおりの計算（jp_bizday）と食い違う（書き漏れ・書き間違い）
+    """
+    import us_bizday
+    from jp_bizday import holidays
+    try:
+        from check_freshness import _load_holidays
+        days, years = _load_holidays()
+    except SystemExit as e:                # 表が読めない・書きかけ（check_freshness は異常終了で知らせる）
+        return [f"東証の休場日の表が読めない（{e}）"]
+    need = [ref.year] + ([ref.year + 1] if ref.month >= HOLIDAY_NOTICE_MONTH else [])
+    out = []
+    for y in need:
+        if y not in years:
+            out.append(f"東証の{y}年分が無い（cron-worker/src/holidays.js に足して wrangler deploy）")
+        else:
+            want = {d.isoformat() for d in holidays(y) if d.weekday() < 5}
+            got = {d for d in days if d.startswith(f"{y}-")}
+            if want != got:
+                out.append(f"東証の{y}年分が計算と違う（{'・'.join(sorted(want ^ got))}）")
+        if y not in us_bizday.KNOWN_YEARS:
+            out.append(f"米国の{y}年分が無い（us_bizday.py と cron-worker/src/us_market.js の両方に足す）")
+    return out
+
+
+def ck_holiday_table(d, ctx):
+    """休場日の表の足し忘れ（2026-12-29）。2027年分が元日しか無いことに年末まで気づかなかった。
+
+    出し方は ck_event_horizon と同じ＝月・火だけ見て、火曜に要対応へ上げる（週1回）。
+    パイプラインの中の点検（HEALTHCHECK_MODE=check）では ⚠️ にとどめる。急ぎではないので、
+    18:00・21:00 のパイプラインを失敗にしない。スマホへは夜の単独の点検が知らせる。
+    d（読んだ JSON）は使わない。"""
+    if ctx.ref.weekday() not in (0, 1):
+        return None
+    gaps = holiday_table_gaps(ctx.ref)
+    if not gaps:
+        return None
+    msg = "・".join(gaps)
+    return Warn(msg) if os.environ.get("HEALTHCHECK_MODE") == "check" else msg
+
+
 CHECKS = [
+    # 休場日の表は docs の JSON ではないので、必ずある event_score.json を置き場として借りる（中身は見ない）
+    ("docs/event_score.json",  "休場日の表（翌年分）",   ck_holiday_table),
     ("docs/event_score.json",  "相場の暦の日程（先行き）", ck_event_horizon),
     ("docs/gauge.json",        "傾斜計（取得失敗）",     ck_gauge_unknown),
     ("docs/gauge.json",        "傾斜計（前回値で代用）", ck_gauge_stale),
