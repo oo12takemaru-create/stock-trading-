@@ -287,6 +287,11 @@ node tools/trading-day.mjs --quiet || echo "今日は休場"
 `KNOWN_YEARS` には「入っていてほしい年」ではなく「実際に埋めた年」を書くこと。
 申告が実態と合っていないと、この安全網が丸ごと効かない。
 
+**翌年分は毎年10月までに足す。** 出どころは JPX の「営業時間・休業日一覧」
+（ https://www.jpx.co.jp/corporate/about-jpx/calendar/index.html ）。足したら `npx wrangler deploy`
+（マージだけでは Worker の表は古いまま）。11月になっても翌年分が無ければ、
+`healthcheck_content.py` の「休場日の表」が週1回スマホに知らせる。
+
 ### 会員向けの朝の通知だけ、GitHub を経由しない
 
 JST 7:30 に `https://ruletrade-app.vercel.app/api/cron/morning-notify` を

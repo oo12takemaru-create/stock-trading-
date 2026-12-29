@@ -144,6 +144,8 @@ jobs:
       # FREDが2026-08-15から落ちていたのに1か月気づけなかったのがこれ（Issue化されず）。
       - name: Check data content (中身が失敗していないか)
         id: content
+        env:
+          HEALTHCHECK_MODE: ${{ inputs.mode }}   # check=パイプラインの中（休場日の表の足し忘れでは失敗にしない）
         run: |
           if python -X utf8 healthcheck_content.py > content.md; then
             echo "broken=false" >> $GITHUB_OUTPUT

@@ -270,7 +270,7 @@ FLOW_AVAILABLE_LAG = pd.Timedelta(days=7)
 def fetch_foreign_flow(years, use_cache=True) -> pd.Series:
     """JPX 投資部門別売買状況から、海外投資家の差引（億円）を週次で。
 
-    年別アーカイブ 00-00-archives-NN.html（NN = 2026 - 年）に週次の xls が並ぶ。
+    年別アーカイブ 00-00-archives-NN.html（NN = 今年 - 年。00 が当年）に週次の xls が並ぶ。
     2016〜2026 の各年で 34〜52 本あることを実測済み。
 
     ★キャッシュ必須★
@@ -291,8 +291,10 @@ def fetch_foreign_flow(years, use_cache=True) -> pd.Series:
         have = set()
 
     out = {}
+    # ★2026 の決め打ちだった（2026-12-29）★ 2027年は NN が -1 になり、当年のページを開けない。
+    this_year = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).year
     for y in years:
-        nn = 2026 - y
+        nn = this_year - y
         # 当年はアーカイブに載る前の最新数週が index.html にしか無いので両方見る
         pages = [JPX_ARCHIVE % nn] + ([JPX_LATEST] if nn == 0 else [])
         links = []
