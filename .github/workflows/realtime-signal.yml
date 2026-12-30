@@ -1,0 +1,192 @@
+name: Realtime Signal Notifier (ザラ場通知)
+
+# ザラ場中(平日9:00〜15:30 JST)に15分間隔でスキャンし、
+# 新規買いシグナルをメール + Discord に即時通知する軽量ワークフロー。
+#
+# ★既存の daily-signal.yml(朝昼夕)とは別系統。Issue作成・artifact保存はしない。
+#   signals_log.csv は「本物の新規シグナルが出た時だけ」コミット = ゴミを溜めない。
+#
+# cron は UTC 基準:
+#   JST 09:00〜15:45 = UTC 00:00〜06:45
+#   '*/15 0-6 * * 1-5' → 15分間隔(月〜金)。15:30以降は実行されてもゲートでスキップ。
+#
+# 無料枠の目安: 1日約28回 × 約1〜2分 ≒ 月1200分前後(プライベートRepoの無料枠2000分内)。
+#   枠を節約したい場合は cron を '*/30 0-6 * * 1-5' に変更(半減)。
+
+on:
+  schedule:
+    - cron: '*/15 0-6 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: '実行モード'
+        required: false
+        default: 'scan'
+        type: choice
+        options:
+          - scan   # 通常スキャン(市場時間内のみ通知)
+          - test   # 通知テスト(メール+Discordにテスト送信・市場時間無視)
+      capital:
+        description: '運用資金(円)'
+        required: false
+        default: '1000000'
+      risk:
+        description: '1トレードリスク(%)'
+        required: false
+        default: '1.0'
+
+permissions:
+  contents: write
+
+# 同時実行を抑止(前のスキャンが終わるまで次を待たせる=重複コミット防止)
+concurrency:
+  group: realtime-signal
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Tokyo   # ← Python の datetime.now() を JST にして市場時間ゲートを正しく動かす
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する★
+          #   bypass に入れられるのは Deploy key だけなので、GITHUB_TOKEN の
+          #   push（github-actions[bot]）は「PR 必須」に弾かれる。
+          #   ★DEPLOY_KEY が未設定なら空文字＝無視され、今までどおり token で動く。★
+          #   （actions/checkout は ssh-key が空なら token 経路に落ちる）
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+
+      # 🔒 残高連動用に非公開の trades.json を取得(GH_PAT未設定でも続行=初期資金で計算)
+      - name: Checkout private data
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          repository: oo12takemaru-create/stock-trading-private
+          token: ${{ secrets.GH_PAT }}
+          path: private
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run realtime notifier
+        env:
+          GMAIL_USER:          ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD:  ${{ secrets.GMAIL_APP_PASSWORD }}
+          NOTIFY_TO:           ${{ secrets.NOTIFY_TO }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          NTFY_TOPIC:          ${{ secrets.NTFY_TOPIC }}
+          CAPITAL: ${{ github.event.inputs.capital || '1000000' }}
+          RISK:    ${{ github.event.inputs.risk || '1.0' }}
+          MODE:    ${{ github.event.inputs.mode || 'scan' }}
+        run: |
+          if [ "$MODE" = "test" ]; then
+            echo "🔔 通知テストモード(メール+Discordにテスト送信)"
+            python realtime_notifier.py --test
+          else
+            python realtime_notifier.py --once \
+              --log-csv signals_log.csv \
+              --full-log-csv private/signals_log.csv \
+              --prices-json prices.json \
+              --capital-from-trades \
+              --trades-json private/trades.json \
+              --capital "$CAPITAL" \
+              --risk "$RISK"
+          fi
+
+      # 🔒 全列の記録(買値・損切り・利確・株数など)は非公開リポジトリへ(2026-12-05)
+      #   公開側の signals_log.csv には公開列だけを書く(signal_logger.PUBLIC_FIELDS)。
+      #   公開側より**先に**こちらを push する(全列の記録を先に確保する)。
+      #   push が5回とも失敗しても公開側の記録は続ける(continue-on-error)。
+      #   ログに行の中身は出さない(Actions のログは公開)。
+      - name: Commit full signals log (非公開リポジトリへ)
+        continue-on-error: true
+        run: |
+          if [ ! -d private/.git ]; then
+            echo "::warning::非公開リポジトリを取得できなかったため、全列の記録は保存していません(GH_PAT を確認)"
+            exit 0
+          fi
+          if [ ! -f private/signals_log.csv ]; then
+            echo "全列の記録はまだありません(この回は追記なし)"
+            exit 0
+          fi
+          cd private
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add signals_log.csv
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          BR=$(git rev-parse --abbrev-ref HEAD)
+          cp signals_log.csv /tmp/ours_full_signals.csv
+          git reset --hard HEAD
+          for i in 1 2 3 4 5; do
+            git fetch origin "$BR"
+            git reset --hard "origin/$BR"
+            python ../merge_signals_log.py /tmp/ours_full_signals.csv signals_log.csv
+            git add signals_log.csv
+            if git diff --staged --quiet; then
+              echo "リモートに反映済み → 完了"
+              exit 0
+            fi
+            git commit -m "🔔 全列のシグナル記録(ザラ場) ($(TZ='Asia/Tokyo' date +'%Y-%m-%d %H:%M') JST)"
+            if git push; then
+              echo "✓ 全列の記録を非公開リポジトリへ保存(試行${i}回目で成功)"
+              exit 0
+            fi
+            echo "push失敗(試行${i}/5) → リモート最新で再マージして再試行"
+            sleep 7
+          done
+          echo "::error::非公開リポジトリへの全列の記録の push に5回失敗しました(行の中身は表示しません)"
+          exit 1
+
+      # 📌 lost-update対策(2026-07-13改修): 旧実装は pull --rebase の失敗を || true で
+      #    握り潰し、他コミット(夕方スキャン/デプロイ)と衝突すると通知済みシグナルの
+      #    行が push 失敗で消失した(7/13にマネックスG・三菱自動車の2件で実際に発生)。
+      #    新実装: 生成物を退避 → リモート最新に合わせ → 和集合マージ(行を消さない) → push(最大5回)。
+      - name: Commit signals_log.csv & prices.json (行を失わないマージ+リトライ)
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add signals_log.csv prices.json
+          if git diff --staged --quiet; then
+            echo "変更なし → コミットなし"
+            exit 0
+          fi
+          cp signals_log.csv /tmp/ours_signals.csv
+          cp prices.json /tmp/ours_prices.json
+          git reset --hard HEAD
+          for i in 1 2 3 4 5; do
+            git fetch origin ${{ github.ref_name }}
+            git reset --hard origin/${{ github.ref_name }}
+            python merge_signals_log.py /tmp/ours_signals.csv signals_log.csv
+            cp /tmp/ours_prices.json prices.json
+            git add signals_log.csv prices.json
+            if git diff --staged --quiet; then
+              echo "リモートに反映済み → 完了"
+              exit 0
+            fi
+            git commit -m "🔔 ザラ場更新: シグナル+現在値 ($(TZ='Asia/Tokyo' date +'%Y-%m-%d %H:%M') JST)"
+            if git push; then
+              echo "✓ signals_log.csv / prices.json を更新(試行${i}回目で成功)"
+              exit 0
+            fi
+            echo "push失敗(試行${i}/5) → リモート最新で再マージして再試行"
+            sleep 7
+          done
+          echo "::error::5回試行してもpushできず。失われかけたシグナル行(末尾5行):"
+          tail -5 /tmp/ours_signals.csv
+          exit 1
