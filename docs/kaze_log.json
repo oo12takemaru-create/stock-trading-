@@ -2059,7 +2059,15 @@
      "p": 0.156,
      "stage_i": 1,
      "t_lo": 2,
-     "t_hi": 14
+     "t_hi": 14,
+     "act": {
+      "rng": 1.07,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": 5,
+     "t_in": true
     }
    ],
    "this": {
@@ -2147,7 +2155,15 @@
      "p": 0.091,
      "stage_i": 1,
      "t_lo": 2,
-     "t_hi": 13
+     "t_hi": 13,
+     "act": {
+      "rng": 1.07,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": 5,
+     "t_in": true
     },
     {
      "d": "2027-01-04",
@@ -2226,7 +2242,15 @@
      "p": 0.079,
      "stage_i": 1,
      "t_lo": 3,
-     "t_hi": 11
+     "t_hi": 11,
+     "act": {
+      "rng": 1.07,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": 5,
+     "t_in": true
     },
     {
      "d": "2027-01-04",
@@ -2249,7 +2273,9 @@
      "2026-12-29",
      "2026-12-30"
     ],
-    "p": 0.189
+    "p": 0.189,
+    "big": false,
+    "big_days": []
    },
    "next": {
     "dates": [
@@ -2297,7 +2323,15 @@
      "p": 0.079,
      "stage_i": 1,
      "t_lo": 0,
-     "t_hi": 7
+     "t_hi": 7,
+     "act": {
+      "rng": 1.07,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": false
+     },
+     "tc_act": 5,
+     "t_in": true
     },
     {
      "d": "2027-01-04",
@@ -2326,7 +2360,9 @@
      "2026-12-29",
      "2026-12-30"
     ],
-    "p": 0.14
+    "p": 0.14,
+    "big": false,
+    "big_days": []
    },
    "next": {
     "dates": [
@@ -2359,7 +2395,15 @@
      "p": 0.052,
      "stage_i": 0,
      "t_lo": 2,
-     "t_hi": 6
+     "t_hi": 6,
+     "act": {
+      "rng": 1.07,
+      "big": false,
+      "stage_i": 0,
+      "stage_hit": true
+     },
+     "tc_act": 5,
+     "t_in": true
     },
     {
      "d": "2027-01-04",
@@ -2394,7 +2438,9 @@
     "dates": [
      "2026-12-30"
     ],
-    "p": 0.052
+    "p": 0.052,
+    "big": false,
+    "big_days": []
    },
    "next": {
     "dates": [
@@ -2410,9 +2456,10 @@
     "d": "2027-01-08",
     "t_lo": 0,
     "t_hi": 14
-   }
+   },
+   "graded_any": true
   }
  ],
- "graded_at": "2026-12-30 12:26",
+ "graded_at": "2026-12-30 18:14",
  "note": "相場の風予報の控え。毎朝の見込みを残し、引けのあとに答えを付ける（外れも消さない）。sample=true は手元で作った見本で、成績には入れない"
 }
