@@ -1,11 +1,11 @@
 {
  "name": "相場の温度計（1990年から）",
- "updated": "2026-12-31T02:55:24+09:00",
+ "updated": "2026-12-31T05:23:49+09:00",
  "trade_date": "2026-12-30",
  "today": {
-  "value": 30,
-  "tc": 4,
-  "label_c": "4℃",
+  "value": 29,
+  "tc": 3,
+  "label_c": "3℃",
   "regime": "BEARISH",
   "regime_jp": "弱気"
  },
@@ -1636,8 +1636,8 @@
   "max_abs_c": 9,
   "today": {
    "d": "2026-12-30",
-   "now_c": 4,
-   "expanding_c": 5
+   "now_c": 3,
+   "expanding_c": 4
   },
   "by_year_mean_c": {
    "2016": 2.0,
