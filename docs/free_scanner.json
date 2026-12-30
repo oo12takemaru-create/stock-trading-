@@ -1,6 +1,6 @@
 {
- "target_date": "2026-12-28",
- "generated_at": "2026-12-29T21:04:07+09:00",
+ "target_date": "2026-12-29",
+ "generated_at": "2026-12-30T18:03:41+09:00",
  "jiai": "弱気(75日線の下)",
  "rows": [
   {
@@ -8,26 +8,26 @@
    "code": "9843",
    "name": "ニトリHD",
    "sector": "小売",
-   "kairi": -7.53
-  },
-  {
-   "judge": "watch",
-   "code": "2413",
-   "name": "エムスリー",
-   "sector": "医療IT",
-   "kairi": -5.61
+   "kairi": -6.56
   },
   {
    "judge": "watch",
    "code": "3092",
    "name": "ZOZO",
    "sector": "ECファッション",
-   "kairi": -5.38
+   "kairi": -5.37
+  },
+  {
+   "judge": "watch",
+   "code": "2503",
+   "name": "キリンHD",
+   "sector": "飲料",
+   "kairi": -4.55
   }
  ],
- "asof": "2026-12-29",
+ "asof": "2026-12-30",
  "stale": false,
- "signals_today_date": "2026-12-29",
+ "signals_today_date": "2026-12-30",
  "is_halt": false,
  "signals_today_count": 0,
  "signals_today_by_strategy": {
