@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-30T19:27:45+09:00",
+ "updated": "2026-12-30T21:13:02+09:00",
  "trade_date": "2026-12-30",
  "value": 31,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 65.8,
- "overall_position": 38.4,
+ "position_in_band": 66.3,
+ "overall_position": 38.6,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 15.73,
-   "pos": 62.5,
+   "raw": 15.59,
+   "pos": 63.5,
    "weight": 0.2
   }
  ],
@@ -250,7 +250,7 @@
       "n": 309,
       "avg": 0.57,
       "med": 0.82,
-      "up_pct": 66.0
+      "up_pct": 65.7
      },
      "r20": {
       "n": 302,
@@ -295,7 +295,7 @@
       "n": 446,
       "avg": 0.76,
       "med": 1.31,
-      "up_pct": 68.2
+      "up_pct": 67.9
      },
      "sankou": false
     }
@@ -367,13 +367,13 @@
       "n": 767,
       "avg": 0.49,
       "med": 0.61,
-      "up_pct": 63.0
+      "up_pct": 63.1
      },
      "r20": {
       "n": 752,
       "avg": 1.6,
       "med": 1.88,
-      "up_pct": 68.4
+      "up_pct": 68.2
      },
      "sankou": false
     }
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.4
+      "up_pct": 53.5
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.1
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -445,13 +445,13 @@
       "n": 904,
       "avg": 0.03,
       "med": 0.03,
-      "up_pct": 50.8
+      "up_pct": 50.9
      },
      "r20": {
       "n": 904,
       "avg": 0.52,
       "med": 0.94,
-      "up_pct": 60.5
+      "up_pct": 60.3
      },
      "sankou": false
     }
@@ -484,13 +484,13 @@
       "n": 2435,
       "avg": 0.2,
       "med": 0.25,
-      "up_pct": 55.6
+      "up_pct": 55.7
      },
      "r20": {
       "n": 2420,
       "avg": 1.0,
       "med": 1.21,
-      "up_pct": 63.8
+      "up_pct": 63.6
      },
      "sankou": false
     }
