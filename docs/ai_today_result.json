@@ -1,56 +1,68 @@
 {
- "date": "2026-12-29",
- "updated": "2026-12-29T15:47:37+09:00",
- "issue": 57,
- "headline": "権利落ちの朝、59,947円より上で引ける予想",
- "stance": "neutral",
- "stance_jp": "中立",
- "machine_stance": "neutral",
- "n225_prev_close": 59947.27,
- "n225_close": 60755.81,
- "n225_ret": 1.35,
- "hit": null,
- "result_jp": "中立の日（勝敗に数えない）",
- "machine_hit": null,
+ "date": "2026-12-30",
+ "updated": "2026-12-30T15:48:09+09:00",
+ "issue": 58,
+ "headline": "米株安の朝、60,755円を下回って引ける予想",
+ "stance": "lean_defense",
+ "stance_jp": "やや守り",
+ "machine_stance": "lean_defense",
+ "n225_prev_close": 60755.81,
+ "n225_close": 61060.46,
+ "n225_ret": 0.5,
+ "hit": false,
+ "result_jp": "外れ",
+ "machine_hit": false,
  "month": {
   "month": "2026-12",
   "win": 7,
-  "lose": 12,
+  "lose": 13,
   "neutral": 2
  },
  "total": {
   "win": 35,
-  "lose": 38
+  "lose": 39
  },
- "streak": -3,
- "streak_jp": "3連敗",
+ "streak": -4,
+ "streak_jp": "4連敗",
  "basis": "朝刊の構え（寄り付き前に公開）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。強気寄りの日は上昇で当たり・守り寄りの日は下落で当たり・中立の日は数えない（ai_record.py と同じ）。",
  "note": "引け後の速報（Yahoo の日足）。正式の成績表は ai_record.json（19時台に更新）。",
- "call": {
-  "side": "up",
-  "side_jp": "上",
-  "line": 59947.27,
+ "week_question": {
+  "id": "week_up",
+  "q": "今週、日経平均は先週末の60,245円を上回って終われるか？",
+  "set_on": "2026-12-28",
+  "asof": "2026-12-30",
+  "close": 61060.46,
+  "level": 60245.04,
   "hit": true,
-  "result_jp": "当たり",
+  "rule": "判定日の終値が、先週末の終値 60,245.04円 を上回るか（週でプラスか）",
+  "side": "yes",
+  "a_hit": true
+ },
+ "call": {
+  "side": "down",
+  "side_jp": "下",
+  "line": 60755.81,
+  "hit": false,
+  "result_jp": "外れ",
   "vs_stance": false,
   "vs_futures": false,
-  "fut_side": "up",
-  "fut_hit": true,
+  "fut_side": "down",
+  "fut_hit": false,
   "month": {
    "win": 11,
-   "lose": 4
+   "lose": 5
   },
   "total": {
    "win": 11,
-   "lose": 4
+   "lose": 5
   },
   "fut_month": {
    "win": 12,
-   "lose": 3
+   "lose": 4
   },
   "fut_total": {
    "win": 12,
-   "lose": 3
+   "lose": 4
   },
   "basis": "アーサーの今日の予想（寄り付き前）と、その日の日経平均の騰落（終値÷前営業日の終値）を機械で照合。同値は外れ。基準＝朝の CME 日経先物と現物の差の向きにそのまま乗った場合（差が0の日は数えない）"
  }
