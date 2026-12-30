@@ -1,6 +1,6 @@
 {
  "name": "相場の温度計",
- "updated": "2026-12-30T22:24:42+09:00",
+ "updated": "2026-12-31T00:54:59+09:00",
  "trade_date": "2026-12-30",
  "value": 31,
  "regime": "BEARISH",
@@ -9,8 +9,8 @@
   "lo": 15,
   "hi": 39
  },
- "position_in_band": 66.3,
- "overall_position": 38.6,
+ "position_in_band": 64.6,
+ "overall_position": 37.9,
  "regime_changed": false,
  "prev_regime": "BEARISH",
  "compare": {
@@ -80,8 +80,8 @@
    "label": "S&P500と200日線の差",
    "unit": "%",
    "direction": "高いほど温度が上がる",
-   "raw": -0.07,
-   "pos": 17.7,
+   "raw": -0.46,
+   "pos": 16.7,
    "weight": 0.2
   },
   {
@@ -89,8 +89,8 @@
    "label": "VIX（米国株の値動きの荒さ）",
    "unit": "",
    "direction": "低いほど温度が上がる",
-   "raw": 15.58,
-   "pos": 63.5,
+   "raw": 15.88,
+   "pos": 60.8,
    "weight": 0.2
   }
  ],
@@ -250,7 +250,7 @@
       "n": 309,
       "avg": 0.57,
       "med": 0.82,
-      "up_pct": 65.7
+      "up_pct": 66.0
      },
      "r20": {
       "n": 302,
@@ -289,7 +289,7 @@
       "n": 446,
       "avg": 0.14,
       "med": 0.09,
-      "up_pct": 52.0
+      "up_pct": 52.2
      },
      "r20": {
       "n": 446,
@@ -364,16 +364,16 @@
      "n_days": 773,
      "episodes": 78,
      "r5": {
-      "n": 767,
+      "n": 766,
       "avg": 0.49,
       "med": 0.61,
-      "up_pct": 62.8
+      "up_pct": 63.1
      },
      "r20": {
-      "n": 752,
+      "n": 751,
       "avg": 1.6,
-      "med": 1.88,
-      "up_pct": 68.5
+      "med": 1.91,
+      "up_pct": 68.3
      },
      "sankou": false
     }
@@ -406,13 +406,13 @@
       "n": 736,
       "avg": 0.05,
       "med": 0.17,
-      "up_pct": 53.4
+      "up_pct": 53.5
      },
      "r20": {
       "n": 736,
       "avg": 0.72,
       "med": 0.95,
-      "up_pct": 62.2
+      "up_pct": 62.0
      },
      "sankou": false
     }
@@ -451,7 +451,7 @@
       "n": 904,
       "avg": 0.52,
       "med": 0.94,
-      "up_pct": 60.4
+      "up_pct": 60.5
      },
      "sankou": false
     }
@@ -481,16 +481,16 @@
      "n_days": 2442,
      "episodes": 1,
      "r5": {
-      "n": 2435,
+      "n": 2434,
       "avg": 0.2,
       "med": 0.25,
-      "up_pct": 55.5
+      "up_pct": 55.6
      },
      "r20": {
-      "n": 2420,
+      "n": 2419,
       "avg": 1.0,
       "med": 1.21,
-      "up_pct": 63.8
+      "up_pct": 63.7
      },
      "sankou": false
     }
