@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-30T21:06:55+09:00",
+ "updated": "2027-01-01T00:46:57+09:00",
  "trade_date": "2026-12-30",
  "n225": 61060.46,
  "horizon": 20,
  "crash_def": -0.1,
- "score": 1,
+ "score": 2,
  "flag_total": 7,
  "stage": "平常圏",
  "stage_key": "calm",
@@ -12,6 +12,16 @@
  "prob_recent": 5.4,
  "ratio": 0.9,
  "flags": [
+  {
+   "key": "spx_ma200_dev",
+   "label": "S&P500が200日線割れ",
+   "on": true,
+   "value": "-0.63%",
+   "threshold": "0%未満",
+   "distance": "0.63%超過",
+   "ratio": 1.67,
+   "why": "米国株が長期トレンドを割ると、日本株の下落も深くなりやすい"
+  },
   {
    "key": "ma200_dev",
    "label": "日経が200日線割れ",
@@ -21,16 +31,6 @@
    "distance": "2.73%超過",
    "ratio": 1.27,
    "why": "長期トレンドの下。下げが下げを呼ぶ状態に入りやすい"
-  },
-  {
-   "key": "spx_ma200_dev",
-   "label": "S&P500が200日線割れ",
-   "on": false,
-   "value": "+0.20%",
-   "threshold": "0%未満",
-   "distance": "あと0.20%",
-   "ratio": 1.67,
-   "why": "米国株が長期トレンドを割ると、日本株の下落も深くなりやすい"
   },
   {
    "key": "ret20",
@@ -46,9 +46,9 @@
    "key": "vix_high",
    "label": "VIXが20以上",
    "on": false,
-   "value": "15.66",
+   "value": "16.82",
    "threshold": "20以上",
-   "distance": "あと4.34",
+   "distance": "あと3.18",
    "ratio": 1.39,
    "why": "市場が平常時より不安定と見ている水準"
   },
@@ -56,9 +56,9 @@
    "key": "vix_chg5",
    "label": "VIXが5日で15%以上上昇",
    "on": false,
-   "value": "-0.13%",
+   "value": "+7.27%",
    "threshold": "15%以上",
-   "distance": "あと15.13%",
+   "distance": "あと7.73%",
    "ratio": 1.81,
    "why": "恐怖指数の急な立ち上がり。水準より変化のほうが効く"
   },
@@ -66,9 +66,9 @@
    "key": "usdjpy_chg20",
    "label": "20営業日で3%以上の円高",
    "on": false,
-   "value": "+1.10%",
+   "value": "+1.26%",
    "threshold": "-3%未満",
-   "distance": "あと4.10%",
+   "distance": "あと4.26%",
    "ratio": 1.92,
    "why": "急な円高は輸出企業の採算と指数を直接押し下げる"
   },
@@ -76,9 +76,9 @@
    "key": "gold_chg20",
    "label": "金が20営業日で5%以上上昇",
    "on": false,
-   "value": "-3.64%",
+   "value": "-3.97%",
    "threshold": "5%以上",
-   "distance": "あと8.64%",
+   "distance": "あと8.97%",
    "ratio": 1.24,
    "why": "株を持ちながら保険を買う動き。資金が逃げ場を探しているサイン"
   }
@@ -624,7 +624,7 @@
   },
   {
    "d": "2026-12-30",
-   "s": 1
+   "s": 2
   }
  ]
 }
