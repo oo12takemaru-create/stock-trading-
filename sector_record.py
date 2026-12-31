@@ -146,7 +146,8 @@ def resolve(name, match, available):
 
 
 def main():
-    ai = collect_ai_sectors()
+    from kyujo import is_closed
+    ai = {d: v for d, v in collect_ai_sectors().items() if not is_closed(d)}   # 休場日の号は採点しない（2026-12-31〜）
     hm = collect_heatmap()
     print(f"AI: {len(ai)}日ぶん / heatmap: {len(hm)}日ぶん", file=sys.stderr)
 

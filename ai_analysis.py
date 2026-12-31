@@ -40,6 +40,8 @@ import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone, timedelta
 from pathlib import Path
 
+import kyujo
+
 JST = timezone(timedelta(hours=9))
 PAGES = "https://oo12takemaru-create.github.io/stock-trading-"
 DOCS = Path("docs")
@@ -280,10 +282,15 @@ def prev_analysis(dst):
     """前回のAI分析(答え合わせ用)。出力先ファイルのlatestを見る"""
     try:
         old = json.loads(Path(dst).read_text(encoding="utf-8"))
-        L = old.get("latest")
-        if not L:
+        latest = old.get("latest")
+        if not latest:
             return None, ["(前回分析なし)"]
-        return L, [
+        # 答え合わせの相手は営業日の号（2026-12-31〜）。休場日の号は採点しないので飛ばす。返す prev は今までどおり latest（履歴用）
+        L, skipped = kyujo.last_open_entry(old)
+        if not L:
+            return latest, ["(前回分析なし)"]
+        return latest, [
+            *([f"※ {'・'.join(skipped)} の号は東証の休場日の号。予想は採点しない（答え合わせに書かない）"] if skipped else []),
             f"日付: {L.get('date')}",
             f"スタンス: {L.get('stance')}",
             f"見出し: {L.get('headline')}",
@@ -352,12 +359,22 @@ def extra_material_lines(dst, prev):
         return []
 
 
+def last_open(dst):
+    """いちばん新しい営業日の号（成績の材料用）。無ければ None"""
+    try:
+        return kyujo.last_open_entry(json.loads(Path(dst).read_text(encoding="utf-8")))[0]
+    except Exception:
+        return None
+
+
 def build_inputs(dst):
     now = datetime.now(JST)
     prev, prev_lines = prev_analysis(dst)
+    closed = kyujo.is_closed(now.date())
     parts = [
         f"# AI朝刊 入力データ ({now.strftime('%Y-%m-%d %H:%M')} JST)",
         "",
+        *([f"## ★{kyujo.lead(now.strftime('%Y-%m-%d'))}★", "日本株の予想は書かない。海外の動きだけを書く", ""] if closed else []),
         "## ★機械が決めた今日のスタンス(3軸スコア)",
         *score3_lines(),
         "",
@@ -381,16 +398,15 @@ def build_inputs(dst):
         "## 機関投資家・投機筋データ(当サイト独自集計・週次)",
         *institutional_lines(),
         "",
-        "## 前回のAI分析(答え合わせ用)",
-        *prev_lines,
-        "",
+        *([] if closed else ["## 前回のAI分析(答え合わせ用)", *prev_lines, ""]),
         "## 直近ニュース見出し",
         *fetch_rss(),
         "",
         "## 深掘りの材料（当サイトの集計・数字だけ）",
         *deep_material_lines(),
         # 2026-11-17〜 いまの場面・温度計の ℃・朝刊の成績・読者の1タップ・今週の問い（取れたものだけ）
-        *extra_material_lines(dst, prev),
+        #   休場日は入れない（どれも日本株の予想と採点の材料）
+        *([] if closed else extra_material_lines(dst, last_open(dst))),
     ]
     return "\n".join(parts), prev
 
@@ -569,7 +585,7 @@ def validate(data, strict_body=None):
     # caution は 2026-12-09 に today_watch へ吸収（長さを増やさないため）。古い回答にあっても通す
     for k in ("headline", "stance", "stance_reason", "world_flow", "sectors",
               "today_watch", "turn_attack", "turn_defense"):
-        if k not in data:
+        if k not in data and not (data.get("market_closed") and k.startswith("turn_")):
             return f"キー欠落: {k}"
     if data.get("review"):
         for k in ("prev_date", "prev_stance", "result"):
@@ -577,7 +593,9 @@ def validate(data, strict_body=None):
                 return f"reviewのキー欠落: {k}"
     if data["stance"] not in STANCE_ORDER:
         return f"stance不正: {data['stance']}"
-    if not (1 <= len(data["world_flow"]) <= 6) or not (1 <= len(data["sectors"]) <= 8):
+    # 休場日の号（kyujo.apply_closed が印を付けたもの）は業種の風向きを出さない
+    sec_min = 0 if data.get("market_closed") else 1
+    if not (1 <= len(data["world_flow"]) <= 6) or not (sec_min <= len(data["sectors"]) <= 8):
         return "配列サイズ不正"
     # 一覧に無い業種名は落とす。採点の時点で弾くより、記録に残る時点で正しくしておく
     allowed = set()
@@ -642,6 +660,8 @@ def _extra():
 
 
 def build_prompt(dst, inputs, today):
+    if kyujo.is_closed(today):      # 休場日は予想を書かせない短い指示（2026-12-31〜）
+        return kyujo.closed_prompt(today, inputs, PROMPT_TEMPLATE, _deep_guide())
     guide, schema = _extra()
     return PROMPT_TEMPLATE.format(inputs=inputs, deep_guide=_deep_guide(),
                                   style=_style(dst, inputs, today),
@@ -995,7 +1015,7 @@ def finalize(data, label, s3, machine, prev, dst, now):
         history = old.get("history", [])
         if prev and prev.get("date") != date_str:
             history = [prev] + history
-        history = history[:7]
+        history = [kyujo.mark_past(e) for e in history[:7]]     # 休場日に出してしまった予想の号に印（文は残す）
     except Exception:
         pass
 
@@ -1036,6 +1056,9 @@ def run_answer(dst, answer_path, label, inputs_path="inputs.txt"):
     # 深掘り(deep)は先に単独で検査し、落ちたら deep だけ外す（本体は止めない）
     src = Path(inputs_path).read_text(encoding="utf-8") if inputs_path and Path(inputs_path).exists() else ""
     if isinstance(data, dict):
+        data.pop("market_closed", None)      # 機械だけが付ける印
+        if kyujo.apply_closed(data, now.strftime("%Y-%m-%d"), machine, src):
+            print("東証の休場日: 予想・業種・答え合わせの欄を外し、休みの知らせと海外の動きだけにした")
         check_deep(data, src)
         check_extras(data, src, dst, now.strftime("%Y-%m-%d"))
     err = validate(data)
@@ -1058,6 +1081,9 @@ def run_check(dst, answer_path, inputs_path="inputs.txt"):
     if not isinstance(data, dict):
         print("回答不正: dictでない")
         sys.exit(2)
+    data.pop("market_closed", None)
+    if kyujo.apply_closed(data, datetime.now(JST).strftime("%Y-%m-%d"), None, src):
+        print("東証の休場日の号: 予想・業種・答え合わせの欄は無くてよい（書いても取り込みで外す）")
     if check_deep(data, src):
         print("外れる欄: deep")
     dropped = check_extras(data, src, dst, datetime.now(JST).strftime("%Y-%m-%d"))
@@ -1101,6 +1127,8 @@ def run_api(dst):
         try:
             cand = call(prompt)
             if isinstance(cand, dict):
+                cand.pop("market_closed", None)
+                kyujo.apply_closed(cand, now.strftime("%Y-%m-%d"), machine, inputs)
                 check_deep(cand, inputs)
                 check_extras(cand, inputs, dst, now.strftime("%Y-%m-%d"))
             err = validate(cand)

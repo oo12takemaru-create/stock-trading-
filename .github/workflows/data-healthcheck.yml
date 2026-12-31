@@ -99,7 +99,7 @@ jobs:
                      or d.get("asof") or "")
               try:
                   dt = datetime.fromisoformat(upd).date()
-                  age = bizdays_between(dt, today)   # 営業日ベース
+                  age = bizdays_between(dt, today, path)   # 営業日ベース
               except Exception:
                   problems.append(f"{label}: updated が読めない ({upd!r})")
                   rows.append(f"| {label} | ❌ 日付不明 | {upd} |")
