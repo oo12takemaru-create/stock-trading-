@@ -75,6 +75,12 @@ def collect_ai_stances():
     return stances
 
 
+def open_days(by_date):
+    """日付をキーに持つ辞書から、東証の休場日を落とす"""
+    from kyujo import is_closed
+    return {d: v for d, v in by_date.items() if not is_closed(d)}
+
+
 def n225_prices():
     """日付 → {Close, Open}。始値が要るのは資産曲線のため（下の build_curve のコメント参照）
 
@@ -260,7 +266,8 @@ def main():
     same, nxt = build_returns(closes)
 
     # ── AI朝刊（当日リターンで採点）──
-    stances = collect_ai_stances()
+    # 休場日の号は採点しない（2026-12-31〜）。Yahoo が休場日の行を返しても成績に入らないようにここで落とす
+    stances = open_days(collect_ai_stances())
     ai_rows = []
     for d in sorted(stances):
         if d in same:

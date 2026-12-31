@@ -8,7 +8,7 @@
 
 ■ 許容日数の意味
   0 = その日のうちに更新されていること。夜23:43の点検はその日の全ジョブが
-      終わった後なので0でよい。祝日は誤検知しうるが、気づけないより軽い害。
+      終わった後なので0でよい。営業日は東証の休場日の表（cron-worker/src/holidays.js）で数える（2026-12-31〜）。
 
 ■ トップのバッジには1営業日の猶予を足す（slack=1）
   トップは朝も昼も描画される。その時点ではまだ当日の夕方ジョブが走っていないので、
@@ -18,6 +18,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
+import sys
 
 JST = timezone(timedelta(hours=9))
 
@@ -34,7 +35,7 @@ TARGETS = [
     # ★2026-10-24 米国株ヒートマップ★（heatmap-us.yml・cron-worker が米国東部の 9:45/12:30/16:15/18:00 に起こす）
     #   許容1営業日。米国の休場日（us_bizday.py）は続いても1日なので、休場の前後の場中の回が updated を進める
     #   （例: 感謝祭の木曜は動かないが、金曜の日本時間 23:45 ごろの回が入る。グッドフライデー明けは月曜夜の回）。
-    #   ここの営業日の数え方は日本の土日だけ（祝日を知らない）なので、米国の休場1日ぶんはこの「1」で吸収する。
+    #   ここの営業日の数え方は平日（RUNS_ON_JP_HOLIDAY）なので、米国の休場1日ぶんはこの「1」で吸収する。
     ("docs/heatmap_us.json",    "米国株ヒートマップ", 1),
     # ★2026-10-30 世界の値動きの地図★（world.yml・cron-worker が JST 7:00 火〜土／16:00・23:00 月〜金に起こす）。
     #   東証の休場日も動くので、ここの許容は1日（月曜の朝は金曜23時の回が最新＝1営業日）
@@ -141,12 +142,27 @@ TARGETS = [
 BOARD_SKIP = {"docs/board.json"}
 
 
-def bizdays_between(d1, d2):
-    """d1→d2 の営業日数（土日を除く。祝日は考慮しない＝安全側に厳しめ）"""
+# 東証の休場日も平日なら更新されるもの。平日で数える（休場日に止まったのを見逃さないため）
+RUNS_ON_JP_HOLIDAY = {"docs/heatmap_us.json", "docs/world.json", "docs/ai_analysis.json"}
+
+
+def _trading_day(d):
+    """東証が開いている日か。正本は cron-worker/src/holidays.js（check_freshness.py が読む）。
+    表を読めないときは土日だけで数える（以前の動き＝厳しめ。ここでトップの作り直しを止めない）"""
+    try:
+        from check_freshness import is_trading_day
+        return is_trading_day(d)
+    except (Exception, SystemExit) as e:
+        print(f"::warning::休場日の表を読めず土日だけで数える: {e}", file=sys.stderr)
+        return d.weekday() < 5
+
+
+def bizdays_between(d1, d2, path=None):
+    """d1→d2 の営業日数（土日と東証の休場日を除く）。path が RUNS_ON_JP_HOLIDAY なら平日の日数"""
     n, cur = 0, d1
     while cur < d2:
         cur += timedelta(days=1)
-        if cur.weekday() < 5:
+        if cur.weekday() < 5 and (path in RUNS_ON_JP_HOLIDAY or _trading_day(cur)):
             n += 1
     return n
 
@@ -199,8 +215,8 @@ def before_update(path, updated, now=None):
     return updated >= prev
 
 
-def age_of(path, today):
-    """更新からの営業日数。読めない・日付が無いときは None"""
+def age_of(path, today, key=None):
+    """更新からの営業日数。読めない・日付が無いときは None。key は TARGETS の書き方のパス"""
     try:
         d = json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception:
@@ -209,7 +225,7 @@ def age_of(path, today):
     upd = (d.get("updated") or (d.get("latest") or {}).get("updated")
            or d.get("asof") or "")
     try:
-        return bizdays_between(datetime.fromisoformat(upd).date(), today)
+        return bizdays_between(datetime.fromisoformat(upd).date(), today, key)
     except Exception:
         return None
 
@@ -270,7 +286,7 @@ def stale_list(root=".", now=None, slack=0, skip=None):
     for path, label, tol in TARGETS:
         if path in skip:
             continue
-        age = age_of(root / path, today)
+        age = age_of(root / path, today, path)
         if age is None or age <= tol + slack:
             continue
         out.append({"f": Path(path).name, "label": label, "age": age, "tol": tol})
@@ -297,7 +313,7 @@ def freshness_table(root=".", now=None, slack=1):
             upd = (d.get("updated") or (d.get("latest") or {}).get("updated") or d.get("asof") or None)
         except Exception:
             pass
-        age = age_of(root / path, today)
+        age = age_of(root / path, today, path)
         state = ("unknown" if age is None else "ok" if age <= tol
                  else "wait" if age <= tol + slack else "stale")
         out.append({"f": path.replace("docs/", ""), "label": label, "tol": tol,
