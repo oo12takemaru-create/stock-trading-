@@ -1,10 +1,10 @@
 {
- "updated": "2026-12-31T02:29:47+09:00",
+ "updated": "2027-01-01T02:39:56+09:00",
  "note": "内部確認用。サイトには出さない。r20＝判定日の翌営業日始値→20営業日後終値（%）",
- "total": 26727,
+ "total": 26731,
  "sources": {
   "ai": {
-   "count": 67,
+   "count": 68,
    "scored_r20": 46,
    "r20_mean": -4.27,
    "r20_up_rate": 26.1
@@ -22,7 +22,7 @@
    "r20_up_rate": 39.2
   },
   "movers": {
-   "count": 9529,
+   "count": 9531,
    "scored_r20": 7511,
    "r20_mean": -2.51,
    "r20_up_rate": 43.0
@@ -34,7 +34,7 @@
    "r20_up_rate": 36.4
   },
   "score3": {
-   "count": 60,
+   "count": 61,
    "scored_r20": 39,
    "r20_mean": -3.99,
    "r20_up_rate": 28.2
@@ -59,7 +59,7 @@
   },
   "treasure_quiet": {
    "count": 9640,
-   "scored_r20": 6317,
+   "scored_r20": 6318,
    "r20_mean": -1.77,
    "r20_up_rate": 37.8
   }
