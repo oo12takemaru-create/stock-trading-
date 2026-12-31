@@ -93,6 +93,29 @@ def world_flow_lines(periods=("d5", "d20", "ytd"), tickers=None):
     return out
 
 
+WORLD_MAX_HOURS = 72      # 土曜7時の回 → 月曜6時の朝刊は47時間。これより古ければ渡さない
+
+
+def world_more_lines(w, now):
+    """world.json のうち FLOW_TICKERS に無いもの（朝刊用・2026-12-31〜）。MAX_CHARS の外の別の節で渡す。
+    前の日の値しか無い指数（stale）と取れなかったものは出さない。world.json が古ければ値を出さない"""
+    if not w:
+        return []
+    upd = datetime.fromisoformat(w["updated"])
+    if now - upd > timedelta(hours=WORLD_MAX_HOURS):
+        print(f"::warning::world.json が古い（{w['updated']}）。世界の値動きの残りを材料に入れない")
+        return [f"(データが {upd.month}/{upd.day} から更新されていないため入れない)"]
+    out = [f"{upd.month}/{upd.day} {w.get('edition_label') or ''}。値（最終の取引日） 1日/5日/20日の騰落%（金利は%pt）"]
+    for i in w.get("items", []):
+        if not i.get("ok") or i.get("stale") or i["t"] in FLOW_TICKERS:
+            continue
+        r, nd = i.get("r") or {}, 3 if i.get("k") == "rate" else 2
+        p = f"{i['p']:,.{3 if i['p'] < 10 else 2}f}"
+        out.append(f"  {i['n']}: {p}（{int(i['d'][5:7])}/{int(i['d'][8:])}） "
+                   + " / ".join(_f(r.get(k), nd) for k in ("d1", "d5", "d20")))
+    return out if len(out) > 1 else []
+
+
 # ------------------------------------------------------------------ 歴史の物差し
 
 def _last_change(t, unit):
