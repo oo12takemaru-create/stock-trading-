@@ -1,0 +1,40 @@
+{
+ "target_date": "2026-12-29",
+ "generated_at": "2026-12-30T21:03:50+09:00",
+ "jiai": "弱気(75日線の下)",
+ "rows": [
+  {
+   "judge": "watch",
+   "code": "9843",
+   "name": "ニトリHD",
+   "sector": "小売",
+   "kairi": -6.56
+  },
+  {
+   "judge": "watch",
+   "code": "3092",
+   "name": "ZOZO",
+   "sector": "ECファッション",
+   "kairi": -5.37
+  },
+  {
+   "judge": "watch",
+   "code": "2503",
+   "name": "キリンHD",
+   "sector": "飲料",
+   "kairi": -4.55
+  }
+ ],
+ "asof": "2026-12-30",
+ "stale": false,
+ "signals_today_date": "2026-12-30",
+ "is_halt": false,
+ "signals_today_count": 0,
+ "signals_today_by_strategy": {
+  "MOMENTUM": 0,
+  "BNF-LITE": 0,
+  "MINERVINI": 0
+ },
+ "signal_of_day": null,
+ "note": "target_date は乖離率上位3件(rows)の対象日で、終値確定を待つため1営業日前になります。signals_today_date は当日シグナルの日付で、両者は別の日付になり得ます。signal_of_day.carried_over が true の銘柄は、前営業日以前にも条件を満たしていたものです。"
+}

@@ -1,0 +1,80 @@
+name: AI Record Daily (kaburadar.jp)
+
+# AI朝刊・地合い判定の成績を機械採点して docs/ai_record.json に公開
+# git履歴から過去の全スタンスを復元するため fetch-depth: 0 が必須。
+# JST 17:53 = UTC 08:53（引け後、当日の終値で採点できる時間）
+on:
+  schedule:
+    - cron: '53 8 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-record
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository (full history)
+        uses: actions/checkout@v4
+        with:
+          # ★main のルールセットを通すため deploy key で checkout する★
+          #   bypass に入れられるのは Deploy key だけなので、GITHUB_TOKEN の
+          #   push（github-actions[bot]）は「PR 必須」に弾かれる。
+          #   ★DEPLOY_KEY が未設定なら空文字＝無視され、今までどおり token で動く。★
+          #   （actions/checkout は ssh-key が空なら token 経路に落ちる）
+          ssh-key: ${{ secrets.DEPLOY_KEY }}
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      - name: Install dependencies
+        # xlrd = verify_crash.py の CAPE（Shiller教授の ie_data.xls）を読むため（2026-12-08）
+        run: pip install -q yfinance pandas xlrd
+
+      # 2026-11-17〜 最新日の終値の取りこぼしで前営業日の行を落とさない（fill_latest）・
+      #   前の版より採点が減る/最新の採点済みの日が古くなる版は書かない（前の版を残して警告だけ）
+      - name: Test (前営業日の行を落とさない)
+        run: python -X utf8 tests/test_ai_record_guard.py
+
+      - name: Build ai_record.json
+        run: python -X utf8 ai_record.py
+
+      # セクターの風向きの答え合わせ。heatmapの過去版もgit履歴から読むので
+      # fetch-depth: 0 の同じジョブに置く
+      - name: Build sector_record.json
+        run: python -X utf8 sector_record.py
+
+      # 判定の検証（温度計の遡及・AI朝刊の比較）。ai_record.json を読むのでこの後に置く。
+      # 指数の取得に失敗しても、ここで止めずに前回の verify.json を残す
+      - name: Build verify.json
+        continue-on-error: true
+        run: python -X utf8 verify.py
+
+      # 暴落の傾斜計の遡及検証（検証3）。監視341銘柄を落とすので少し重い
+      - name: Build verify_crash.json
+        continue-on-error: true
+        run: python -X utf8 verify_crash.py
+
+      - name: Commit ai_record.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -f docs/ai_record.json docs/sector_record.json docs/verify.json docs/verify_crash.json
+          if git diff --staged --quiet; then
+            echo "変更なし"
+            exit 0
+          fi
+          git commit -m "📊 成績表・セクター答え合わせを更新"
+          git pull --rebase origin main
+          git push
