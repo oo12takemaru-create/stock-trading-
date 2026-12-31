@@ -215,7 +215,7 @@ def test_apply_rollback():
     supabase_io._request = store.request
     supabase_io.credentials = lambda: ("http://x", "k")
     asr.yf_splits = lambda t: {EX: 5.0}
-    asr.yf_closes = lambda t, a, b: {pd.Timestamp("2026-09-07"): 15710.0, pd.Timestamp("2026-11-18"): 14722.0}
+    asr.yf_closes = lambda t, a, b, dividends=True: {pd.Timestamp("2026-09-07"): 15710.0, pd.Timestamp("2026-11-18"): 14722.0}
     asr.fixed_end = lambda: END
     asr.check_decisions = lambda *a, **k: (0, 0)
     bdir = tempfile.mkdtemp()

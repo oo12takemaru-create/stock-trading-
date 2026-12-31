@@ -124,6 +124,8 @@ jobs:
           # 見張りが止めた銘柄が分割の疑いなら、ここに見立てと調整の道具の打ち方が出る（2026-12-01）。
           # 下の「Mail the owner on failure」が失敗のメールに載せる。自動では直さない
           SPLIT_HINT_FILE: split_hint.txt
+          # 分割で値段を直したときの控え（直す前の値段だけ）。下の「Keep the split backup」が残す
+          SPLIT_BACKUP_DIR: split-backup
         run: |
           # ★ python ... | tee は tee の終了コードになるので、失敗が success になる。
           #    pipefail を付けて Python の失敗をそのまま落とす（2026-09-06 に実際に踏んだ）。
@@ -131,6 +133,15 @@ jobs:
           python precompute/update_metrics.py \
             --days "${{ github.event.inputs.days || '5' }}" \
             | tee update.log
+
+      # 戻すとき: 成果物を落として tools/adjust_split_rows.py --rollback 控え.json.gz --preview
+      - name: Keep the split backup
+        if: always() && hashFiles('split-backup/**') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: split-backup-${{ github.run_id }}-${{ github.run_attempt }}
+          path: split-backup/
+          retention-days: 90
 
       # 規定値ポートフォリオの成績（＝サイトの公開数字と同じ計算）を作り直す。
       # 分割利確・サーキットブレーカー・同セクター上限を含むので Python が正本。

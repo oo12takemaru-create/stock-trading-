@@ -32,7 +32,7 @@
      直す前と後で完全に一致する。公開の期間（〜END）は株数・損益（円）まで完全に一致する。
      浮動小数の許容では見ない。
 
-■ 使い方（本人が実行する。CI からは呼ばない）
+■ 使い方（手で直すとき。CI では precompute/split_sync.py が、公式の分割の一覧と合う銘柄だけに使う）
     python tools/adjust_split_rows.py --dry   --ticker 6861.T --ratio 5 --ex-date 2026-11-19 --env-file ../ruletrade-app/.env.local
         … 直す行の一覧（旧→新）と件数を出すだけ（読み取りのみ）
     python tools/adjust_split_rows.py --apply --expect N --ticker 6861.T --ratio 5 --ex-date 2026-11-19 --env-file ...
@@ -240,12 +240,12 @@ def yf_splits(ticker):
     return {pd.Timestamp(d).tz_localize(None).normalize(): float(k) for d, k in raw.items() if float(k) > 0}
 
 
-def yf_closes(ticker, first, last):
-    """今回取った終値（調整済み。前計算と同じ auto_adjust=True）{日付: 値}"""
+def yf_closes(ticker, first, last, dividends=True):
+    """今回取った終値 {日付: 値}。dividends=False なら分割だけ調整した値（配当の調整を含まない）"""
     import yfinance as yf
     raw = yf.download(ticker, start=(pd.Timestamp(first) - pd.Timedelta(days=7)).date().isoformat(),
                       end=(pd.Timestamp(last) + pd.Timedelta(days=2)).date().isoformat(),
-                      auto_adjust=True, progress=False, threads=False)
+                      auto_adjust=dividends, progress=False, threads=False)
     if raw is None or len(raw) == 0:
         raise SystemExit("★yfinance から %s の値を取れませんでした。時間をおいて再実行してください。" % ticker)
     if isinstance(raw.columns, pd.MultiIndex):
@@ -292,8 +292,11 @@ def plan(ticker, ratio, ex_date):
         return [], [], rows
 
     # 4. 1行ずつ、今回取った値との比
-    fresh = yf_closes(ticker, rows[0]["date"], rows[-1]["date"])
-    todo, done, bad = classify(rows, fresh, ratio)
+    #    まず分割だけ調整した値と比べる。提供元の配当の調整が誤っていても比を取り違えない
+    #    （2026-12-29 の 6856.T）。合わない行があれば、配当も調整した値で見る
+    todo, done, bad = classify(rows, yf_closes(ticker, rows[0]["date"], rows[-1]["date"], dividends=False), ratio)
+    if bad:
+        todo, done, bad = classify(rows, yf_closes(ticker, rows[0]["date"], rows[-1]["date"]), ratio)
     if bad:
         raise SystemExit("★今回取った値との比が、分割にも調整済みにも合わない行が %d 行あります。止めます:\n    %s"
                          % (len(bad), "\n    ".join("%s %s" % (r["date"], why) for r, why in bad[:10])))
@@ -349,7 +352,9 @@ def _rest_same(a, b):
     return True
 
 
-def write_backup(ticker, ratio, ex_date, todo, backup_dir):
+def write_backup(ticker, ratio, ex_date, todo, backup_dir, prices_only=False):
+    if prices_only:     # CI の控えは公開リポジトリの成果物になるので、変える列だけを残す
+        todo = [{c: r.get(c) for c in ("ticker", "date") + PRICE_COLUMNS} for r in todo]
     os.makedirs(backup_dir, exist_ok=True)
     stamp = dt.datetime.now().strftime("%Y%m%d_%H%M%S")
     path = os.path.join(backup_dir, "daily_metrics_split_%s_%s.json.gz" % (ticker.replace(".", "_"), stamp))
@@ -379,14 +384,14 @@ def _write_one(ticker, old, target, path):
                              "ここで止めます。控え: %s" % (ticker, old["date"], what, path))
 
 
-def apply(ticker, ratio, ex_date, todo, expect, backup_dir):
+def apply(ticker, ratio, ex_date, todo, expect, backup_dir, prices_only=False):
     if expect is None or expect != len(todo):
         raise SystemExit("★直す行は %d 行です。--expect %s と合わないので、何もしないで止めます。"
                          "--dry で一覧を見てから --expect に件数を渡してください。" % (len(todo), expect))
     if not todo:
         log("直す行はありません。何もしません。")
         return 0
-    path = write_backup(ticker, ratio, ex_date, todo, backup_dir)
+    path = write_backup(ticker, ratio, ex_date, todo, backup_dir, prices_only)
     log("控えを保存して読み戻しました: %s（%d 行）" % (path, len(todo)))
     for r in todo:
         _write_one(ticker, r, new_prices(r, ratio), path)
@@ -419,7 +424,7 @@ def rollback(path, expect, preview):
         if not all(_close(now[0].get(c), new[c]) for c in PRICE_COLUMNS):
             raise SystemExit("★%s %s は、元の値でも直した値でもない値になっています。上書きしないで止めます。"
                              % (ticker, r["date"]))
-        todo.append(r)
+        todo.append(dict(now[0], **old))     # ほかの列は今の値のまま（控えが値段の列だけでも戻せる）
     log("戻す行: %d" % len(todo))
     if preview:
         for r in todo:
