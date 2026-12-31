@@ -332,6 +332,7 @@ NEWS_DROP = re.compile(
     r"|死亡|死傷|死去|事故|墜落|殺人|殺害|刺され|逮捕|容疑|詐欺|火災|行方不明|爆破予告|性的|性暴力|わいせつ|猫|犬|パンダ|うどん|すし店")
 NEWS_GEO = re.compile(r"軍事|空爆|ミサイル|攻撃|侵攻|停戦|戦闘|砲撃")   # 戦争・紛争の見出しは「死亡」などがあっても残す
 MD_RE = re.compile(r"(\d{1,2})月(\d{1,2})日")
+STAMP_RE = re.compile(r"（\d{1,2}/\d{1,2} \d{1,2}時）$")      # 2026-12-31〜 朝刊の材料が見出しの末尾に付ける日時
 
 
 def news_ok(title, sunday):
@@ -374,7 +375,7 @@ def week_news(mon, fri, fetch=None, sunday=None):
                 m = re.match(r"\[([^\]]+)\]\s*(.+)$", ln.strip())
                 if not m or "取得失敗" in m.group(2) or m.group(2).startswith("【動画】"):
                     continue
-                t = m.group(2).strip()
+                t = STAMP_RE.sub("", m.group(2).strip())
                 today.setdefault(m.group(1), []).append(t)
                 if t in seen or not news_ok(t, sunday):
                     continue

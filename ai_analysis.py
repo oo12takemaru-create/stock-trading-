@@ -9,10 +9,11 @@ docs/ai_analysis.json に出力する。GitHub Actionsから実行される(PC�
   2. CME日経先物と現物の乖離 = 寄り付き想定
   3. 前営業日に資金が流入したセクター(出来高急増×上昇・当サイト集計)
   4. 運営者の自動売買システムの地合い判定
-  5. 今後7日以内の大型イベント
+  5. 今後7日以内の大型イベント＋8〜30日先の予定
   6. 当サイト独自の機関投資家データ(CFTC投機筋・JPX投資部門別)
   7. 前回のAI分析(答え合わせ用)
-  8. NHK/Yahooの経済・国際ニュース見出し
+  8. NHK/Yahooの経済・国際ニュース見出し(日時つき・48時間以内だけ)
+  9. 世界の値動きの残り(world.json のうち「深掘りの材料」に入らない分)
 
 ガードレール:
   - 個別銘柄の言及・推奨は禁止(プロンプトで強制 + 出力検証で弾く)
@@ -38,6 +39,7 @@ import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, timezone, timedelta
+from email.utils import parsedate_to_datetime
 from pathlib import Path
 
 import kyujo
@@ -56,12 +58,15 @@ DOCS = Path("docs")
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "").strip() or "claude-fable-5-2"
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "").strip() or "gemini-2.5-flash"
 
+# NHK は 2026-08-09 に www3.nhk.or.jp/rss/news/ の更新が止まった（応答は200のまま）。2026-12-31 に今の配信先へ
 RSS_FEEDS = [
-    ("NHK 経済",  "https://www3.nhk.or.jp/rss/news/cat5.xml"),
-    ("NHK 国際",  "https://www3.nhk.or.jp/rss/news/cat6.xml"),
+    ("NHK 経済",  "https://news.web.nhk/n-data/conf/na/rss/cat5.xml"),
+    ("NHK 国際",  "https://news.web.nhk/n-data/conf/na/rss/cat6.xml"),
     ("Yahoo 経済", "https://news.yahoo.co.jp/rss/topics/business.xml"),
     ("Yahoo 国際", "https://news.yahoo.co.jp/rss/topics/world.xml"),
 ]
+
+RSS_MAX_HOURS = 48      # これより古い見出しは「直近ニュース」に入れない
 
 MARKET_TICKERS = {
     "^N225":  "日経平均",
@@ -244,16 +249,17 @@ def schedule_events():
     return [(e["d"], f"{e['t']} {e['time']}") for e in sc]
 
 
-def upcoming_events():
+def upcoming_events(first=0, last=7, none="(7日以内の大型イベントなし)"):
+    """first〜last 日先の予定。近い予定（構えを下げる判断に使う）と先の予定は節を分けて渡す"""
     today = datetime.now(JST).date()
     lines = []
     for d, label in schedule_events():
         ev = date.fromisoformat(d)
         delta = (ev - today).days
-        if 0 <= delta <= 7:
+        if first <= delta <= last:
             when = "今日" if delta == 0 else ("明日" if delta == 1 else f"{delta}日後({ev.month}/{ev.day})")
             lines.append(f"{when}: {label}")
-    return lines or ["(7日以内の大型イベントなし)"]
+    return lines or [none]
 
 
 def institutional_lines():
@@ -301,22 +307,47 @@ def prev_analysis(dst):
         return None, ["(前回分析なし)"]
 
 
+def _pub_jst(item):
+    """RSS の pubDate → 日本時間。無い・読めないときは None"""
+    try:
+        d = parsedate_to_datetime(item.findtext("pubDate").strip())
+        return (d if d.tzinfo else d.replace(tzinfo=timezone.utc)).astimezone(JST)
+    except Exception:
+        return None
+
+
+def _md_h(d):
+    return f"{d.month}/{d.day} {d.hour}時"
+
+
+def feed_lines(label, root, now, max_per_feed=8):
+    """1つの配信元の見出し。日時つき・RSS_MAX_HOURS 以内だけ・並びは配信元のまま。
+    新しい見出しが0本なら「止まっている」と材料に出し、Actions のログにも警告を出す
+    （2026-08〜12 に、応答は200のまま中身が8月で止まった NHK を約5か月「直近」として渡していた）。
+    日時の無い見出しは新しさを確かめられないので入れない"""
+    rows = [(it.findtext("title").strip(), _pub_jst(it)) for it in root.findall(".//item")
+            if (it.findtext("title") or "").strip()]
+    fresh = [(t, d) for t, d in rows if d and now - d <= timedelta(hours=RSS_MAX_HOURS)]
+    if fresh:
+        return [f"[{label}] {t}（{_md_h(d)}）" for t, d in fresh[:max_per_feed]]
+    newest = max((d for _t, d in rows if d), default=None)
+    why = f"いちばん新しい見出しは {newest.year}/{_md_h(newest)}" if newest else f"日時の読める見出しなし・全{len(rows)}本"
+    print(f"::warning::ニュースの配信元が止まっている: {label}（{RSS_MAX_HOURS}時間以内の見出しが0本・{why}）")
+    # 行頭を [ にしない: qa_material.week_news が見出しとして拾わないように
+    return [f"※ {label}: この配信元は止まっている（{RSS_MAX_HOURS}時間以内の見出しが0本・{why}）。朝刊には書かない"]
+
+
 def fetch_rss(max_per_feed=8):
     out = []
+    now = datetime.now(JST)
     for label, url in RSS_FEEDS:
         try:
             req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
             with urllib.request.urlopen(req, timeout=20) as r:
                 root = ET.fromstring(r.read())
-            n = 0
-            for it in root.findall(".//item"):
-                t = it.find("title")
-                if t is not None and t.text:
-                    out.append(f"[{label}] {t.text.strip()}")
-                    n += 1
-                if n >= max_per_feed:
-                    break
+            out += feed_lines(label, root, now, max_per_feed)
         except Exception as e:
+            print(f"::warning::ニュースの見出しを取得できず: {label}: {e}")
             out.append(f"[{label}] (取得失敗: {e})")
     return out
 
@@ -346,6 +377,16 @@ def deep_material_lines():
         return deep_material.morning_material() or ["(取得できず)"]
     except Exception as e:
         print(f"深掘りの材料を作れず: {e}", file=sys.stderr)
+        return ["(取得できず)"]
+
+
+def world_more_lines():
+    """世界の値動きの残り（深掘りの材料に入らない国・商品・為替・金利）。取れなくても朝刊は止めない"""
+    try:
+        import deep_material
+        return deep_material.world_more_lines(load_site_json("world.json"), datetime.now(JST)) or ["(取得できず)"]
+    except Exception as e:
+        print(f"世界の値動きの残りを作れず: {e}", file=sys.stderr)
         return ["(取得できず)"]
 
 
@@ -395,6 +436,9 @@ def build_inputs(dst):
         "## 今後7日以内の大型イベント(日本時間)",
         *upcoming_events(),
         "",
+        "## 8〜30日先の予定(日本時間・先の見通し用。構えを下げる理由には使わない)",
+        *upcoming_events(8, 30, "(予定なし)"),
+        "",
         "## 機関投資家・投機筋データ(当サイト独自集計・週次)",
         *institutional_lines(),
         "",
@@ -404,6 +448,9 @@ def build_inputs(dst):
         "",
         "## 深掘りの材料（当サイトの集計・数字だけ）",
         *deep_material_lines(),
+        "",
+        "## 世界の値動きの残り（上の「世界のお金の流れ」に無いもの）",
+        *world_more_lines(),
         # 2026-11-17〜 いまの場面・温度計の ℃・朝刊の成績・読者の1タップ・今週の問い（取れたものだけ）
         #   休場日は入れない（どれも日本株の予想と採点の材料）
         *([] if closed else extra_material_lines(dst, last_open(dst))),
