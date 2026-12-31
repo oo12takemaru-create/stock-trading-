@@ -2,6 +2,26 @@
  "issues": [
   {
    "kind": "morning",
+   "date": "2027-01-01",
+   "issue": 59,
+   "title": "今日は東証は休み。次に開くのは1/4（月）",
+   "stance": "lean_defense",
+   "machine": "lean_defense",
+   "first": "今日は東証は休み。",
+   "watch": "今日は東証は休み。",
+   "chars": 977,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
+   "kind": "morning",
    "date": "2026-12-31",
    "issue": 59,
    "title": "米株安の朝、61,060円より下で引ける予想",
@@ -1382,5 +1402,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2026-12-31T06:18:23+09:00"
+ "updated": "2027-01-01T06:17:53+09:00"
 }
