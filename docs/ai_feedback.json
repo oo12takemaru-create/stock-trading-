@@ -1,6 +1,23 @@
 {
  "issues": [
   {
+   "kind": "sat",
+   "date": "2027-01-02",
+   "issue": null,
+   "title": "米国株安をよそに、広く上がった年末3日間",
+   "first": "日経平均は3日間で+1.35%、TOPIXは+1.97%と広く上がりました",
+   "chars": 1450,
+   "m": {
+    "ga4_views": null,
+    "ga4_sec": null,
+    "tap_good": null,
+    "tap_bad": null,
+    "x_imp": null,
+    "x_eng": null
+   },
+   "note": ""
+  },
+  {
    "kind": "morning",
    "date": "2027-01-01",
    "issue": 59,
@@ -1402,5 +1419,5 @@
   "x_imp": "X: その号を紹介した投稿の表示回数",
   "x_eng": "X: その投稿の反応（いいね＋リポスト＋返信）"
  },
- "updated": "2027-01-01T06:17:53+09:00"
+ "updated": "2027-01-02T08:12:38+09:00"
 }
