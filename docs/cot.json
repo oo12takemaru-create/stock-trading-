@@ -1,73 +1,73 @@
 {
- "updated": "2026-12-26T11:47:27+09:00",
- "report_date": "2026-12-21",
+ "updated": "2027-01-02T09:31:03+09:00",
+ "report_date": "2026-12-28",
  "source": "CFTC Commitments of Traders (legacy, futures only, non-commercial)",
  "items": [
   {
    "key": "jpy",
    "label": "日本円",
-   "date": "2026-12-21",
-   "long": 162988,
-   "short": 145476,
-   "net": 17512,
-   "net_prev": 4824,
-   "change": 12688,
-   "open_interest": 371632
+   "date": "2026-12-28",
+   "long": 154940,
+   "short": 154474,
+   "net": 466,
+   "net_prev": 17512,
+   "change": -17046,
+   "open_interest": 372280
   },
   {
    "key": "sp500",
    "label": "S&P500 (E-mini)",
-   "date": "2026-12-21",
-   "long": 256862,
-   "short": 369013,
-   "net": -112151,
-   "net_prev": -46234,
-   "change": -65917,
-   "open_interest": 1873642
+   "date": "2026-12-28",
+   "long": 240213,
+   "short": 382876,
+   "net": -142663,
+   "net_prev": -112151,
+   "change": -30512,
+   "open_interest": 1874501
   },
   {
    "key": "nasdaq",
    "label": "ナスダック100 (mini)",
-   "date": "2026-12-21",
-   "long": 76870,
-   "short": 35661,
-   "net": 41209,
-   "net_prev": 22343,
-   "change": 18866,
-   "open_interest": 259330
+   "date": "2026-12-28",
+   "long": 73359,
+   "short": 33069,
+   "net": 40290,
+   "net_prev": 41209,
+   "change": -919,
+   "open_interest": 260119
   },
   {
    "key": "nikkei",
    "label": "日経平均先物(円建て)",
-   "date": "2026-12-21",
-   "long": 6153,
-   "short": 3680,
-   "net": 2473,
-   "net_prev": 2603,
-   "change": -130,
-   "open_interest": 20591
+   "date": "2026-12-28",
+   "long": 5590,
+   "short": 3844,
+   "net": 1746,
+   "net_prev": 2473,
+   "change": -727,
+   "open_interest": 21690
   },
   {
    "key": "gold",
    "label": "金",
-   "date": "2026-12-21",
-   "long": 219516,
-   "short": 49703,
-   "net": 169813,
-   "net_prev": 168557,
-   "change": 1256,
-   "open_interest": 370718
+   "date": "2026-12-28",
+   "long": 211767,
+   "short": 45708,
+   "net": 166059,
+   "net_prev": 169813,
+   "change": -3754,
+   "open_interest": 370175
   },
   {
    "key": "wti",
    "label": "WTI原油",
-   "date": "2026-12-21",
-   "long": 64824,
-   "short": 72102,
-   "net": -7278,
-   "net_prev": -12435,
-   "change": 5157,
-   "open_interest": 677549
+   "date": "2026-12-28",
+   "long": 62810,
+   "short": 73869,
+   "net": -11059,
+   "net_prev": -7278,
+   "change": -3781,
+   "open_interest": 679269
   }
  ]
 }
