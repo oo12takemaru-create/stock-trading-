@@ -1,9 +1,9 @@
 {
- "updated": "2026-12-02T15:54:54+00:00",
+ "updated": "2027-01-02T01:02:56+00:00",
  "price_source": "^N225 日足（Yahoo Finance）",
  "period": {
   "from": "2010-01-04",
-  "to": "2026-12-01"
+  "to": "2026-12-30"
  },
  "year_from": 2013,
  "windows": {
@@ -244,18 +244,25 @@
       "from": 3.75,
       "to": 4.0,
       "chg": 0.25
+     },
+     {
+      "d": "2026-12-09",
+      "prev": "2026-10-28",
+      "from": 4.0,
+      "to": 4.25,
+      "chg": 0.25
      }
     ],
     "水準が取れず除外": 0,
-    "反応日が取れず除外": 9
+    "反応日が取れず除外": 8
    },
-   "n_all": 110,
+   "n_all": 111,
    "range": {
-    "base_mean_pct": 1.23,
+    "base_mean_pct": 1.233,
     "利上げ": {
-     "n": 21,
-     "mean_pct": 1.219,
-     "ratio": 0.99
+     "n": 22,
+     "mean_pct": 1.258,
+     "ratio": 1.02
     },
     "据え置き": {
      "n": 78,
@@ -271,19 +278,19 @@
    "groups": {
     "d0": {
      "利上げ": {
-      "n": 21,
-      "mean_pct": 0.0,
-      "median_pct": 0.065,
-      "up_rate": 52.4,
+      "n": 22,
+      "mean_pct": 0.035,
+      "median_pct": 0.085,
+      "up_rate": 54.5,
       "max_pct": 3.46,
       "min_pct": -2.84,
-      "p_mean": 0.9992,
-      "p_up": 1.0,
+      "p_mean": 0.8933,
+      "p_up": 0.8318,
       "base_mean_pct": 0.064,
       "base_up_rate": 53.5,
-      "diff_mean_pt": -0.064,
-      "diff_up_pt": -1.1,
-      "p_vs_base": 0.8169,
+      "diff_mean_pt": -0.029,
+      "diff_up_pt": 1.0,
+      "p_vs_base": 0.9135,
       "verdict": "効いていない"
      },
      "据え置き": {
@@ -299,7 +306,7 @@
       "base_up_rate": 53.5,
       "diff_mean_pt": -0.259,
       "diff_up_pt": -7.3,
-      "p_vs_base": 0.1252,
+      "p_vs_base": 0.1251,
       "verdict": "効いていない"
      },
      "利下げ": {
@@ -315,25 +322,25 @@
       "base_up_rate": 53.5,
       "diff_mean_pt": 0.437,
       "diff_up_pt": 26.5,
-      "p_vs_base": 0.2143,
+      "p_vs_base": 0.2144,
       "verdict": "件数不足"
      }
     },
     "d1": {
      "利上げ": {
-      "n": 21,
-      "mean_pct": -0.485,
-      "median_pct": -0.125,
-      "up_rate": 42.9,
+      "n": 22,
+      "mean_pct": -0.634,
+      "median_pct": -0.238,
+      "up_rate": 40.9,
       "max_pct": 1.38,
       "min_pct": -4.51,
-      "p_mean": 0.1706,
-      "p_up": 0.6636,
-      "base_mean_pct": 0.063,
+      "p_mean": 0.0909,
+      "p_up": 0.5235,
+      "base_mean_pct": 0.064,
       "base_up_rate": 53.5,
-      "diff_mean_pt": -0.548,
-      "diff_up_pt": -10.6,
-      "p_vs_base": 0.1245,
+      "diff_mean_pt": -0.698,
+      "diff_up_pt": -12.6,
+      "p_vs_base": 0.0649,
       "verdict": "効いていない"
      },
      "据え置き": {
@@ -345,11 +352,11 @@
       "min_pct": -5.81,
       "p_mean": 0.7137,
       "p_up": 0.5716,
-      "base_mean_pct": 0.063,
+      "base_mean_pct": 0.064,
       "base_up_rate": 53.5,
-      "diff_mean_pt": 0.01,
+      "diff_mean_pt": 0.009,
       "diff_up_pt": 0.3,
-      "p_vs_base": 0.9614,
+      "p_vs_base": 0.9661,
       "verdict": "効いていない"
      },
      "利下げ": {
@@ -361,11 +368,11 @@
       "min_pct": -2.84,
       "p_mean": 0.8613,
       "p_up": 1.0,
-      "base_mean_pct": 0.063,
+      "base_mean_pct": 0.064,
       "base_up_rate": 53.5,
-      "diff_mean_pt": -0.151,
+      "diff_mean_pt": -0.152,
       "diff_up_pt": -3.5,
-      "p_vs_base": 0.765,
+      "p_vs_base": 0.7632,
       "verdict": "件数不足"
      }
     }
@@ -373,22 +380,22 @@
    "between": {
     "d0": {
      "利上げ vs 据え置き": {
-      "n_a": 21,
+      "n_a": 22,
       "n_b": 78,
-      "mean_a_pct": 0.0,
+      "mean_a_pct": 0.035,
       "mean_b_pct": -0.195,
-      "diff_pt": 0.195,
-      "p_ttest": 0.5425,
-      "p_mannwhitney": 0.6969
+      "diff_pt": 0.23,
+      "p_ttest": 0.4601,
+      "p_mannwhitney": 0.603
      },
      "利上げ vs 利下げ": {
-      "n_a": 21,
+      "n_a": 22,
       "n_b": 10,
-      "mean_a_pct": 0.0,
+      "mean_a_pct": 0.035,
       "mean_b_pct": 0.501,
-      "diff_pt": -0.5,
-      "p_ttest": 0.2511,
-      "p_mannwhitney": 0.2628
+      "diff_pt": -0.465,
+      "p_ttest": 0.278,
+      "p_mannwhitney": 0.3192
      },
      "据え置き vs 利下げ": {
       "n_a": 78,
@@ -402,22 +409,22 @@
     },
     "d1": {
      "利上げ vs 据え置き": {
-      "n_a": 21,
+      "n_a": 22,
       "n_b": 78,
-      "mean_a_pct": -0.485,
+      "mean_a_pct": -0.634,
       "mean_b_pct": 0.073,
-      "diff_pt": -0.558,
-      "p_ttest": 0.1662,
-      "p_mannwhitney": 0.3531
+      "diff_pt": -0.707,
+      "p_ttest": 0.0927,
+      "p_mannwhitney": 0.2228
      },
      "利上げ vs 利下げ": {
-      "n_a": 21,
+      "n_a": 22,
       "n_b": 10,
-      "mean_a_pct": -0.485,
+      "mean_a_pct": -0.634,
       "mean_b_pct": -0.088,
-      "diff_pt": -0.397,
-      "p_ttest": 0.5156,
-      "p_mannwhitney": 0.5973
+      "diff_pt": -0.545,
+      "p_ttest": 0.3806,
+      "p_mannwhitney": 0.4768
      },
      "据え置き vs 利下げ": {
       "n_a": 78,
@@ -433,22 +440,22 @@
    "recent": {
     "d0": {
      "利上げ": {
-      "n": 1
+      "n": 2
      },
      "据え置き": {
-      "n": 17,
-      "mean_pct": -0.173,
-      "median_pct": -0.099,
-      "up_rate": 47.1,
+      "n": 16,
+      "mean_pct": -0.138,
+      "median_pct": -0.034,
+      "up_rate": 50.0,
       "max_pct": 2.03,
       "min_pct": -3.38,
-      "p_mean": 0.6118,
+      "p_mean": 0.7015,
       "p_up": 1.0,
-      "base_mean_pct": 0.096,
-      "base_up_rate": 53.1,
-      "diff_mean_pt": -0.269,
-      "diff_up_pt": -6.0,
-      "p_vs_base": 0.441
+      "base_mean_pct": 0.097,
+      "base_up_rate": 53.0,
+      "diff_mean_pt": -0.235,
+      "diff_up_pt": -3.0,
+      "p_vs_base": 0.5231
      },
      "利下げ": {
       "n": 6,
@@ -459,31 +466,31 @@
       "min_pct": -0.9,
       "p_mean": 0.5009,
       "p_up": 0.6875,
-      "base_mean_pct": 0.096,
-      "base_up_rate": 53.1,
-      "diff_mean_pt": 0.242,
-      "diff_up_pt": 13.6,
-      "p_vs_base": 0.6275
+      "base_mean_pct": 0.097,
+      "base_up_rate": 53.0,
+      "diff_mean_pt": 0.241,
+      "diff_up_pt": 13.7,
+      "p_vs_base": 0.6291
      }
     },
     "d1": {
      "利上げ": {
-      "n": 1
+      "n": 2
      },
      "据え置き": {
-      "n": 17,
-      "mean_pct": -0.171,
-      "median_pct": 0.178,
-      "up_rate": 58.8,
+      "n": 16,
+      "mean_pct": -0.236,
+      "median_pct": 0.163,
+      "up_rate": 56.2,
       "max_pct": 4.03,
       "min_pct": -5.81,
-      "p_mean": 0.7452,
-      "p_up": 0.6291,
-      "base_mean_pct": 0.094,
-      "base_up_rate": 53.0,
-      "diff_mean_pt": -0.265,
-      "diff_up_pt": 5.8,
-      "p_vs_base": 0.6174
+      "p_mean": 0.6718,
+      "p_up": 0.8036,
+      "base_mean_pct": 0.103,
+      "base_up_rate": 53.1,
+      "diff_mean_pt": -0.339,
+      "diff_up_pt": 3.1,
+      "p_vs_base": 0.5462
      },
      "利下げ": {
       "n": 6,
@@ -494,11 +501,11 @@
       "min_pct": -0.57,
       "p_mean": 0.1778,
       "p_up": 0.6875,
-      "base_mean_pct": 0.094,
-      "base_up_rate": 53.0,
-      "diff_mean_pt": 0.613,
-      "diff_up_pt": 13.7,
-      "p_vs_base": 0.2343
+      "base_mean_pct": 0.103,
+      "base_up_rate": 53.1,
+      "diff_mean_pt": 0.604,
+      "diff_up_pt": 13.6,
+      "p_vs_base": 0.2403
      }
     }
    },
@@ -516,20 +523,20 @@
    "note": "CPIは前月分を翌月に発表する。発表日に紐づけたのは対象月＝発表月の1つ前。その月の前月比を、さらに1つ前の月の前月比と比べた。数字は発表日時点の版（改定前）",
    "extra": {
     "対象月のデータが無く除外": 3,
-    "反応日が取れず除外": 13
+    "反応日が取れず除外": 12
    },
-   "n_all": 166,
+   "n_all": 167,
    "range": {
-    "base_mean_pct": 1.234,
+    "base_mean_pct": 1.237,
     "前月比が加速": {
      "n": 80,
      "mean_pct": 1.224,
      "ratio": 0.99
     },
     "前月比が減速": {
-     "n": 83,
-     "mean_pct": 1.208,
-     "ratio": 0.98
+     "n": 84,
+     "mean_pct": 1.22,
+     "ratio": 0.99
     }
    },
    "groups": {
@@ -543,27 +550,27 @@
       "min_pct": -4.9,
       "p_mean": 0.536,
       "p_up": 0.7376,
-      "base_mean_pct": 0.053,
+      "base_mean_pct": 0.055,
       "base_up_rate": 53.2,
-      "diff_mean_pt": 0.049,
+      "diff_mean_pt": 0.047,
       "diff_up_pt": -0.7,
-      "p_vs_base": 0.7698,
+      "p_vs_base": 0.777,
       "verdict": "効いていない"
      },
      "前月比が減速": {
-      "n": 83,
-      "mean_pct": 0.259,
-      "median_pct": 0.258,
-      "up_rate": 61.4,
+      "n": 84,
+      "mean_pct": 0.211,
+      "median_pct": 0.227,
+      "up_rate": 60.7,
       "max_pct": 2.88,
       "min_pct": -4.41,
-      "p_mean": 0.0667,
-      "p_up": 0.0475,
-      "base_mean_pct": 0.053,
+      "p_mean": 0.1511,
+      "p_up": 0.063,
+      "base_mean_pct": 0.055,
       "base_up_rate": 53.2,
-      "diff_mean_pt": 0.206,
-      "diff_up_pt": 8.2,
-      "p_vs_base": 0.1491,
+      "diff_mean_pt": 0.156,
+      "diff_up_pt": 7.5,
+      "p_vs_base": 0.2922,
       "verdict": "効いていない"
      }
     },
@@ -577,27 +584,27 @@
       "min_pct": -3.4,
       "p_mean": 0.0061,
       "p_up": 0.033,
-      "base_mean_pct": 0.054,
+      "base_mean_pct": 0.053,
       "base_up_rate": 53.4,
-      "diff_mean_pt": 0.325,
+      "diff_mean_pt": 0.326,
       "diff_up_pt": 9.1,
-      "p_vs_base": 0.0195,
+      "p_vs_base": 0.0193,
       "verdict": "効いている"
      },
      "前月比が減速": {
-      "n": 83,
-      "mean_pct": 0.038,
-      "median_pct": -0.049,
-      "up_rate": 48.2,
+      "n": 84,
+      "mean_pct": 0.061,
+      "median_pct": -0.025,
+      "up_rate": 48.8,
       "max_pct": 5.88,
       "min_pct": -6.08,
-      "p_mean": 0.8283,
-      "p_up": 0.8264,
-      "base_mean_pct": 0.054,
+      "p_mean": 0.729,
+      "p_up": 0.9132,
+      "base_mean_pct": 0.053,
       "base_up_rate": 53.4,
-      "diff_mean_pt": -0.016,
-      "diff_up_pt": -5.2,
-      "p_vs_base": 0.9322,
+      "diff_mean_pt": 0.008,
+      "diff_up_pt": -4.6,
+      "p_vs_base": 0.9641,
       "verdict": "効いていない"
      }
     }
@@ -606,89 +613,89 @@
     "d0": {
      "前月比が加速 vs 前月比が減速": {
       "n_a": 80,
-      "n_b": 83,
+      "n_b": 84,
       "mean_a_pct": 0.102,
-      "mean_b_pct": 0.259,
-      "diff_pt": -0.158,
-      "p_ttest": 0.4642,
-      "p_mannwhitney": 0.4682
+      "mean_b_pct": 0.211,
+      "diff_pt": -0.11,
+      "p_ttest": 0.6169,
+      "p_mannwhitney": 0.5548
      }
     },
     "d1": {
      "前月比が加速 vs 前月比が減速": {
       "n_a": 80,
-      "n_b": 83,
+      "n_b": 84,
       "mean_a_pct": 0.379,
-      "mean_b_pct": 0.038,
-      "diff_pt": 0.341,
-      "p_ttest": 0.126,
-      "p_mannwhitney": 0.0738
+      "mean_b_pct": 0.061,
+      "diff_pt": 0.318,
+      "p_ttest": 0.152,
+      "p_mannwhitney": 0.0963
      }
     }
    },
    "recent": {
     "d0": {
      "前月比が加速": {
-      "n": 18,
-      "mean_pct": 0.096,
-      "median_pct": 0.107,
-      "up_rate": 50.0,
+      "n": 17,
+      "mean_pct": 0.086,
+      "median_pct": -0.037,
+      "up_rate": 47.1,
       "max_pct": 3.41,
       "min_pct": -4.9,
-      "p_mean": 0.8099,
+      "p_mean": 0.8377,
       "p_up": 1.0,
-      "base_mean_pct": 0.087,
-      "base_up_rate": 53.1,
-      "diff_mean_pt": 0.009,
-      "diff_up_pt": -3.1,
-      "p_vs_base": 0.9826
+      "base_mean_pct": 0.096,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": -0.01,
+      "diff_up_pt": -6.1,
+      "p_vs_base": 0.9821
      },
      "前月比が減速": {
-      "n": 14,
-      "mean_pct": 0.071,
-      "median_pct": -0.01,
-      "up_rate": 50.0,
+      "n": 15,
+      "mean_pct": -0.184,
+      "median_pct": -0.079,
+      "up_rate": 46.7,
       "max_pct": 2.46,
-      "min_pct": -2.96,
-      "p_mean": 0.8597,
+      "min_pct": -3.76,
+      "p_mean": 0.6868,
       "p_up": 1.0,
-      "base_mean_pct": 0.087,
-      "base_up_rate": 53.1,
-      "diff_mean_pt": -0.016,
-      "diff_up_pt": -3.1,
-      "p_vs_base": 0.9695
+      "base_mean_pct": 0.096,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": -0.28,
+      "diff_up_pt": -6.5,
+      "p_vs_base": 0.5452
      }
     },
     "d1": {
      "前月比が加速": {
-      "n": 18,
-      "mean_pct": 0.334,
-      "median_pct": 0.283,
-      "up_rate": 55.6,
+      "n": 17,
+      "mean_pct": 0.397,
+      "median_pct": 0.288,
+      "up_rate": 58.8,
       "max_pct": 3.64,
       "min_pct": -1.16,
-      "p_mean": 0.2781,
-      "p_up": 0.8145,
-      "base_mean_pct": 0.092,
-      "base_up_rate": 53.4,
-      "diff_mean_pt": 0.242,
-      "diff_up_pt": 2.2,
-      "p_vs_base": 0.4375
+      "p_mean": 0.2179,
+      "p_up": 0.6291,
+      "base_mean_pct": 0.091,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": 0.306,
+      "diff_up_pt": 5.6,
+      "p_vs_base": 0.3461
      },
      "前月比が減速": {
-      "n": 14,
-      "mean_pct": -0.094,
-      "median_pct": -0.068,
-      "up_rate": 50.0,
+      "n": 15,
+      "mean_pct": 0.042,
+      "median_pct": 0.205,
+      "up_rate": 53.3,
       "max_pct": 2.81,
       "min_pct": -2.79,
-      "p_mean": 0.7942,
+      "p_mean": 0.9076,
       "p_up": 1.0,
-      "base_mean_pct": 0.092,
-      "base_up_rate": 53.4,
-      "diff_mean_pt": -0.186,
-      "diff_up_pt": -3.4,
-      "p_vs_base": 0.6123
+      "base_mean_pct": 0.091,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": -0.049,
+      "diff_up_pt": 0.1,
+      "p_vs_base": 0.8947
      }
     }
    },
@@ -706,15 +713,15 @@
    "note": "対象月＝発表月の1つ前。前年比は季節調整済系列で計算している（公表される見出しの前年比は季節調整前。ほぼ同じだが完全には一致しない）",
    "extra": {
     "対象月のデータが無く除外": 3,
-    "反応日が取れず除外": 13
+    "反応日が取れず除外": 12
    },
-   "n_all": 166,
+   "n_all": 167,
    "range": {
-    "base_mean_pct": 1.234,
+    "base_mean_pct": 1.237,
     "前年比が3%超": {
-     "n": 46,
-     "mean_pct": 1.355,
-     "ratio": 1.1
+     "n": 47,
+     "mean_pct": 1.373,
+     "ratio": 1.11
     },
     "前年比が3%以下": {
      "n": 117,
@@ -725,19 +732,19 @@
    "groups": {
     "d0": {
      "前年比が3%超": {
-      "n": 46,
-      "mean_pct": 0.07,
-      "median_pct": 0.021,
-      "up_rate": 52.2,
+      "n": 47,
+      "mean_pct": -0.011,
+      "median_pct": 0.016,
+      "up_rate": 51.1,
       "max_pct": 3.25,
       "min_pct": -4.9,
-      "p_mean": 0.7788,
-      "p_up": 0.883,
-      "base_mean_pct": 0.053,
+      "p_mean": 0.9646,
+      "p_up": 1.0,
+      "base_mean_pct": 0.055,
       "base_up_rate": 53.2,
-      "diff_mean_pt": 0.017,
-      "diff_up_pt": -1.0,
-      "p_vs_base": 0.9458,
+      "diff_mean_pt": -0.066,
+      "diff_up_pt": -2.1,
+      "p_vs_base": 0.7985,
       "verdict": "効いていない"
      },
      "前年比が3%以下": {
@@ -749,29 +756,29 @@
       "min_pct": -4.41,
       "p_mean": 0.0486,
       "p_up": 0.064,
-      "base_mean_pct": 0.053,
+      "base_mean_pct": 0.055,
       "base_up_rate": 53.2,
-      "diff_mean_pt": 0.173,
+      "diff_mean_pt": 0.171,
       "diff_up_pt": 5.8,
-      "p_vs_base": 0.1386,
+      "p_vs_base": 0.1421,
       "verdict": "効いていない"
      }
     },
     "d1": {
      "前年比が3%超": {
-      "n": 46,
-      "mean_pct": 0.183,
+      "n": 47,
+      "mean_pct": 0.221,
       "median_pct": 0.206,
-      "up_rate": 52.2,
+      "up_rate": 53.2,
       "max_pct": 2.81,
       "min_pct": -2.79,
-      "p_mean": 0.3141,
-      "p_up": 0.883,
-      "base_mean_pct": 0.054,
+      "p_mean": 0.2265,
+      "p_up": 0.7709,
+      "base_mean_pct": 0.053,
       "base_up_rate": 53.4,
-      "diff_mean_pt": 0.129,
-      "diff_up_pt": -1.2,
-      "p_vs_base": 0.4789,
+      "diff_mean_pt": 0.168,
+      "diff_up_pt": -0.2,
+      "p_vs_base": 0.3608,
       "verdict": "効いていない"
      },
      "前年比が3%以下": {
@@ -783,11 +790,11 @@
       "min_pct": -6.08,
       "p_mean": 0.1261,
       "p_up": 0.1953,
-      "base_mean_pct": 0.054,
+      "base_mean_pct": 0.053,
       "base_up_rate": 53.4,
-      "diff_mean_pt": 0.161,
+      "diff_mean_pt": 0.162,
       "diff_up_pt": 3.0,
-      "p_vs_base": 0.257,
+      "p_vs_base": 0.2555,
       "verdict": "効いていない"
      }
     }
@@ -795,24 +802,24 @@
    "between": {
     "d0": {
      "前年比が3%超 vs 前年比が3%以下": {
-      "n_a": 46,
+      "n_a": 47,
       "n_b": 117,
-      "mean_a_pct": 0.07,
+      "mean_a_pct": -0.011,
       "mean_b_pct": 0.226,
-      "diff_pt": -0.156,
-      "p_ttest": 0.5699,
-      "p_mannwhitney": 0.5739
+      "diff_pt": -0.237,
+      "p_ttest": 0.3999,
+      "p_mannwhitney": 0.445
      }
     },
     "d1": {
      "前年比が3%超 vs 前年比が3%以下": {
-      "n_a": 46,
+      "n_a": 47,
       "n_b": 117,
-      "mean_a_pct": 0.183,
+      "mean_a_pct": 0.221,
       "mean_b_pct": 0.215,
-      "diff_pt": -0.032,
-      "p_ttest": 0.8901,
-      "p_mannwhitney": 0.8784
+      "diff_pt": 0.006,
+      "p_ttest": 0.9792,
+      "p_mannwhitney": 0.9913
      }
     }
    },
@@ -820,18 +827,18 @@
     "d0": {
      "前年比が3%超": {
       "n": 15,
-      "mean_pct": 0.067,
-      "median_pct": 0.059,
-      "up_rate": 53.3,
+      "mean_pct": -0.2,
+      "median_pct": -0.262,
+      "up_rate": 46.7,
       "max_pct": 2.46,
       "min_pct": -4.9,
-      "p_mean": 0.8803,
+      "p_mean": 0.6994,
       "p_up": 1.0,
-      "base_mean_pct": 0.087,
-      "base_up_rate": 53.1,
-      "diff_mean_pt": -0.02,
-      "diff_up_pt": 0.2,
-      "p_vs_base": 0.9658
+      "base_mean_pct": 0.096,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": -0.296,
+      "diff_up_pt": -6.5,
+      "p_vs_base": 0.5719
      },
      "前年比が3%以下": {
       "n": 17,
@@ -842,28 +849,28 @@
       "min_pct": -2.96,
       "p_mean": 0.7822,
       "p_up": 1.0,
-      "base_mean_pct": 0.087,
-      "base_up_rate": 53.1,
-      "diff_mean_pt": 0.013,
-      "diff_up_pt": -6.0,
-      "p_vs_base": 0.9707
+      "base_mean_pct": 0.096,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": 0.004,
+      "diff_up_pt": -6.1,
+      "p_vs_base": 0.9904
      }
     },
     "d1": {
      "前年比が3%超": {
       "n": 15,
-      "mean_pct": 0.31,
-      "median_pct": 0.243,
-      "up_rate": 60.0,
+      "mean_pct": 0.488,
+      "median_pct": 0.288,
+      "up_rate": 66.7,
       "max_pct": 2.81,
       "min_pct": -2.79,
-      "p_mean": 0.4,
-      "p_up": 0.6072,
-      "base_mean_pct": 0.092,
-      "base_up_rate": 53.4,
-      "diff_mean_pt": 0.218,
-      "diff_up_pt": 6.6,
-      "p_vs_base": 0.5571
+      "p_mean": 0.2019,
+      "p_up": 0.3018,
+      "base_mean_pct": 0.091,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": 0.397,
+      "diff_up_pt": 13.5,
+      "p_vs_base": 0.3001
      },
      "前年比が3%以下": {
       "n": 17,
@@ -874,11 +881,11 @@
       "min_pct": -1.45,
       "p_mean": 0.9918,
       "p_up": 1.0,
-      "base_mean_pct": 0.092,
-      "base_up_rate": 53.4,
-      "diff_mean_pt": -0.089,
-      "diff_up_pt": -6.3,
-      "p_vs_base": 0.7723
+      "base_mean_pct": 0.091,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": -0.088,
+      "diff_up_pt": -6.1,
+      "p_vs_base": 0.7759
      }
     }
    },
@@ -896,9 +903,8 @@
    "note": "対象月＝発表月の1つ前。直近3か月平均は対象月を含めない（1〜3か月前の増加分の平均）。数字は発表日時点の版（市場が見た速報値。後の改定は入っていない）",
    "extra": {
     "対象月のデータが無く除外": 1,
-    "反応日が取れず除外": 13,
+    "反応日が取れず除外": 12,
     "発表時点の増加分（千人・直近12回）": {
-     "2025-12-16": 64.0,
      "2026-01-09": 50.0,
      "2026-02-11": 130.0,
      "2026-03-06": -92.0,
@@ -909,20 +915,21 @@
      "2026-08-07": -23.0,
      "2026-09-04": 162.0,
      "2026-10-02": 29.0,
-     "2026-11-06": 165.0
+     "2026-11-06": 165.0,
+     "2026-12-04": -6.0
     }
    },
-   "n_all": 166,
+   "n_all": 167,
    "range": {
-    "base_mean_pct": 1.229,
+    "base_mean_pct": 1.232,
     "3か月平均より上": {
      "n": 78,
      "mean_pct": 1.297,
-     "ratio": 1.06
+     "ratio": 1.05
     },
     "3か月平均より下": {
-     "n": 87,
-     "mean_pct": 1.348,
+     "n": 88,
+     "mean_pct": 1.36,
      "ratio": 1.1
     }
    },
@@ -937,27 +944,27 @@
       "min_pct": -7.83,
       "p_mean": 0.4926,
       "p_up": 0.0169,
-      "base_mean_pct": 0.055,
+      "base_mean_pct": 0.056,
       "base_up_rate": 53.0,
-      "diff_mean_pt": 0.088,
+      "diff_mean_pt": 0.087,
       "diff_up_pt": 11.1,
-      "p_vs_base": 0.6753,
+      "p_vs_base": 0.6772,
       "verdict": "効いていない"
      },
      "3か月平均より下": {
-      "n": 87,
-      "mean_pct": 0.196,
-      "median_pct": 0.383,
-      "up_rate": 60.9,
+      "n": 88,
+      "mean_pct": 0.188,
+      "median_pct": 0.371,
+      "up_rate": 60.2,
       "max_pct": 4.94,
       "min_pct": -12.4,
-      "p_mean": 0.3732,
-      "p_up": 0.053,
-      "base_mean_pct": 0.055,
+      "p_mean": 0.3886,
+      "p_up": 0.0693,
+      "base_mean_pct": 0.056,
       "base_up_rate": 53.0,
-      "diff_mean_pt": 0.141,
-      "diff_up_pt": 7.9,
-      "p_vs_base": 0.5237,
+      "diff_mean_pt": 0.132,
+      "diff_up_pt": 7.2,
+      "p_vs_base": 0.5458,
       "verdict": "効いていない"
      }
     },
@@ -972,26 +979,26 @@
       "p_mean": 0.0505,
       "p_up": 0.3082,
       "base_mean_pct": 0.053,
-      "base_up_rate": 53.3,
+      "base_up_rate": 53.2,
       "diff_mean_pt": 0.233,
-      "diff_up_pt": 3.1,
-      "p_vs_base": 0.1142,
+      "diff_up_pt": 3.2,
+      "p_vs_base": 0.1141,
       "verdict": "効いていない"
      },
      "3か月平均より下": {
-      "n": 87,
-      "mean_pct": 0.158,
-      "median_pct": 0.223,
-      "up_rate": 58.6,
+      "n": 88,
+      "mean_pct": 0.164,
+      "median_pct": 0.229,
+      "up_rate": 59.1,
       "max_pct": 10.23,
       "min_pct": -5.4,
-      "p_mean": 0.4095,
-      "p_up": 0.1329,
+      "p_mean": 0.3879,
+      "p_up": 0.1093,
       "base_mean_pct": 0.053,
-      "base_up_rate": 53.3,
-      "diff_mean_pt": 0.105,
-      "diff_up_pt": 5.3,
-      "p_vs_base": 0.5858,
+      "base_up_rate": 53.2,
+      "diff_mean_pt": 0.111,
+      "diff_up_pt": 5.9,
+      "p_vs_base": 0.5613,
       "verdict": "効いていない"
      }
     }
@@ -1000,89 +1007,89 @@
     "d0": {
      "3か月平均より上 vs 3か月平均より下": {
       "n_a": 78,
-      "n_b": 87,
+      "n_b": 88,
       "mean_a_pct": 0.143,
-      "mean_b_pct": 0.196,
-      "diff_pt": -0.054,
-      "p_ttest": 0.859,
-      "p_mannwhitney": 0.9623
+      "mean_b_pct": 0.188,
+      "diff_pt": -0.045,
+      "p_ttest": 0.88,
+      "p_mannwhitney": 0.9935
      }
     },
     "d1": {
      "3か月平均より上 vs 3か月平均より下": {
       "n_a": 78,
-      "n_b": 87,
+      "n_b": 88,
       "mean_a_pct": 0.286,
-      "mean_b_pct": 0.158,
-      "diff_pt": 0.128,
-      "p_ttest": 0.5931,
-      "p_mannwhitney": 0.8948
+      "mean_b_pct": 0.164,
+      "diff_pt": 0.122,
+      "p_ttest": 0.6069,
+      "p_mannwhitney": 0.9317
      }
     }
    },
    "recent": {
     "d0": {
      "3か月平均より上": {
-      "n": 23,
-      "mean_pct": -0.074,
-      "median_pct": 0.261,
-      "up_rate": 60.9,
+      "n": 22,
+      "mean_pct": -0.146,
+      "median_pct": 0.219,
+      "up_rate": 59.1,
       "max_pct": 3.1,
       "min_pct": -7.83,
-      "p_mean": 0.8783,
-      "p_up": 0.4049,
-      "base_mean_pct": 0.113,
-      "base_up_rate": 52.7,
-      "diff_mean_pt": -0.187,
-      "diff_up_pt": 8.2,
-      "p_vs_base": 0.7017
+      "p_mean": 0.7715,
+      "p_up": 0.5235,
+      "base_mean_pct": 0.119,
+      "base_up_rate": 52.8,
+      "diff_mean_pt": -0.265,
+      "diff_up_pt": 6.3,
+      "p_vs_base": 0.601
      },
      "3か月平均より下": {
-      "n": 11,
-      "mean_pct": -0.675,
-      "median_pct": 1.107,
-      "up_rate": 72.7,
+      "n": 12,
+      "mean_pct": -0.663,
+      "median_pct": 0.745,
+      "up_rate": 66.7,
       "max_pct": 2.4,
       "min_pct": -12.4,
-      "p_mean": 0.6222,
-      "p_up": 0.2266,
-      "base_mean_pct": 0.113,
-      "base_up_rate": 52.7,
-      "diff_mean_pt": -0.788,
-      "diff_up_pt": 20.0,
-      "p_vs_base": 0.5665
+      "p_mean": 0.5951,
+      "p_up": 0.3877,
+      "base_mean_pct": 0.119,
+      "base_up_rate": 52.8,
+      "diff_mean_pt": -0.782,
+      "diff_up_pt": 13.9,
+      "p_vs_base": 0.5322
      }
     },
     "d1": {
      "3か月平均より上": {
-      "n": 23,
-      "mean_pct": 0.529,
-      "median_pct": 0.248,
-      "up_rate": 60.9,
+      "n": 22,
+      "mean_pct": 0.545,
+      "median_pct": 0.285,
+      "up_rate": 59.1,
       "max_pct": 6.03,
       "min_pct": -1.7,
-      "p_mean": 0.1347,
-      "p_up": 0.4049,
-      "base_mean_pct": 0.057,
+      "p_mean": 0.1402,
+      "p_up": 0.5235,
+      "base_mean_pct": 0.059,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 0.472,
-      "diff_up_pt": 8.1,
-      "p_vs_base": 0.1862
+      "diff_mean_pt": 0.486,
+      "diff_up_pt": 6.3,
+      "p_vs_base": 0.1918
      },
      "3か月平均より下": {
-      "n": 11,
-      "mean_pct": 1.571,
-      "median_pct": 0.827,
-      "up_rate": 63.6,
+      "n": 12,
+      "mean_pct": 1.495,
+      "median_pct": 0.74,
+      "up_rate": 66.7,
       "max_pct": 10.23,
       "min_pct": -1.63,
-      "p_mean": 0.1331,
-      "p_up": 0.5488,
-      "base_mean_pct": 0.057,
+      "p_mean": 0.1177,
+      "p_up": 0.3877,
+      "base_mean_pct": 0.059,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 1.514,
-      "diff_up_pt": 10.8,
-      "p_vs_base": 0.1467
+      "diff_mean_pt": 1.436,
+      "diff_up_pt": 13.9,
+      "p_vs_base": 0.1319
      }
     }
    },
@@ -1164,13 +1171,16 @@
     "不明として除外": [
      {
       "d": "2026-10-30"
+     },
+     {
+      "d": "2026-12-18"
      }
     ],
-    "反応日が取れず除外": 9
+    "反応日が取れず除外": 8
    },
-   "n_all": 130,
+   "n_all": 131,
    "range": {
-    "base_mean_pct": 1.222,
+    "base_mean_pct": 1.225,
     "政策変更あり": {
      "n": 15,
      "mean_pct": 2.449,
@@ -1231,7 +1241,7 @@
       "base_up_rate": 53.7,
       "diff_mean_pt": 0.573,
       "diff_up_pt": 13.0,
-      "p_vs_base": 0.1899,
+      "p_vs_base": 0.1895,
       "verdict": "件数不足"
      },
      "政策変更なし": {
@@ -1287,26 +1297,26 @@
       "min_pct": -0.07,
       "p_mean": 0.033,
       "p_up": 0.2188,
-      "base_mean_pct": 0.085,
+      "base_mean_pct": 0.088,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 0.686,
+      "diff_mean_pt": 0.683,
       "diff_up_pt": 30.5,
-      "p_vs_base": 0.0477
+      "p_vs_base": 0.0485
      },
      "政策変更なし": {
-      "n": 17,
-      "mean_pct": 0.271,
-      "median_pct": 0.243,
-      "up_rate": 58.8,
+      "n": 16,
+      "mean_pct": 0.2,
+      "median_pct": 0.139,
+      "up_rate": 56.2,
       "max_pct": 4.03,
       "min_pct": -3.38,
-      "p_mean": 0.4694,
-      "p_up": 0.6291,
-      "base_mean_pct": 0.085,
+      "p_mean": 0.608,
+      "p_up": 0.8036,
+      "base_mean_pct": 0.088,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 0.186,
-      "diff_up_pt": 6.0,
-      "p_vs_base": 0.6221
+      "diff_mean_pt": 0.112,
+      "diff_up_pt": 3.4,
+      "p_vs_base": 0.7763
      }
     },
     "d1": {
@@ -1319,26 +1329,26 @@
       "min_pct": -2.49,
       "p_mean": 0.6717,
       "p_up": 0.6875,
-      "base_mean_pct": 0.104,
+      "base_mean_pct": 0.106,
       "base_up_rate": 53.6,
-      "diff_mean_pt": 0.213,
+      "diff_mean_pt": 0.211,
       "diff_up_pt": 13.1,
-      "p_vs_base": 0.7749
+      "p_vs_base": 0.777
      },
      "政策変更なし": {
-      "n": 17,
-      "mean_pct": -0.319,
-      "median_pct": -0.288,
-      "up_rate": 41.2,
+      "n": 16,
+      "mean_pct": -0.425,
+      "median_pct": -0.473,
+      "up_rate": 37.5,
       "max_pct": 2.12,
       "min_pct": -3.48,
-      "p_mean": 0.4066,
-      "p_up": 0.6291,
-      "base_mean_pct": 0.104,
+      "p_mean": 0.2839,
+      "p_up": 0.4545,
+      "base_mean_pct": 0.106,
       "base_up_rate": 53.6,
-      "diff_mean_pt": -0.423,
-      "diff_up_pt": -12.4,
-      "p_vs_base": 0.2812
+      "diff_mean_pt": -0.531,
+      "diff_up_pt": -16.1,
+      "p_vs_base": 0.1901
      }
     }
    },
@@ -1355,9 +1365,9 @@
    "fred": "不要（価格のみ）",
    "note": "反応日の当日リターン（d0）で分け、その翌営業日（d1）を測った。同じ日に複数のイベントが重なる回は1日として数える",
    "extra": {
-    "対象の反応日": 538
+    "対象の反応日": 542
    },
-   "n_all": 538,
+   "n_all": 542,
    "groups": {
     "d1": {
      "+2%以上": {
@@ -1377,35 +1387,35 @@
       "verdict": "効いていない"
      },
      "−2%以下": {
-      "n": 40,
-      "mean_pct": 0.49,
-      "median_pct": 0.137,
-      "up_rate": 57.5,
+      "n": 41,
+      "mean_pct": 0.526,
+      "median_pct": 0.205,
+      "up_rate": 58.5,
       "max_pct": 10.23,
       "min_pct": -6.08,
-      "p_mean": 0.3087,
-      "p_up": 0.4296,
+      "p_mean": 0.2649,
+      "p_up": 0.3489,
       "base_mean_pct": 0.056,
       "base_up_rate": 53.4,
-      "diff_mean_pt": 0.434,
-      "diff_up_pt": 4.1,
-      "p_vs_base": 0.3669,
+      "diff_mean_pt": 0.47,
+      "diff_up_pt": 5.1,
+      "p_vs_base": 0.3188,
       "verdict": "効いていない"
      },
      "±2%未満": {
-      "n": 450,
-      "mean_pct": 0.024,
-      "median_pct": 0.078,
+      "n": 453,
+      "mean_pct": 0.02,
+      "median_pct": 0.083,
       "up_rate": 53.6,
       "max_pct": 4.83,
       "min_pct": -7.32,
-      "p_mean": 0.7093,
-      "p_up": 0.1438,
+      "p_mean": 0.7521,
+      "p_up": 0.1326,
       "base_mean_pct": 0.056,
       "base_up_rate": 53.4,
-      "diff_mean_pt": -0.032,
+      "diff_mean_pt": -0.036,
       "diff_up_pt": 0.2,
-      "p_vs_base": 0.6376,
+      "p_vs_base": 0.6022,
       "verdict": "効いていない"
      }
     }
@@ -1414,30 +1424,30 @@
     "d1": {
      "+2%以上 vs −2%以下": {
       "n_a": 48,
-      "n_b": 40,
+      "n_b": 41,
       "mean_a_pct": 0.361,
-      "mean_b_pct": 0.49,
-      "diff_pt": -0.13,
-      "p_ttest": 0.8022,
-      "p_mannwhitney": 0.8047
+      "mean_b_pct": 0.526,
+      "diff_pt": -0.165,
+      "p_ttest": 0.7451,
+      "p_mannwhitney": 0.7019
      },
      "+2%以上 vs ±2%未満": {
       "n_a": 48,
-      "n_b": 450,
+      "n_b": 453,
       "mean_a_pct": 0.361,
-      "mean_b_pct": 0.024,
-      "diff_pt": 0.337,
-      "p_ttest": 0.1093,
-      "p_mannwhitney": 0.1651
+      "mean_b_pct": 0.02,
+      "diff_pt": 0.341,
+      "p_ttest": 0.1058,
+      "p_mannwhitney": 0.1659
      },
      "−2%以下 vs ±2%未満": {
-      "n_a": 40,
-      "n_b": 450,
-      "mean_a_pct": 0.49,
-      "mean_b_pct": 0.024,
-      "diff_pt": 0.467,
-      "p_ttest": 0.3362,
-      "p_mannwhitney": 0.2131
+      "n_a": 41,
+      "n_b": 453,
+      "mean_a_pct": 0.526,
+      "mean_b_pct": 0.02,
+      "diff_pt": 0.506,
+      "p_ttest": 0.2874,
+      "p_mannwhitney": 0.1468
      }
     }
    },
@@ -1452,41 +1462,41 @@
       "min_pct": -1.7,
       "p_mean": 0.3857,
       "p_up": 0.7539,
-      "base_mean_pct": 0.057,
+      "base_mean_pct": 0.062,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 0.345,
+      "diff_mean_pt": 0.34,
       "diff_up_pt": 7.2,
-      "p_vs_base": 0.4582
+      "p_vs_base": 0.4643
      },
      "−2%以下": {
-      "n": 12,
-      "mean_pct": 1.206,
-      "median_pct": 0.693,
-      "up_rate": 66.7,
+      "n": 13,
+      "mean_pct": 1.263,
+      "median_pct": 1.181,
+      "up_rate": 69.2,
       "max_pct": 10.23,
       "min_pct": -5.81,
-      "p_mean": 0.3312,
-      "p_up": 0.3877,
-      "base_mean_pct": 0.057,
+      "p_mean": 0.2703,
+      "p_up": 0.2668,
+      "base_mean_pct": 0.062,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 1.149,
-      "diff_up_pt": 13.9,
-      "p_vs_base": 0.3542
+      "diff_mean_pt": 1.201,
+      "diff_up_pt": 16.4,
+      "p_vs_base": 0.294
      },
      "±2%未満": {
-      "n": 90,
-      "mean_pct": 0.172,
-      "median_pct": 0.182,
-      "up_rate": 54.4,
+      "n": 89,
+      "mean_pct": 0.138,
+      "median_pct": 0.205,
+      "up_rate": 53.9,
       "max_pct": 4.03,
-      "min_pct": -2.79,
-      "p_mean": 0.2019,
-      "p_up": 0.4608,
-      "base_mean_pct": 0.057,
+      "min_pct": -3.76,
+      "p_mean": 0.3339,
+      "p_up": 0.525,
+      "base_mean_pct": 0.062,
       "base_up_rate": 52.8,
-      "diff_mean_pt": 0.115,
-      "diff_up_pt": 1.6,
-      "p_vs_base": 0.4437
+      "diff_mean_pt": 0.076,
+      "diff_up_pt": 1.1,
+      "p_vs_base": 0.6281
      }
     }
    },
