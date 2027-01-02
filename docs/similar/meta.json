@@ -1,13 +1,13 @@
 {
- "asof": "2026-12-25",
- "from": "2025-12-16",
+ "asof": "2026-12-30",
+ "from": "2025-12-19",
  "n_days": 250,
- "n_codes": 2950,
+ "n_codes": 2952,
  "n_universe": 3687,
  "excluded": {
-  "days_lt_min": 96,
+  "days_lt_min": 95,
   "zero_volume": 0,
-  "low_value": 641
+  "low_value": 640
  },
  "bars_backfill_end": "2026-11-17",
  "px_sanity": {
@@ -15,11 +15,11 @@
   "trimmed": 2,
   "adjusted": 1
  },
- "sec_load": 3.8,
- "sec_corr": 0.8,
- "updated": "2026-12-26T15:20:17+09:00",
+ "sec_load": 4.4,
+ "sec_corr": 0.7,
+ "updated": "2027-01-02T15:51:52+09:00",
  "main": "ex",
- "n_files": 2950,
+ "n_files": 2952,
  "rule": {
   "window": 250,
   "min_days": 200,
