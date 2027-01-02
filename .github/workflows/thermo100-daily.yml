@@ -58,6 +58,8 @@ jobs:
             git reset --hard origin/${{ github.ref_name }}
             python -X utf8 thermo100.py
             git add -f docs/thermo100.json docs/thermo100_hist.json
+            # 朝の一面（docs/ichimen.json）の温度も同じ値に合わせる（今日の版があるときだけ・2027-01-03）
+            if python -X utf8 ichimen.py thermo && [ -f docs/ichimen.json ]; then git add -f docs/ichimen.json docs/ichimen_days; fi
             if git diff --staged --quiet; then
               echo "変更なし → 完了"
               exit 0

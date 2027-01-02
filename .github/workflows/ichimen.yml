@@ -1,0 +1,66 @@
+name: Ichimen fallback (朝の一面の予備)
+
+# 2027-01-03〜 サイトの「朝の一面」（docs/ichimen.json）の予備。
+#   ふだんは ai-morning-ingest.yml が朝刊の取り込みと同じコミットで出す（6:20 ごろ）。
+#   朝刊が来ない・遅れた朝だけ、ここがアーサーの欄を空にした今日の版を出す（前の日の物を残さない）。
+#   あとから朝刊が届けば ingest が上書きする。AI は呼ばない。
+# 起こし方: cron-worker が 7:00 JST に起こす2本（朝の関門・決算速報）のどちらかが終わったとき。
+#   GitHub の定時は数時間遅れるので、平日の休場日（上の2本が動かない）だけの保険。
+on:
+  workflow_run:
+    workflows: ["Pipeline Morning (朝の関門)", "Kessan Flash (kaburadar.jp)"]
+    types: [completed]
+  schedule:
+    - cron: '5 22 * * 0-4'    # 7:05 JST（月〜金）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ichimen
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # 決算速報は夕方にも走る。朝（JST 6:50〜11:59）だけ動く
+      - name: Time guard
+        id: g
+        run: |
+          HM=$(TZ='Asia/Tokyo' date +%H%M)
+          if [ "$HM" -ge 0650 ] && [ "$HM" -lt 1200 ]; then echo "go=1" >> "$GITHUB_OUTPUT"; else echo "朝ではない（JST $HM）"; fi
+
+      - name: Checkout main
+        if: steps.g.outputs.go == '1'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          ssh-key: ${{ secrets.DEPLOY_KEY }}   # main のルールセットを通す（ai-morning-ingest.yml と同じ）
+
+      - name: Set up Python 3.11
+        if: steps.g.outputs.go == '1'
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+
+      - name: Build if missing
+        if: steps.g.outputs.go == '1'
+        run: |
+          pip install -q yfinance pandas
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for i in 1 2 3; do
+            git fetch origin main
+            git reset --hard origin/main
+            python -X utf8 ichimen.py build --if-missing
+            for f in docs/ichimen.json docs/ichimen_days data/ichimen/futures.json; do if [ -e "$f" ]; then git add -f "$f"; fi; done
+            if git diff --staged --quiet; then echo "変更なし"; exit 0; fi
+            git commit -m "📰 朝の一面の予備を出す ($(TZ='Asia/Tokyo' date +%Y-%m-%d))"
+            if git push origin HEAD:main; then exit 0; fi
+            sleep 7
+          done
+          echo "::error::3回試してもpushできなかった"; exit 1
