@@ -13,7 +13,7 @@ docs/ai_analysis.json に出力する。GitHub Actionsから実行される(PC�
   6. 当サイト独自の機関投資家データ(CFTC投機筋・JPX投資部門別)
   7. 前回のAI分析(答え合わせ用)
   8. NHK/Yahooの経済・国際ニュース見出し(日時つき・48時間以内だけ)
-  9. 世界の値動きの残り(world.json のうち「深掘りの材料」に入らない分)
+  9. 世界の値動きの残り(「深掘りの材料」に入らない分。world.json は読まず朝に取り直す＝asa_market)
 
 ガードレール:
   - 個別銘柄の言及・推奨は禁止(プロンプトで強制 + 出力検証で弾く)
@@ -129,6 +129,9 @@ def fetch_market():
         import yfinance as yf
     except ImportError:
         return ["(yfinance未導入)"]
+    import asa_market as M
+    now = datetime.now(JST)
+    live = False
     for ticker, label in MARKET_TICKERS.items():
         try:
             df = yf.download(ticker, period="10d", progress=False, auto_adjust=False)
@@ -144,17 +147,27 @@ def fetch_market():
                 v = closes.iloc[i]
                 return float(v.item() if hasattr(v, "item") else v)
 
+            # 2027-01-02 米国の最新の取引日より古い値は出さない。取引が続いている値は「前日」と書かない（asa_market）
+            d = closes.index[-1].date()
+            if M.follows_us(ticker) and M.is_old(ticker, d, now):
+                print(f"::warning::{label}: {M.md(d)} の値しか取れないので材料から外した", file=sys.stderr)
+                continue
+            run = M.is_live(ticker, d, now)
+            live = live or run
             last, prev = val(-1), val(-2)
             d1 = (last / prev - 1) * 100 if prev else 0
-            s = f"{label}: {last:,.2f} (前日{d1:+.1f}%"
+            s = f"{label}: {last:,.2f} ({f'{M.hm(now)}時点で前日の終値から' if run else '前日'}{d1:+.1f}%"
             if len(closes) >= 6:
                 p5 = val(-6)
                 if p5:
                     s += f" / 5日{(last / p5 - 1) * 100:+.1f}%"
-            s += ")"
+            s += ")" if run else f") {M.md(d)}の終値"
             lines.append(s)
         except Exception:
             lines.append(f"{label}: (取得失敗)")
+    lines.append(M.us_day_note(now))
+    if live:
+        lines.append("※「時点」の値は取引が続いている途中。終値・前日比と書かない")
     return lines
 
 
@@ -370,21 +383,31 @@ def score3_lines():
     return out
 
 
-def deep_material_lines():
+def fresh_world():
+    """世界の値動きを朝に取り直したもの（asa_market）。取れなければ None（前の晩の world.json では埋めない）"""
+    try:
+        import asa_market
+        return asa_market.fresh_world(datetime.now(JST))
+    except Exception as e:
+        print(f"::warning::世界の値動きを取り直せず: {e}", file=sys.stderr)
+        return None
+
+
+def deep_material_lines(world=None):
     """深掘り(deep)の材料（数字だけ・1,500字以内）。取れなくても朝刊は止めない"""
     try:
         import deep_material
-        return deep_material.morning_material() or ["(取得できず)"]
+        return deep_material.morning_material(world) or ["(取得できず)"]
     except Exception as e:
         print(f"深掘りの材料を作れず: {e}", file=sys.stderr)
         return ["(取得できず)"]
 
 
-def world_more_lines():
+def world_more_lines(world=None):
     """世界の値動きの残り（深掘りの材料に入らない国・商品・為替・金利）。取れなくても朝刊は止めない"""
     try:
         import deep_material
-        return deep_material.world_more_lines(load_site_json("world.json"), datetime.now(JST)) or ["(取得できず)"]
+        return deep_material.world_more_lines(world) or ["(取得できず)"]
     except Exception as e:
         print(f"世界の値動きの残りを作れず: {e}", file=sys.stderr)
         return ["(取得できず)"]
@@ -412,6 +435,7 @@ def build_inputs(dst):
     now = datetime.now(JST)
     prev, prev_lines = prev_analysis(dst)
     closed = kyujo.is_closed(now.date())
+    world = fresh_world()
     parts = [
         f"# AI朝刊 入力データ ({now.strftime('%Y-%m-%d %H:%M')} JST)",
         "",
@@ -447,10 +471,10 @@ def build_inputs(dst):
         *fetch_rss(),
         "",
         "## 深掘りの材料（当サイトの集計・数字だけ）",
-        *deep_material_lines(),
+        *deep_material_lines(world),
         "",
         "## 世界の値動きの残り（上の「世界のお金の流れ」に無いもの）",
-        *world_more_lines(),
+        *world_more_lines(world),
         # 2026-11-17〜 いまの場面・温度計の ℃・朝刊の成績・読者の1タップ・今週の問い（取れたものだけ）
         #   休場日は入れない（どれも日本株の予想と採点の材料）
         *([] if closed else extra_material_lines(dst, last_open(dst))),

@@ -41,14 +41,15 @@ def at(s):
 @contextlib.contextmanager
 def clock(s):
     keep = {k: getattr(A, k) for k in ("datetime", "load_site_json", "build_scoreboard", "fetch_market", "fetch_rss",
-                                       "futures_gap_lines", "extra_material_lines", "deep_material_lines")}
+                                       "futures_gap_lines", "extra_material_lines", "deep_material_lines", "fresh_world")}
     A.datetime = at(s)
     A.load_site_json = lambda name: S3 if name == "score3.json" else None
     A.build_scoreboard = lambda now: {}
     A.fetch_market = lambda: SRC.splitlines()
     A.fetch_rss = lambda: ["[見出し] x" * 60]
     A.futures_gap_lines = lambda: []
-    A.deep_material_lines = lambda: []
+    A.deep_material_lines = lambda world=None: []
+    A.fresh_world = lambda: None
     A.extra_material_lines = lambda dst, prev: [f"成績の相手: {(prev or {}).get('date')}"]
     try:
         yield
