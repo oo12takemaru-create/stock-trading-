@@ -725,9 +725,27 @@ def _extra():
     """新しい欄の書き方とスキーマ（読めなければ空＝今までどおりのプロンプト）"""
     try:
         import ai_morning_extra
-        return ai_morning_extra.EXTRA_GUIDE, ai_morning_extra.SCHEMA_EXTRA
+        guide, schema = ai_morning_extra.EXTRA_GUIDE, ai_morning_extra.SCHEMA_EXTRA
     except Exception:
         return "", ""
+    try:                            # 2027-01-03〜 朝の一面（別のページ）の欄
+        import ichimen
+        return guide + "\n" + ichimen.GUIDE, schema + ichimen.SCHEMA
+    except Exception:
+        return guide, schema
+
+
+def take_ichimen(data, src, now, write=None):
+    """朝の一面の欄（ichimen）を回答から抜き取る（朝刊の本体の検査・ai_analysis.json に混ぜない）。
+    戻り値の関数を today_call の検査のあとに呼ぶと、欄を検査して write に置く。ここで朝刊は止めない"""
+    try:
+        import ichimen
+        return ichimen.take_ai(data, src, now, BANNED_PATTERNS, write)
+    except Exception as e:
+        if isinstance(data, dict):
+            data.pop("ichimen", None)
+        print(f"警告: 朝の一面の欄を読めず（朝刊は出す）: {e}", file=sys.stderr)
+        return lambda: {"ichimen": str(e)}
 
 
 def build_prompt(dst, inputs, today):
@@ -1126,12 +1144,14 @@ def run_answer(dst, answer_path, label, inputs_path="inputs.txt"):
         sys.exit(2)
     # 深掘り(deep)は先に単独で検査し、落ちたら deep だけ外す（本体は止めない）
     src = Path(inputs_path).read_text(encoding="utf-8") if inputs_path and Path(inputs_path).exists() else ""
+    ichi = take_ichimen(data, src, now, Path(inputs_path or "inputs.txt").with_name("ichimen_ai.json"))
     if isinstance(data, dict):
         data.pop("market_closed", None)      # 機械だけが付ける印
         if kyujo.apply_closed(data, now.strftime("%Y-%m-%d"), machine, src):
             print("東証の休場日: 予想・業種・答え合わせの欄を外し、休みの知らせと海外の動きだけにした")
         check_deep(data, src)
         check_extras(data, src, dst, now.strftime("%Y-%m-%d"))
+    ichi()
     err = validate(data)
     if err is not None:
         print(f"回答不正: 検証NG: {err}", file=sys.stderr)
@@ -1152,13 +1172,14 @@ def run_check(dst, answer_path, inputs_path="inputs.txt"):
     if not isinstance(data, dict):
         print("回答不正: dictでない")
         sys.exit(2)
+    ichi = take_ichimen(data, src, datetime.now(JST))
     data.pop("market_closed", None)
     if kyujo.apply_closed(data, datetime.now(JST).strftime("%Y-%m-%d"), None, src):
         print("東証の休場日の号: 予想・業種・答え合わせの欄は無くてよい（書いても取り込みで外す）")
     if check_deep(data, src):
         print("外れる欄: deep")
     dropped = check_extras(data, src, dst, datetime.now(JST).strftime("%Y-%m-%d"))
-    for k, why in (dropped or {}).items():
+    for k, why in {**(dropped or {}), **{f"ichimen.{k}": w for k, w in ichi().items()}}.items():
         print(f"外れる欄: {k}（{why}）")
     # --check は本体の語も厳しく見る（落ちたら 2）。ingest は既定で止めない（STRICT_BODY_WORDS）
     import copy
@@ -1197,11 +1218,13 @@ def run_api(dst):
     for attempt in range(3):
         try:
             cand = call(prompt)
+            ichi = take_ichimen(cand, inputs, now, "ichimen_ai.json")
             if isinstance(cand, dict):
                 cand.pop("market_closed", None)
                 kyujo.apply_closed(cand, now.strftime("%Y-%m-%d"), machine, inputs)
                 check_deep(cand, inputs)
                 check_extras(cand, inputs, dst, now.strftime("%Y-%m-%d"))
+            ichi()
             err = validate(cand)
             if err is None:
                 data = cand
