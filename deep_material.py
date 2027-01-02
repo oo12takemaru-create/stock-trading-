@@ -65,15 +65,21 @@ FLOW_TICKERS_SUN = ["^GSPC", "^SOX", "^GDAXI", "^KS11", "^N225", "1306.T",
                     "GC=F", "CL=F", "JPY=X", "^TNX", "^VIX"]
 
 
-def world_flow_lines(periods=("d5", "d20", "ytd"), tickers=None):
-    w = _load("world.json")
+def _live_note(w):
+    return "。※は取引が続いている途中の値。終値・前日比と書かない" if any(i.get("live") for i in w.get("items", [])) else ""
+
+
+def world_flow_lines(periods=("d5", "d20", "ytd"), tickers=None, w=None):
+    """w: 朝刊は取り直した world（asa_market.fresh_world）を渡す。渡さなければ world.json（日曜版・質問箱）"""
+    w = w or _load("world.json")
     if not w:
         return []
     items = {i["t"]: i for i in w.get("items", []) if i.get("ok")}
     pn = {"d1": "1日", "d5": "5日", "d20": "20日", "ytd": "年初来", "wk": "週間"}
     if "wk" in periods and not w.get("week"):
         periods = tuple("d5" if p == "wk" else p for p in periods)   # 週間の無い回（平日・古い形）は5日と書いて出す
-    out = [f"世界の値動きの地図（{(w.get('updated') or '')[:16].replace('T', ' ')}の回）"
+    when = f"{w['updated'][:10]} {w['fresh']}に取得" if w.get("fresh") else f"{(w.get('updated') or '')[:16].replace('T', ' ')}の回"
+    out = [f"世界の値動きの地図（{when}{_live_note(w)}）"
            f" {'/'.join(pn[p] for p in periods)}の騰落%（米金利は%pt）。[円]=円で持っていたら"]
     for t in tickers or FLOW_TICKERS:
         it = items.get(t)
@@ -81,7 +87,7 @@ def world_flow_lines(periods=("d5", "d20", "ytd"), tickers=None):
             continue
         r = it.get("r") or {}
         nd = 3 if it.get("k") == "rate" else 2
-        s = f"  {it['n']}: " + " / ".join(_f(r.get(p), nd) for p in periods)
+        s = f"  {it['n']}{'※' if it.get('live') else ''}: " + " / ".join(_f(r.get(p), nd) for p in periods)
         y = it.get("y") or {}
         if y and it.get("cur") not in (None, "JPY") and y.get("ytd") is not None:
             s += f" [円 年初来{_f(y.get('ytd'))}]"
@@ -93,25 +99,18 @@ def world_flow_lines(periods=("d5", "d20", "ytd"), tickers=None):
     return out
 
 
-WORLD_MAX_HOURS = 72      # 土曜7時の回 → 月曜6時の朝刊は47時間。これより古ければ渡さない
-
-
-def world_more_lines(w, now):
-    """world.json のうち FLOW_TICKERS に無いもの（朝刊用・2026-12-31〜）。MAX_CHARS の外の別の節で渡す。
-    前の日の値しか無い指数（stale）と取れなかったものは出さない。world.json が古ければ値を出さない"""
+def world_more_lines(w):
+    """朝に取り直した world のうち FLOW_TICKERS に無いもの（朝刊用・2026-12-31〜）。MAX_CHARS の外の別の節で渡す。
+    2027-01-02〜 前の晩の world.json は使わない（古い値・途中の値が「前日比」として混ざったため）"""
     if not w:
         return []
-    upd = datetime.fromisoformat(w["updated"])
-    if now - upd > timedelta(hours=WORLD_MAX_HOURS):
-        print(f"::warning::world.json が古い（{w['updated']}）。世界の値動きの残りを材料に入れない")
-        return [f"(データが {upd.month}/{upd.day} から更新されていないため入れない)"]
-    out = [f"{upd.month}/{upd.day} {w.get('edition_label') or ''}。値（最終の取引日） 1日/5日/20日の騰落%（金利は%pt）"]
-    for i in w.get("items", []):
-        if not i.get("ok") or i.get("stale") or i["t"] in FLOW_TICKERS:
+    out = [f"{w['fresh']}に取得{_live_note(w)}。値（最終の取引日） 1日/5日/20日の騰落%（金利は%pt）"]
+    for i in w["items"]:
+        if i["t"] in FLOW_TICKERS:
             continue
         r, nd = i.get("r") or {}, 3 if i.get("k") == "rate" else 2
         p = f"{i['p']:,.{3 if i['p'] < 10 else 2}f}"
-        out.append(f"  {i['n']}: {p}（{int(i['d'][5:7])}/{int(i['d'][8:])}） "
+        out.append(f"  {i['n']}: {p}（{int(i['d'][5:7])}/{int(i['d'][8:])}{'※' if i.get('live') else ''}） "
                    + " / ".join(_f(r.get(k), nd) for k in ("d1", "d5", "d20")))
     return out if len(out) > 1 else []
 
@@ -139,10 +138,20 @@ def world_stats_lines():
         return []
     rows = ws.get("rows") or []
     b = ws.get("base") or {}
+    import asa_market as M
+    now = datetime.now(JST)
     moves = {}
     for r in rows:
         if r["t"] not in moves:
-            moves[r["t"]] = _last_change(r["t"], r["unit"])
+            ch, d = _last_change(r["t"], r["unit"])
+            if d:
+                dd = datetime.strptime(d, "%Y-%m-%d").date()
+                if M.is_old(r["t"], dd, now):
+                    print(f"  {r['t']}: {d} の値しか無いので歴史の物差しに使わない", file=sys.stderr)
+                    ch, d = None, None
+                elif M.is_live(r["t"], dd, now):
+                    d += f" {M.hm(now)}時点"
+            moves[r["t"]] = (ch, d)
     hits, near = [], None
     for r in rows:
         ch, d = moves.get(r["t"], (None, None))
@@ -288,9 +297,9 @@ def _cap(lines, limit=MAX_CHARS):
     return out
 
 
-def morning_material():
-    """平日の朝刊に足す材料（型1〜3）。1,500字以内"""
-    flow = world_flow_lines(("d5", "d20", "ytd"))
+def morning_material(world=None):
+    """平日の朝刊に足す材料（型1〜3）。1,500字以内。world は朝に取り直したもの（無ければ世界の節は空にする）"""
+    flow = world_flow_lines(("d5", "d20", "ytd"), w=world) if world else ["(朝に取り直せなかったので入れない)"]
     hist = world_stats_lines() + wave_lines() + crash_lines() + gauge_lines() + investor_rank_lines()
     lines = ["[世界のお金の流れ]"] + flow + ["[歴史の物差し]"] + hist
     return _cap(lines)
@@ -659,7 +668,7 @@ LONG_GUIDE = """# 長い目で見る（long_view）の書き方
 
 if __name__ == "__main__":
     mode = sys.argv[1] if len(sys.argv) > 1 else "morning"
-    lines = sunday_material() if mode == "sun" else morning_material()
+    lines = sunday_material() if mode == "sun" else morning_material(__import__("asa_market").fresh_world(datetime.now(JST)))
     txt = "\n".join(lines)
     print(txt)
     print(f"---- {len(txt)}字", file=sys.stderr)

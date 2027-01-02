@@ -124,7 +124,8 @@ with tempfile.TemporaryDirectory() as tmp:
 # 5) 日足を取る場所に抜けが無い（新しく足したときに気づけるように）
 # 別の守りを持つもの・途中の値でよいもの・検証用の一度きりのもの
 OWN_GUARD = {"jp_close.py", "board_score.py", "wave.py", "n225_coef.py", "zairyo_build.py", "ledger2_score.py", "world_fetch.py",
-             "market_board.py", "market_board_1d.py", "ai_today_result.py", "daily_bars.py", "hm_light.py"}
+             "market_board.py", "market_board_1d.py", "ai_today_result.py", "daily_bars.py", "hm_light.py",
+             "asa_market.py"}
 LIVE_OK = {"heatmap_fetch.py", "heatmap_us.py", "yf_latest.py", "world_stats.py", "realtime_notifier.py", "pxm_hist.py",
            "ai_analysis.py", "ai_morning_extra.py"}      # 朝刊の材料（朝に作る・今日より前だけを使う／先物は今の値）
 ONCE = {"ledger2_backfill.py", "bars_backfill.py", "yochou_px5y.py", "cot_score.py", "tenbagger_rank.py",

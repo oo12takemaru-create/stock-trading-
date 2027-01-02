@@ -84,7 +84,7 @@ def parse_inputs(path):
         text = f.read()
 
     for key, label in [("nikkei", "日経平均"), ("vix", "VIX"), ("jgb", "米10年債利回り")]:
-        m = re.search(re.escape(label) + r":\s*([\d,\.]+)\s*\(前日([+\-−][\d\.]+)%\s*/\s*5日([+\-−][\d\.]+)%\)", text)
+        m = re.search(re.escape(label) + r":\s*([\d,\.]+)\s*\((?:\d+:\d+時点で)?前日(?:の終値から)?([+\-−][\d\.]+)%\s*/\s*5日([+\-−][\d\.]+)%\)", text)
         if m:
             d[key] = {"value": m.group(1), "d1": m.group(2), "d5": m.group(3)}
 

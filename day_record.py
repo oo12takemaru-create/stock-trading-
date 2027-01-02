@@ -9,6 +9,10 @@
   2. N日連続の上昇／下落（3日以上。過去1年で最長なら添える）
   3. N営業日ぶりの高値／安値（10営業日以上）
 同じ順位の中では、N の大きいもの → 下の並び順（日経平均が先）。
+
+2027-01-02〜 文の終わりに「いつの終値か」を付ける。先物・為替は朝6時にはまだ引けておらず、記録は前の日までの足で作る。
+その後の途中の値が逆へ動いている記録は出さない（1/1 の号で「WTI原油は5日連続で下落」と本文の「原油+5.7%」が並んだ）。
+米国の最新の取引日より古い足の記録も出さない。
 """
 import sys
 from datetime import datetime, time, timezone
@@ -92,6 +96,16 @@ def record_of(c, name):
     return None
 
 
+def reversed_now(text, c, raw):
+    """記録のあと、まだ引けていない途中の値が逆の向きへ動いているか"""
+    later = raw.dropna()
+    later = later[later.index > c.index[-1]]
+    if not len(later):
+        return False
+    diff = float(later.iloc[-1]) - float(c.dropna().iloc[-1])
+    return diff < 0 if ("上昇" in text or "高値" in text) else diff > 0
+
+
 def today_record(fetch=None, now=None, verbose=True):
     """今朝の1行。戻り値: {"text", "t", "rank", "date"} または None。取れなくても朝刊は止めない"""
     if fetch is None:
@@ -99,11 +113,19 @@ def today_record(fetch=None, now=None, verbose=True):
 
         def fetch(t):
             return history_closes(t, verbose=False, period="2y")
+    import asa_market
+    at = now or datetime.now(timezone.utc)
     cands = []
     for k, (t, name, close_t) in enumerate(SERIES):
         try:
-            c = closed_only(fetch(t), close_t, now)
+            raw = fetch(t)
+            c = closed_only(raw, close_t, now)
             r = record_of(c, name) if c is not None else None
+            if r and reversed_now(r[2], c, raw):
+                continue
+            # 先物・為替は引ける前の朝に見るので、1つ前の足なら出す（取れている最新の足が新しければよい）
+            if r and asa_market.follows_us(t) and asa_market.is_old(t, raw.dropna().index[-1].date(), at):
+                continue
         except Exception as e:
             if verbose:
                 print(f"  今日の記録 {t}: 取れず {e}", file=sys.stderr)
@@ -114,6 +136,8 @@ def today_record(fetch=None, now=None, verbose=True):
         return None
     cands.sort()
     rank, _m, _k, text, t, d = cands[0]
+    when = f"{int(d[5:7])}/{int(d[8:])}の終値"
+    text = f"{text[:-1]}・{when}）" if text.endswith("）") else f"{text}（{when}）"
     return {"text": text, "t": t, "rank": rank, "date": d}
 
 
